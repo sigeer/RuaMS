@@ -635,6 +635,17 @@ namespace Application.Core.Login
         public Task Send(Action<MasterServer> action) => CommandLoop.Register(new MasterDelegateCommand(action));
 
         /// <summary>
+        /// 投递一个带返回值的异步命令并在命令循环内执行，用于 gRPC 等需要回值的入口。
+        /// <para>
+        /// 注意：命令内部不能再调用任何 <c>Send</c>（单读者会自锁），会抛 <see cref="InvalidOperationException"/>。
+        /// </para>
+        /// </summary>
+        public Task<T> Send<T>(Func<MasterServer, Task<T>> action, string? name = null) => CommandLoop.Register(action, name);
+
+        /// <summary>投递一个带返回值的同步命令并在命令循环内执行</summary>
+        public Task<T> Send<T>(Func<MasterServer, T> action, string? name = null) => CommandLoop.Register(action, name);
+
+        /// <summary>
         /// 处理测谎惩罚。由 AntiMacroNotifyHandler 和 LocalChannelServerTransport 直接调用。
         /// </summary>
         public async Task ProcessAntiMacroPenalty(ProtoModel.AntiMacroNotifyMessageProto message)

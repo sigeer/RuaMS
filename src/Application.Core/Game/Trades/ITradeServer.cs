@@ -7,6 +7,6 @@ namespace Application.Core.Game.Trades;
 /// 具体是哪一个由实现类型区分（<see cref="CashShopServer"/> / <see cref="MtsServer"/>）。
 /// </para>
 /// </summary>
-public interface ITradeServer
+public interface ITradeServer: INamedInstance
 {
 }

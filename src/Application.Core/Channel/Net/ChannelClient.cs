@@ -108,7 +108,7 @@ namespace Application.Core.Channel.Net
         /// </summary>
         void AddOnlinePlayerCount(int delta)
         {
-            GameMetrics.OnlinePlayerCount.Add(delta, new KeyValuePair<string, object?>("Channel", CurrentServer.InstanceName));
+            GameMetrics.OnlinePlayerCount.Add(delta, new KeyValuePair<string, object?>("Channel", TradeServer == null ? CurrentServer.InstanceName : TradeServer.InstanceName));
         }
 
         public override async ValueTask DisposeAsync()

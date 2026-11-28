@@ -42,4 +42,6 @@ public class CashShopServer : ITradeServer
     /// 未读礼物的条数（进商城时收到的礼物数，回信会消耗一个）
     /// </summary>
     public int Notes { get; set; }
+
+    public string InstanceName => "CashShop";
 }

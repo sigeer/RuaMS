@@ -6,6 +6,7 @@ namespace Application.Core.Game.Trades
 {
     public class MtsServer: ITradeServer
     {
+        public string InstanceName => "Mts";
         int _currentTab = 1;
         int _currentType;
         int _currentPage;
