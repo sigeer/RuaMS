@@ -187,7 +187,7 @@ namespace Application.Core.Channel.Net
             }
         }
 
-        public bool GainCharacterSlot()
+        public Task<bool> GainCharacterSlot()
         {
             return CurrentServer.Node.Transport.GainCharacterSlot(AccountId);
         }
@@ -305,6 +305,10 @@ namespace Application.Core.Channel.Net
 
                     await chr.Bag.ClearWhenLogout();
                 }
+
+                // 摘掉还没刷出的旧快照，并等已发出的批次落地：
+                // 这样后面这次 LeaveChannel 同步一定排在所有旧快照之后
+                await CurrentServer.NodeService.DataService.DiscardPendingSync(CharacterId);
 
                 await chr.SyncCharAsync(trigger: Shared.Events.SyncCharacterTrigger.LeaveChannel);
 

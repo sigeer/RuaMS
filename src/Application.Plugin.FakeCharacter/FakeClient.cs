@@ -103,9 +103,9 @@ namespace Application.Plugin.FakeCharacter
             return Task.CompletedTask;
         }
 
-        public bool GainCharacterSlot()
+        public Task<bool> GainCharacterSlot()
         {
-            return true;
+            return Task.FromResult(true);
         }
 
         public int getChannel()

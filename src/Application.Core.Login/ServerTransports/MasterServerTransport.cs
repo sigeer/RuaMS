@@ -53,19 +53,9 @@ namespace Application.Core.Login
             await BroadcastMessageN(ChannelRecvCode.UnregisterChannel);
         }
 
-        internal async Task SendNewYearCards(ProtoService.SendNewYearCardResponse response)
-        {
-            await SendMessageN(ChannelRecvCode.OnNewYearCardSent, response, [response.Request.FromId]);
-        }
-
         internal async Task SendNewYearCardNotify(ProtoModel.NewYearCardNotifyProto response)
         {
             await SendMessageN(ChannelRecvCode.OnNewYearCardNotify, response, response.List.Select(x => x.MasterId).ToArray());
-        }
-
-        internal async Task SendNewYearCardDiscard(ProtoService.DiscardNewYearCardResponse response)
-        {
-            await BroadcastMessageN(ChannelRecvCode.OnNewYearCardDiscard, response);
         }
 
 

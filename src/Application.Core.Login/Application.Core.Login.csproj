@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -32,6 +32,10 @@
 	  <ProjectReference Include="..\Application.Core.EF.PostgreSQL\Application.Core.EF.PostgreSQL.csproj" />
 	  <ProjectReference Include="..\Application.Core.EF.Sqlite\Application.Core.EF.Sqlite.csproj" />
 	  <ProjectReference Include="..\Application.Resources\Application.Resources.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+	  <InternalsVisibleTo Include="ServiceTest" />
 	</ItemGroup>
 
 	<ItemGroup>

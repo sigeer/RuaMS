@@ -439,7 +439,7 @@ namespace Application.Core.Channel.ServerData
             };
             request.Items.AddRange(boughtItems.Select(x => ToPlaceholder(x, GetExpiration(x))));
 
-            var data = _transport.SendBuyCashItem(request);
+            var data = await _transport.SendBuyCashItem(request);
 
             if (data.Code != 0)
             {
@@ -466,7 +466,7 @@ namespace Application.Core.Channel.ServerData
         /// </summary>
         public async Task BuyConsumedCashItem(IChannelClient c, int cashType, CashCommodityTemplate cItem)
         {
-            var data = _transport.SendBuyCashItem(new ProtoService.BuyCashItemRequest
+            var data = await _transport.SendBuyCashItem(new ProtoService.BuyCashItemRequest
             {
                 MasterId = c.CharacterId,
                 CashType = cashType,
@@ -487,9 +487,9 @@ namespace Application.Core.Channel.ServerData
         /// <summary>
         /// 改名券：名字由中心服登记，成功后频道这份也跟着改（封包里要显示新名字）。
         /// </summary>
-        public bool RegisterNameChange(IChannelClient c, string newName)
+        public async Task<bool> RegisterNameChange(IChannelClient c, string newName)
         {
-            ProtoService.NameChangeResponse res = _transport.ReigsterNameChange(new ProtoService.NameChangeRequest { MasterId = c.CharacterId, NewName = newName });
+            ProtoService.NameChangeResponse res = await _transport.ReigsterNameChange(new ProtoService.NameChangeRequest { MasterId = c.CharacterId, NewName = newName });
             if (res.Code == 0)
             {
                 c.OnlinedCharacter.Name = newName;
@@ -529,7 +529,7 @@ namespace Application.Core.Channel.ServerData
                 request.Items.Add(ToPlaceholder(cItem, GetExpiration(cItem)));
             }
 
-            var data = _transport.SendBuyCashItem(request);
+            var data = await _transport.SendBuyCashItem(request);
             if (data.Code != 0)
             {
                 await c.SendPacket(PacketCreator.showCashShopMessage((byte)data.Code));

@@ -27,6 +27,12 @@ namespace Application.Core.ServerTransports
         readonly ProtoService.TeamService.TeamServiceClient _teamClient;
         readonly ProtoService.DueyService.DueyServiceClient _dueyClient;
         readonly ProtoService.MTSService.MTSServiceClient _mtsClient;
+        readonly ProtoService.BuddyService.BuddyServiceClient _buddyClient;
+        readonly ProtoService.NewYearCardService.NewYearCardServiceClient _newYearCardClient;
+        readonly ProtoService.ChatRoomService.ChatRoomServiceClient _chatRoomClient;
+        readonly ProtoService.AdminService.AdminServiceClient _adminClient;
+        readonly ProtoService.ReportService.ReportServiceClient _reportClient;
+        readonly ProtoService.JailService.JailServiceClient _jailClient;
 
         Lazy<InternalSession> _internalSession;
         public InternalSession InternalSession => _internalSession.Value;
@@ -46,7 +52,13 @@ namespace Application.Core.ServerTransports
             ProtoService.CashService.CashServiceClient cashClient,
             ProtoService.TeamService.TeamServiceClient teamClient,
             ProtoService.DueyService.DueyServiceClient dueyClient,
-            ProtoService.MTSService.MTSServiceClient mtsClient)
+            ProtoService.MTSService.MTSServiceClient mtsClient,
+            ProtoService.BuddyService.BuddyServiceClient buddyClient,
+            ProtoService.NewYearCardService.NewYearCardServiceClient newYearCardClient,
+            ProtoService.ChatRoomService.ChatRoomServiceClient chatRoomClient,
+            ProtoService.AdminService.AdminServiceClient adminClient,
+            ProtoService.ReportService.ReportServiceClient reportClient,
+            ProtoService.JailService.JailServiceClient jailClient)
         {
             _sp = sp;
             _config = options.Value;
@@ -63,6 +75,12 @@ namespace Application.Core.ServerTransports
             _internalSession = new Lazy<InternalSession>(() => new InternalSession(_sp.GetRequiredService<WorldChannelServer>()));
             _dueyClient = dueyClient;
             _mtsClient = mtsClient;
+            _buddyClient = buddyClient;
+            _newYearCardClient = newYearCardClient;
+            _chatRoomClient = chatRoomClient;
+            _adminClient = adminClient;
+            _reportClient = reportClient;
+            _jailClient = jailClient;
         }
 
         public async Task SendAsync(int type, CancellationToken cancellationToken = default)
@@ -150,9 +168,10 @@ namespace Application.Core.ServerTransports
             _dataClient.PutGuildQueued(new ProtoService.GuildQueueRequest { GuildId = guildId });
         }
 
-        public async Task CreateTeam(ProtoService.CreateTeamRequest request)
+        /// <summary>建队：一元拿回结果（含队伍 DTO）。</summary>
+        public async Task<ProtoService.CreateTeamResponse> CreateTeam(ProtoService.CreateTeamRequest request)
         {
-            await InternalSession.SendAsync(ChannelSendCode.CreateTeam, request);
+            return await _teamClient.CreateTeamAsync(request);
         }
 
         public async Task<AccountLoginStatus> UpdateAccountState(int accId, sbyte state)
@@ -188,7 +207,8 @@ namespace Application.Core.ServerTransports
 
         public async Task SetPlayerOnlined(int id, int channelId)
         {
-            await InternalSession.SendAsync(ChannelSendCode.CompleteLogin, new ProtoService.CompleteLoginRequest { CharacterId = id, Channel = channelId });
+            // 与 SyncPlayer / UpdateAccountState 一组：三者必须同序，见 SyncPlayer 的说明
+            await _syncClient.CompleteLoginAsync(new ProtoService.CompleteLoginRequest { CharacterId = id, Channel = channelId });
         }
 
         public ProtoModel.DropAllProto RequestAllReactorDrops()
@@ -252,17 +272,17 @@ namespace Application.Core.ServerTransports
         {
             return _itemClient.UseOwlSearch(owlSearchRequest);
         }
-        public async Task SendUpdateTeam(int teamId, PartyOperation operation, int fromId, int toId, int reason)
+        /// <summary>队伍变更：一元拿回结果码；成功时的成员广播由 master 另行推送。</summary>
+        public async Task<ProtoService.UpdateTeamResponse> SendUpdateTeam(int teamId, PartyOperation operation, int fromId, int toId, int reason)
         {
-            await InternalSession.SendAsync(ChannelSendCode.UpdateTeam,
-                new ProtoService.UpdateTeamRequest
-                {
-                    FromId = fromId,
-                    Operation = (int)operation,
-                    TargetId = toId,
-                    TeamId = teamId,
-                    Reason = reason
-                });
+            return await _teamClient.UpdateTeamAsync(new ProtoService.UpdateTeamRequest
+            {
+                FromId = fromId,
+                Operation = (int)operation,
+                TargetId = toId,
+                TeamId = teamId,
+                Reason = reason
+            });
         }
         public ProtoService.GetTeamResponse GetTeam(int party)
         {
@@ -394,14 +414,16 @@ namespace Application.Core.ServerTransports
             await InternalSession.SendAsync(ChannelSendCode.AllianceBroadcastPlayerInfo, request);
         }
 
-        public async Task SendPlayerJoinChatRoom(ProtoService.JoinChatRoomRequest request)
+        /// <summary>加入聊天室：一元拿回结果码与房间快照。</summary>
+        public async Task<ProtoService.JoinChatRoomResponse> SendPlayerJoinChatRoom(ProtoService.JoinChatRoomRequest request)
         {
-            await InternalSession.SendAsync(ChannelSendCode.JoinChatRoom, request);
+            return await _chatRoomClient.JoinChatRoomAsync(request);
         }
 
-        public async Task SendPlayerLeaveChatRoom(ProtoService.LeaveChatRoomRequest request)
+        /// <summary>离开聊天室：一元拿回结果码。</summary>
+        public async Task<ProtoService.LeaveChatRoomResponse> SendPlayerLeaveChatRoom(ProtoService.LeaveChatRoomRequest request)
         {
-            await InternalSession.SendAsync(ChannelSendCode.LeaveChatRoom, request);
+            return await _chatRoomClient.LeaveChatRoomAsync(request);
         }
 
         public async Task SendChatRoomMesage(ProtoService.SendChatRoomMessageRequest request)
@@ -409,9 +431,10 @@ namespace Application.Core.ServerTransports
             await InternalSession.SendAsync(ChannelSendCode.SendChatRoomMessage, request);
         }
 
-        public async Task SendCreateChatRoom(ProtoService.CreateChatRoomRequest request)
+        /// <summary>创建聊天室：一元拿回房间 id。</summary>
+        public async Task<ProtoService.CreateChatRoomResponse> SendCreateChatRoom(ProtoService.CreateChatRoomRequest request)
         {
-            await InternalSession.SendAsync(ChannelSendCode.CreateChatRoom, request);
+            return await _chatRoomClient.CreateChatRoomAsync(request);
         }
 
         public async Task SendInvitation(ProtoService.CreateInviteRequest request)
@@ -434,24 +457,27 @@ namespace Application.Core.ServerTransports
             return _gameClient.CheckExpedition(expeditionCheckRequest);
         }
 
-        public async Task ReceiveNewYearCard(ProtoService.ReceiveNewYearCardRequest request)
+        /// <summary>领取新年卡：一元拿回结果码。</summary>
+        public async Task<ProtoService.ReceiveNewYearCardResponse> ReceiveNewYearCard(ProtoService.ReceiveNewYearCardRequest request)
         {
-            await InternalSession.SendAsync(ChannelSendCode.ReceiveNewYearCard, request);
+            return await _newYearCardClient.ReceiveNewYearCardAsync(request);
         }
 
-        public async Task SendNewYearCard(ProtoService.SendNewYearCardRequest request)
+        /// <summary>寄新年卡：一元拿回结果码。</summary>
+        public async Task<ProtoService.SendNewYearCardResponse> SendNewYearCard(ProtoService.SendNewYearCardRequest request)
         {
-            await InternalSession.SendAsync(ChannelSendCode.SendNewYearCard, request);
+            return await _newYearCardClient.SendNewYearCardAsync(request);
         }
 
-        public async Task SendDiscardNewYearCard(ProtoService.DiscardNewYearCardRequest request)
+        /// <summary>丢弃新年卡：一元拿回更新列表。</summary>
+        public async Task<ProtoService.DiscardNewYearCardResponse> SendDiscardNewYearCard(ProtoService.DiscardNewYearCardRequest request)
         {
-            await InternalSession.SendAsync(ChannelSendCode.DiscardNewYearCard, request);
+            return await _newYearCardClient.DiscardNewYearCardAsync(request);
         }
 
-        public ProtoService.SetFlyResponse SendSetFly(ProtoService.SetFlyRequest setFlyRequest)
+        public async Task<ProtoService.SetFlyResponse> SendSetFly(ProtoService.SetFlyRequest setFlyRequest)
         {
-            return _systemClient.SetAccountFly(setFlyRequest);
+            return await _systemClient.SetAccountFlyAsync(setFlyRequest);
         }
 
         public async Task SendReloadEvents(ProtoService.ReloadEventsRequest reloadEventsRequest)
@@ -504,9 +530,9 @@ namespace Application.Core.ServerTransports
             await InternalSession.SendAsync(ChannelSendCode.RemovePLife, removePLifeRequest);
         }
 
-        public ProtoService.BuyCashItemResponse SendBuyCashItem(ProtoService.BuyCashItemRequest buyCashItemRequest)
+        public async Task<ProtoService.BuyCashItemResponse> SendBuyCashItem(ProtoService.BuyCashItemRequest buyCashItemRequest)
         {
-            return _cashClient.BuyCashItem(buyCashItemRequest);
+            return await _cashClient.BuyCashItemAsync(buyCashItemRequest);
         }
 
         public ProtoService.CashShopStateResponse GetCashShopState(ProtoService.CashShopStateRequest request)
@@ -514,9 +540,9 @@ namespace Application.Core.ServerTransports
             return _cashClient.GetCashShopState(request);
         }
 
-        public ProtoService.GainCashResponse GainCash(ProtoService.GainCashRequest request)
+        public async Task<ProtoService.GainCashResponse> GainCash(ProtoService.GainCashRequest request)
         {
-            return _cashClient.GainCash(request);
+            return await _cashClient.GainCashAsync(request);
         }
 
         public async Task<ProtoService.TakeCashItemResponse> TakeCashItem(ProtoService.TakeCashItemRequest request)
@@ -574,9 +600,9 @@ namespace Application.Core.ServerTransports
             _syncClient.SyncPlayerShop(request);
         }
 
-        public ProtoService.CommitRetrievedResponse CommitRetrievedFromFredrick(ProtoService.CommitRetrievedRequest commitRetrievedRequest)
+        public async Task<ProtoService.CommitRetrievedResponse> CommitRetrievedFromFredrick(ProtoService.CommitRetrievedRequest commitRetrievedRequest)
         {
-            return _gameClient.CommitRetrievedFromFredrick(commitRetrievedRequest);
+            return await _gameClient.CommitRetrievedFromFredrickAsync(commitRetrievedRequest);
         }
 
         public async Task BatchSyncPlayerShop(ProtoService.BatchSyncPlayerShopRequest request)
@@ -601,14 +627,16 @@ namespace Application.Core.ServerTransports
             await InternalSession.SendAsync(ChannelSendCode.SyncMap, req);
         }
 
-        public async Task SendReport(ProtoService.SendReportRequest request)
+        /// <summary>提交举报：一元拿回结果码。</summary>
+        public async Task<ProtoService.SendReportResponse> SendReport(ProtoService.SendReportRequest request)
         {
-            await InternalSession.SendAsync(ChannelSendCode.SendReport, request);
+            return await _reportClient.SendReportAsync(request);
         }
 
-        public async Task SetMonitor(ProtoService.ToggleMonitorPlayerRequest request)
+        /// <summary>开关玩家监视：一元拿回结果。</summary>
+        public async Task<ProtoService.ToggleMonitorPlayerResponse> SetMonitor(ProtoService.ToggleMonitorPlayerRequest request)
         {
-            await InternalSession.SendAsync(ChannelSendCode.SetMonitor, request);
+            return await _adminClient.ToggleMonitorAsync(request);
         }
 
         public ProtoModel.MonitorDataWrapperProto LoadMonitor()
@@ -616,9 +644,10 @@ namespace Application.Core.ServerTransports
             return _gameClient.LoadMonitor(new Empty());
         }
 
-        public async Task SetAutoBanIgnored(ProtoService.ToggleAutoBanIgnoreRequest request)
+        /// <summary>开关自动封号忽略：一元拿回结果。</summary>
+        public async Task<ProtoService.ToggleAutoBanIgnoreResponse> SetAutoBanIgnored(ProtoService.ToggleAutoBanIgnoreRequest request)
         {
-            await InternalSession.SendAsync(ChannelSendCode.SetAutobanIgnore, request);
+            return await _adminClient.ToggleAutoBanIgnoreAsync(request);
         }
 
         public ProtoModel.AutoBanIgnoredWrapperProto LoadAutobanIgnoreData()
@@ -631,19 +660,22 @@ namespace Application.Core.ServerTransports
             await InternalSession.SendAsync(ChannelSendCode.AntiMacroNotify, message);
         }
 
-        public async Task Ban(ProtoService.BanRequest request)
+        /// <summary>封号：一元拿回结果码。</summary>
+        public async Task<ProtoService.BanResponse> Ban(ProtoService.BanRequest request)
         {
-            await InternalSession.SendAsync(ChannelSendCode.Ban, request);
+            return await _adminClient.BanAsync(request);
         }
 
-        public async Task Unban(ProtoService.UnbanRequest request)
+        /// <summary>解封：一元拿回结果码。</summary>
+        public async Task<ProtoService.UnbanResponse> Unban(ProtoService.UnbanRequest request)
         {
-            await InternalSession.SendAsync(ChannelSendCode.Unban, request);
+            return await _adminClient.UnbanAsync(request);
         }
 
-        public async Task SetGmLevel(ProtoService.SetGmLevelRequest request)
+        /// <summary>设置 GM 等级：一元拿回结果码。</summary>
+        public async Task<ProtoService.SetGmLevelResponse> SetGmLevel(ProtoService.SetGmLevelRequest request)
         {
-            await InternalSession.SendAsync(ChannelSendCode.SetGmLevel, request);
+            return await _adminClient.SetGmLevelAsync(request);
         }
 
         public ProtoService.ShowOnlinePlayerResponse GetOnlinedPlayers()
@@ -651,19 +683,22 @@ namespace Application.Core.ServerTransports
             return _systemClient.GetOnlinedPlayers(new Empty());
         }
 
-        public async Task WarpPlayerByName(ProtoService.WrapPlayerByNameRequest request)
+        /// <summary>把目标玩家传送到操作者所在频道：一元拿回结果与目标频道号。</summary>
+        public async Task<ProtoService.WrapPlayerByNameResponse> WarpPlayerByName(ProtoService.WrapPlayerByNameRequest request)
         {
-            await InternalSession.SendAsync(ChannelSendCode.WarpPlayer, request);
+            return await _adminClient.WarpPlayerAsync(request);
         }
 
-        public async Task SummonPlayerByName(ProtoService.SummonPlayerByNameRequest request)
+        /// <summary>召唤目标玩家：一元拿回结果。</summary>
+        public async Task<ProtoService.SummonPlayerByNameResponse> SummonPlayerByName(ProtoService.SummonPlayerByNameRequest request)
         {
-            await InternalSession.SendAsync(ChannelSendCode.SummonPlayer, request);
+            return await _adminClient.SummonPlayerAsync(request);
         }
 
-        public async Task DisconnectPlayerByName(ProtoService.DisconnectPlayerByNameRequest request)
+        /// <summary>断开目标玩家：一元拿回结果码。</summary>
+        public async Task<ProtoService.DisconnectPlayerByNameResponse> DisconnectPlayerByName(ProtoService.DisconnectPlayerByNameRequest request)
         {
-            await InternalSession.SendAsync(ChannelSendCode.DisconnectOne, request);
+            return await _adminClient.DisconnectPlayerAsync(request);
         }
 
         public ProtoModel.GetAllClientInfo GetOnliendClientInfo()
@@ -686,31 +721,42 @@ namespace Application.Core.ServerTransports
             return _gameClient.LoadGachaponData(new Empty());
         }
 
-        public ProtoService.NameChangeResponse ReigsterNameChange(ProtoService.NameChangeRequest nameChangeRequest)
+        public async Task<ProtoService.NameChangeResponse> ReigsterNameChange(ProtoService.NameChangeRequest nameChangeRequest)
         {
-            return _gameClient.ChangeName(nameChangeRequest);
+            return await _gameClient.ChangeNameAsync(nameChangeRequest);
         }
 
         public async Task BatchSyncPlayer(List<ProtoModel.PlayerSaveProto> data, bool saveDB = false)
         {
             var req = new ProtoService.BatchSyncPlayerRequest() { SaveDb = saveDB };
             req.List.AddRange(data);
-            await InternalSession.SendAsync(ChannelSendCode.BatchSyncPlayer, req);
+            await _syncClient.BatchSyncPlayerAsync(req);
         }
 
 
+        /// <summary>
+        /// 角色快照同步。
+        /// <para>
+        /// 必须和 <see cref="UpdateAccountState"/> 用同一种传输，而且必须是「等对端处理完」的语义：
+        /// 登出时先同步快照、再置账号下线，两步都是一元完整往返，master 侧又都进同一个命令循环，
+        /// 顺序才是确定的。这条以前走双向流，和 gRPC 的登出请求分属两条连接，
+        /// 于是迟到快照会把已下线角色写回在线。
+        /// </para>
+        /// </summary>
         public async Task SyncPlayer(ProtoModel.PlayerSaveProto data, SyncCharacterTrigger trigger = SyncCharacterTrigger.Unknown, bool saveDB = false)
         {
-            await InternalSession.SendAsync(ChannelSendCode.SyncPlayer, new ProtoService.SyncPlayerRequest { Trigger = (int)trigger, Data = data, SaveDb = saveDB });
+            await _syncClient.SyncPlayerAsync(new ProtoService.SyncPlayerRequest { Trigger = (int)trigger, Data = data, SaveDb = saveDB });
         }
-        public async Task SendAddBuddyRequest(ProtoService.AddBuddyRequest request)
+        /// <summary>按名字加好友：一元拿回结果（含 Buddy 数据）。</summary>
+        public async Task<ProtoService.AddBuddyResponse> SendAddBuddyRequest(ProtoService.AddBuddyRequest request)
         {
-            await InternalSession.SendAsync(ChannelSendCode.AddBuddy, request);
+            return await _buddyClient.AddBuddyAsync(request);
         }
 
-        public async Task SendAddBuddyRequest(ProtoService.AddBuddyByIdRequest request)
+        /// <summary>按 id 加好友：一元。</summary>
+        public async Task<ProtoService.AddBuddyResponse> SendAddBuddyRequest(ProtoService.AddBuddyByIdRequest request)
         {
-            await InternalSession.SendAsync(ChannelSendCode.AddBuddyById, request);
+            return await _buddyClient.AddBuddyByIdAsync(request);
         }
 
         public async Task SendBuddyMessage(ProtoModel.SendBuddyNoticeMessageProto request)
@@ -718,9 +764,10 @@ namespace Application.Core.ServerTransports
             await InternalSession.SendAsync(ChannelSendCode.DropBuddyMessage, request);
         }
 
-        public async Task SendDeleteBuddy(ProtoService.DeleteBuddyRequest deleteBuddyRequest)
+        /// <summary>删除好友：一元拿回结果码。</summary>
+        public async Task<ProtoService.DeleteBuddyResponse> SendDeleteBuddy(ProtoService.DeleteBuddyRequest deleteBuddyRequest)
         {
-            await InternalSession.SendAsync(ChannelSendCode.RemoveBuddy, deleteBuddyRequest);
+            return await _buddyClient.DeleteBuddyAsync(deleteBuddyRequest);
         }
 
         public async Task SendWhisper(ProtoService.SendWhisperMessageRequest sendWhisperMessageRequest)
@@ -728,14 +775,15 @@ namespace Application.Core.ServerTransports
             await InternalSession.SendAsync(ChannelSendCode.SendWhisper, sendWhisperMessageRequest);
         }
 
-        public async Task GetLocation(ProtoService.GetLocationRequest getLocationRequest)
+        /// <summary>查询玩家位置：纯查询，一元直接返回；旧实现靠流推送 OnBuddyLocation。</summary>
+        public async Task<ProtoService.GetLocationResponse> GetLocation(ProtoService.GetLocationRequest getLocationRequest)
         {
-            await InternalSession.SendAsync(ChannelSendCode.GetLocation, getLocationRequest);
+            return await _buddyClient.GetLocationAsync(getLocationRequest);
         }
 
-        public ProtoService.UseCdkResponse UseCdk(ProtoService.UseCdkRequest useCdkRequest)
+        public async Task<ProtoService.UseCdkResponse> UseCdk(ProtoService.UseCdkRequest useCdkRequest)
         {
-            return _gameClient.UseCDK(useCdkRequest);
+            return await _gameClient.UseCDKAsync(useCdkRequest);
         }
 
         public void HealthCheck(ProtoModel.MonitorData data)
@@ -743,9 +791,10 @@ namespace Application.Core.ServerTransports
             _systemClient.HealthCheck(data);
         }
 
-        public bool GainCharacterSlot(int accountId)
+        public async Task<bool> GainCharacterSlot(int accountId)
         {
-            return _systemClient.GainCharacterSlot(new ProtoService.GainAccountCharacterSlotRequest { AccId = accountId }).Code == 0;
+            var res = await _systemClient.GainCharacterSlotAsync(new ProtoService.GainAccountCharacterSlotRequest { AccId = accountId });
+            return res.Code == 0;
         }
 
         public async Task SendGuildPacket(ProtoService.GuildPacketRequest guildPacketRequest)
@@ -776,24 +825,32 @@ namespace Application.Core.ServerTransports
             return await _dueyClient.CreateDueyPackageAsync(request);
         }
 
-        public async Task TakeDueyPackage(ProtoService.TakeDueyPackageRequest request)
+        /// <summary>领取包裹：一元拿回校验结果（含加锁的包数据），发货在频道侧完成。</summary>
+        public async Task<ProtoService.TakeDueyPackageResponse> TakeDueyPackage(ProtoService.TakeDueyPackageRequest request)
         {
-            await InternalSession.SendAsync(ChannelSendCode.TakeDueyPackage);
+            return await _dueyClient.TakeDueyPackageAsync(request);
         }
 
-        public async Task RequestRemovePackage(ProtoService.RemovePackageRequest request)
+        /// <summary>移除包裹：一元拿回结果码。</summary>
+        public async Task<ProtoService.RemovePackageResponse> RequestRemovePackage(ProtoService.RemovePackageRequest request)
         {
-            await InternalSession.SendAsync(ChannelSendCode.RemoveDueyPackage);
+            return await _dueyClient.RemovePackageAsync(request);
         }
 
-        public async Task GetDueyPackagesByPlayerId(ProtoService.GetPlayerDueyPackageRequest request)
+        /// <summary>
+        /// 一元调用直接拿回包裹列表。
+        /// 旧实现只发一个 <c>LoadDueyPackage</c> 消息，真正的数据由 master 通过双向流推回频道，
+        /// 等于一次「请求 + 推送」两跳；改成一元后是一次完整往返，结果就在这里返回。
+        /// </summary>
+        public async Task<ProtoService.GetPlayerDueyPackageResponse> GetDueyPackagesByPlayerId(ProtoService.GetPlayerDueyPackageRequest request)
         {
-            await InternalSession.SendAsync(ChannelSendCode.LoadDueyPackage);
+            return await _dueyClient.GetPlayerDueyPackageAsync(request);
         }
 
+        /// <summary>汇报发货结果：一元 + await，确保 master 侧真正删包后才继续。</summary>
         public async Task TakeDueyPackageCommit(ProtoService.TakeDueyPackageCommitRequest takeDueyPackageCommit)
         {
-            await InternalSession.SendAsync(ChannelSendCode.TakeDueyPackageCallback);
+            await _dueyClient.TakeDueyPackageCommitAsync(takeDueyPackageCommit);
         }
 
         #endregion
@@ -866,14 +923,16 @@ namespace Application.Core.ServerTransports
         #endregion
 
 
-        public async Task JailPlayer(ProtoService.CreateJailRequest request)
+        /// <summary>关监狱：一元拿回结果。</summary>
+        public async Task<ProtoService.CreateJailResponse> JailPlayer(ProtoService.CreateJailRequest request)
         {
-            await InternalSession.SendAsync(ChannelSendCode.Jail, request);
+            return await _jailClient.JailAsync(request);
         }
 
-        public async Task UnjailPlayer(ProtoService.CreateUnjailRequest request)
+        /// <summary>解除监狱：一元拿回结果。</summary>
+        public async Task<ProtoService.CreateUnjailResponse> UnjailPlayer(ProtoService.CreateUnjailRequest request)
         {
-            await InternalSession.SendAsync(ChannelSendCode.Unjail, request);
+            return await _jailClient.UnjailAsync(request);
         }
 
         public async Task SendRemoveDoor(int ownerId)

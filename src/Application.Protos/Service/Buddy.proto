@@ -4,7 +4,16 @@ import "Model/Buddy.proto";
 
 package ProtoService;
 
-
+// 好友相关的 channel → master 调用。
+// 这三个方法都有明确的 Response（带结果码），原本却是「channel 发消息 → master 处理
+// → 通过双向流把 Response 推回频道」，等于一次请求两次跨进程跳转、调用方还拿不到返回值。
+// 改成一元后：请求和响应同一次往返完成，频道侧可以 await 到结果。
+service BuddyService {
+	rpc AddBuddy (AddBuddyRequest) returns(AddBuddyResponse);
+	rpc AddBuddyById (AddBuddyByIdRequest) returns(AddBuddyResponse);
+	rpc DeleteBuddy (DeleteBuddyRequest) returns(DeleteBuddyResponse);
+	rpc GetLocation (GetLocationRequest) returns(GetLocationResponse);
+}
 
 message BuddyChatRequest {
 	int32 fromId = 1;

@@ -25,7 +25,7 @@ namespace Application.Core.Client
         NPCConversationManager? NPCConversationManager { get; set; }
         Task Disconnect(bool isShutdown, bool fromCashShop = false);
 
-        bool GainCharacterSlot();
+        Task<bool> GainCharacterSlot();
         void SetPlayer(Player? player);
         void SetAccount(AccountInfoModel accountEntity);
         WorldChannel getChannelServer();

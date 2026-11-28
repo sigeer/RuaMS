@@ -13,6 +13,6 @@ public class FlyCommand : ParamsCommandBase
 
     public override async Task Execute(IChannelClient c, string[] paramsValue)
     {
-        _adminService.SetFly(c.OnlinedCharacter, GetParamByIndex(0)?.Equals("on", StringComparison.OrdinalIgnoreCase) ?? false);
+        await _adminService.SetFly(c.OnlinedCharacter, GetParamByIndex(0)?.Equals("on", StringComparison.OrdinalIgnoreCase) ?? false);
     }
 }

@@ -12,23 +12,24 @@ namespace Application.Core.Login.ServerData
             _server = server;
         }
 
-        public async Task ToggleMonitor(ProtoService.ToggleMonitorPlayerRequest request)
+        /// <summary>
+        /// 开关玩家监视。结果只回给操作者（一元）。
+        /// </summary>
+        public Task<ProtoService.ToggleMonitorPlayerResponse> ToggleMonitor(ProtoService.ToggleMonitorPlayerRequest request)
         {
             var res = new ProtoService.ToggleMonitorPlayerResponse { Request = request };
             var chr = _server.CharacterManager.FindPlayerByName(request.TargetName);
             if (chr == null)
             {
                 res.Code = 1;
-                await _server.Transport.SendMessageN(ChannelRecvCode.InvokeMonitor, res, [request.MasterId]);
-                return;
+                return Task.FromResult(res);
             }
 
             var master = _server.CharacterManager.FindPlayerById(request.MasterId);
             if (master == null)
             {
                 res.Code = 1;
-                await _server.Transport.SendMessageN(ChannelRecvCode.InvokeMonitor, res, [request.MasterId]);
-                return;
+                return Task.FromResult(res);
             }
 
 
@@ -43,8 +44,9 @@ namespace Application.Core.Login.ServerData
                 res.IsMonitored = true;
             }
 
-            await _server.Transport.SendMessageN(ChannelRecvCode.InvokeMonitor, res, [request.MasterId]);
-            await _server.DropWorldMessage(5, master.Character.Name + (res.IsMonitored ? " has started monitoring " : " has stopped monitoring ") + request.TargetName + ".", true);
+            _ = _server.DropWorldMessage(5, master.Character.Name + (res.IsMonitored ? " has started monitoring " : " has stopped monitoring ") + request.TargetName + ".", true);
+
+            return Task.FromResult(res);
         }
 
         public ProtoModel.MonitorDataWrapperProto LoadMonitorData()
@@ -60,23 +62,28 @@ namespace Application.Core.Login.ServerData
 
 
         HashSet<int> _autoBanIgnores = new();
-        public async Task ToggleAutoBanIgnored(ProtoService.ToggleAutoBanIgnoreRequest request)
+        /// <summary>
+        /// 开关玩家的自动封号忽略。结果只回给操作者（一元）。
+        /// <para>
+        /// 旧实现把响应推给 <c>[MasterId, chr.Character.Id]</c>，但频道侧只对 <c>MasterId</c> 有处理，
+        /// 目标玩家收到的那份是空转。
+        /// </para>
+        /// </summary>
+        public Task<ProtoService.ToggleAutoBanIgnoreResponse> ToggleAutoBanIgnored(ProtoService.ToggleAutoBanIgnoreRequest request)
         {
             var res = new ProtoService.ToggleAutoBanIgnoreResponse() { Request = request };
             var chr = _server.CharacterManager.FindPlayerByName(request.TargetName);
             if (chr == null)
             {
                 res.Code = 1;
-                await _server.Transport.SendMessageN(ChannelRecvCode.InvokeAutoBanIgnore, res, [request.MasterId]);
-                return;
+                return Task.FromResult(res);
             }
 
             var master = _server.CharacterManager.FindPlayerById(request.MasterId);
             if (master == null)
             {
                 res.Code = 2;
-                await _server.Transport.SendMessageN(ChannelRecvCode.InvokeAutoBanIgnore, res, [request.MasterId]);
-                return;
+                return Task.FromResult(res);
             }
 
             if (_autoBanIgnores.Contains(chr.Character.Id))
@@ -90,9 +97,9 @@ namespace Application.Core.Login.ServerData
                 res.IsIgnored = true;
             }
 
-            await _server.Transport.SendMessageN(ChannelRecvCode.InvokeAutoBanIgnore, res, [request.MasterId, chr.Character.Id]);
+            _ = _server.DropWorldMessage(5, master.Character.Name + (res.IsIgnored ? " has started ignoring " : " has stopped ignoring ") + request.TargetName + ".", true);
 
-            await _server.DropWorldMessage(5, master.Character.Name + (res.IsIgnored ? " has started ignoring " : " has stopped ignoring ") + request.TargetName + ".", true);
+            return Task.FromResult(res);
         }
 
         public ProtoModel.AutoBanIgnoredWrapperProto LoadAutobanIgnoreData()

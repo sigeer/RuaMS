@@ -139,7 +139,7 @@ namespace Application.Core.Game
             throw new BusinessCharacterOfflineException();
         }
 
-        public bool GainCharacterSlot()
+        public Task<bool> GainCharacterSlot()
         {
             throw new BusinessCharacterOfflineException();
         }
@@ -270,7 +270,7 @@ namespace Application.Core.Game
 
 
 
-        bool IChannelClient.GainCharacterSlot()
+        Task<bool> IChannelClient.GainCharacterSlot()
         {
             throw new NotImplementedException();
         }

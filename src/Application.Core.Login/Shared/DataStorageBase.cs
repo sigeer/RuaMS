@@ -166,15 +166,20 @@ namespace Application.Core.Login.Shared
         {
             _logger.LogInformation("正在保存 {DataCategory}...", Category);
 
-            var updateData = new Dictionary<TKey, StoreUnit<TModel>>();
+            // 取出「脏」的那批，并记下每条当时的版本。
+            // 提交在后台循环里跑，与命令循环并发：版本用于判断落库期间是否又被改过。
+            var updateData = new Dictionary<TKey, (StoreUnit<TModel> Unit, int Version)>();
             foreach (var key in _localData.Keys.ToList())
             {
-                if (_localData.TryGetValue(key, out var d) && d.Flag != StoreFlag.Cached)
-                    updateData[key] = d;
+                if (!_localData.TryGetValue(key, out var unit))
+                    continue;
+
+                var snapshot = unit.Snapshot();
+                if (snapshot.Flag != StoreFlag.Cached)
+                    updateData[key] = (unit, snapshot.Version);
             }
 
-            var updateCount = updateData.Count;
-            if (updateCount == 0)
+            if (updateData.Count == 0)
             {
                 _logger.LogInformation("正在保存 {DataCategory}...无修改，跳过", Category);
                 return;
@@ -182,7 +187,7 @@ namespace Application.Core.Login.Shared
 
             try
             {
-                await CommitInternal(dbContext, updateData);
+                await CommitInternal(dbContext, updateData.ToDictionary(x => x.Key, x => x.Value.Unit));
 
                 _logger.LogInformation("正在保存 {DataCategory}...{Count}条", Category, updateData.Count);
             }
@@ -195,14 +200,18 @@ namespace Application.Core.Login.Shared
             {
                 foreach (var kw in updateData)
                 {
-                    if (kw.Value.Flag == StoreFlag.Remove)
+                    // 删除成功的条目要真正移出缓存；否则 Find 还会把它当作 Cached 返回。
+                    // 期间又被改脏（版本变了）则保持现状：可能是「删除后又重建」，留给下次提交判断。
+                    var (_, flag, version) = kw.Value.Unit.Snapshot();
+                    if (flag == StoreFlag.Remove)
                     {
-                        _localData.TryRemove(kw.Key, out _);
+                        if (kw.Value.Unit.TryMarkCached(kw.Value.Version))
+                            _localData.TryRemove(kw.Key, out _);
+                        continue;
                     }
-                    else
-                    {
-                        _localData.GetValueOrDefault(kw.Key)?.Flag = StoreFlag.Cached;
-                    }
+
+                    // 期间又被改脏的条目保持脏标记，留待下次提交；否则那次更新会被静默丢掉
+                    kw.Value.Unit.TryMarkCached(kw.Value.Version);
                 }
             }
         }
@@ -245,14 +254,17 @@ namespace Application.Core.Login.Shared
             var allDbList = await dbContext.Set<TEntity>().Where(x => updatePackages.Contains(x.Id)).ToListAsync();
             foreach (var item in updateData)
             {
+                // 取一致快照：Data 与 Flag 必须来自同一次读取，否则可能拿新 Flag 配旧 Data
+                var (data, flag, _) = item.Value.Snapshot();
+
                 var dbModel = allDbList.FirstOrDefault(x => x.Id.Equals(item.Key));
-                if (item.Value.Flag == StoreFlag.Remove)
+                if (flag == StoreFlag.Remove)
                 {
-                    CommitRemove(dbContext, dbModel, item.Value.Data);
+                    CommitRemove(dbContext, dbModel, data);
                     continue;
                 }
 
-                CommitAddOrUpdate(dbContext, dbModel, item.Value.Data);
+                CommitAddOrUpdate(dbContext, dbModel, data);
             }
             await dbContext.SaveChangesAsync();
         }

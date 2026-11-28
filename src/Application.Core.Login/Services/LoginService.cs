@@ -50,6 +50,9 @@ namespace Application.Core.Login.Services
 
             _masterServer.CharacterManager.FlushCharacter(characterObj);
 
+            // 新会话开始：允许这个角色接收频道同步（上一次登出留下的标记在这里作废）
+            characterObj.LoggedOut = false;
+
             var data = _mapper.Map<ProtoModel.PlayerGetterProto>(characterObj);
             data.LoginInfo = new ProtoModel.LoginInfoProto
             {

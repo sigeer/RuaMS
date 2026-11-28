@@ -42,6 +42,10 @@ namespace Application.Core.Login.ServerData
 
         public ChatRoomModel? GetPlayerRoom(int playerId) => _playerMapper.GetValueOrDefault(playerId);
 
+        /// <summary>
+        /// 创建聊天室并让创建者加入。
+        /// <returns>新房间 id；失败返回 -1。</returns>
+        /// </summary>
         public async Task<int> CreateChatRoom(ProtoService.CreateChatRoomRequest request)
         {
             var chr = _server.CharacterManager.FindPlayerById(request.MasterId);
@@ -54,33 +58,38 @@ namespace Application.Core.Login.ServerData
             var newRoom = new ChatRoomModel(Interlocked.Increment(ref _currentId));
             _dataSource[newRoom.Id] = newRoom;
 
-            await JoinChatRoom(new ProtoService.JoinChatRoomRequest { RoomId = newRoom.Id, MasterId = request.MasterId });
-            return newRoom.Id;
+            var joinResult = await JoinChatRoom(new ProtoService.JoinChatRoomRequest { RoomId = newRoom.Id, MasterId = request.MasterId });
+            return joinResult.Code == (int)JoinChatRoomResult.Success ? newRoom.Id : -1;
         }
 
-        public async Task JoinChatRoom(ProtoService.JoinChatRoomRequest request)
+        /// <summary>
+        /// 加入聊天室。结果码 + 房间快照直接返回给发起者（一元）；
+        /// 成功时仍要把「谁进来了」推给房间里的其他成员（他们可能在别的频道）。
+        /// <para>
+        /// 旧实现全部走 <c>BroadcastMessageN</c>——连失败响应都广播给**所有频道**，
+        /// 每个频道收到后各自判断，只有发起者那个频道会真正处理。
+        /// </para>
+        /// </summary>
+        public async Task<ProtoService.JoinChatRoomResponse> JoinChatRoom(ProtoService.JoinChatRoomRequest request)
         {
             var response = new ProtoService.JoinChatRoomResponse { Request = request };
 
             if (_playerMapper.ContainsKey(request.MasterId))
             {
                 response.Code = (int)JoinChatRoomResult.AlreadyInChatRoom;
-                await _server.Transport.BroadcastMessageN(ChannelRecvCode.OnJoinChatRoom, response);
-                return;
+                return response;
             }
 
             if (!_dataSource.TryGetValue(request.RoomId, out var room))
             {
                 response.Code = (int)JoinChatRoomResult.NotFound;
-                await _server.Transport.BroadcastMessageN(ChannelRecvCode.OnJoinChatRoom, response);
-                return;
+                return response;
             }
 
             if (!room.TryAddMember(request.MasterId, out var position))
             {
                 response.Code = (int)JoinChatRoomResult.CapacityFull;
-                await _server.Transport.BroadcastMessageN(ChannelRecvCode.OnJoinChatRoom, response);
-                return;
+                return response;
             }
 
             _playerMapper[request.MasterId] = room;
@@ -92,29 +101,48 @@ namespace Application.Core.Login.ServerData
             response.Code = (int)JoinChatRoomResult.Success;
             // 加入聊天室后，删除其他聊天邀请
             await _server.InvitationManager.RemovePlayerInvitation(request.MasterId, InviteTypes.Messenger);
-            await _server.Transport.BroadcastMessageN(ChannelRecvCode.OnJoinChatRoom, response);
+
+            // 只推给房间成员（含新加入者），不再广播到所有频道
+            var roomMembers = room.Members.Where(x => x > 0).ToArray();
+            if (roomMembers.Length > 0)
+            {
+                await _server.Transport.SendMessageN(ChannelRecvCode.OnJoinChatRoom, response, roomMembers);
+            }
+
+            return response;
         }
 
-        public async Task LeaveChatRoom(ProtoService.LeaveChatRoomRequest request)
+        /// <summary>
+        /// 离开聊天室。返回结果码，同时通知房间剩余成员（他们可能在别的频道）。
+        /// </summary>
+        public async Task<ProtoService.LeaveChatRoomResponse> LeaveChatRoom(ProtoService.LeaveChatRoomRequest request)
         {
+            var response = new ProtoService.LeaveChatRoomResponse { Code = 1 };
+
             if (_playerMapper.TryRemove(request.MasterId, out var room))
             {
                 if (room.TryRemoveMember(request.MasterId, out var position))
                 {
                     var roomDto = MapDto(room);
-                    await _server.Transport.BroadcastMessageN(ChannelRecvCode.OnLeaveChatRoom, new ProtoService.LeaveChatRoomResponse
+                    response = new ProtoService.LeaveChatRoomResponse
                     {
                         Code = 0,
                         Room = roomDto,
                         LeftPosition = position,
                         LeftPlayerID = request.MasterId
-                    });
+                    };
+
+                    // 通知房间里剩下的人 + 离开者自己（他可能在别的频道）
+                    var notify = room.Members.Where(x => x > 0).Append(request.MasterId).Distinct().ToArray();
+                    await _server.Transport.SendMessageN(ChannelRecvCode.OnLeaveChatRoom, response, notify);
                 }
                 if (room.Members.Count(x => x > 0) == 0)
                 {
                     _dataSource.TryRemove(room.Id, out _);
                 }
             }
+
+            return response;
         }
 
         public async Task SendMessage(ProtoService.SendChatRoomMessageRequest request)

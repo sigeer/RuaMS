@@ -50,8 +50,24 @@ namespace Application.Core.Channel.Services
             return _transport.GetPlayerData(clientSession, cid);
         }
 
+        /// <summary>
+        /// 丢弃该角色尚未刷出的旧快照，并等待已经发出的批次落地（登出/切服前调用）。
+        /// <para>
+        /// 必须等待：只摘 map 里的条目挡不住已经交给传输层的那批快照，它会在登出之后到达中心服，
+        /// 把角色写回在线。返回之后，该角色不会再有任何旧快照在途中。
+        /// </para>
+        /// </summary>
+        public Task DiscardPendingSync(int characterId)
+        {
+            return _server.BatchSyncPlayerManager.DiscardAndWaitAsync(characterId);
+        }
+
         public async Task SaveChar(Player player, SyncCharacterTrigger trigger = SyncCharacterTrigger.Unknown)
         {
+            // 已离线的角色不能再把快照推回中心服（会覆盖登出后的状态）
+            if (!player.IsOnlined)
+                return;
+
             var dto = Deserialize(player);
             // 切换频道、进商城、离开商城时断线都要马上同步：
             // 这几步之后频道侧的数据会被丢弃或重新拉取，走批量队列会有竞态

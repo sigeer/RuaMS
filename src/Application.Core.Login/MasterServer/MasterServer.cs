@@ -353,6 +353,9 @@ namespace Application.Core.Login
             await TimerManager.Stop();
             await CommandLoop.DisposeAsync();
 
+            // 命令循环已停，不会再产生新的提交请求；先停后台循环，再同步落一次，确保关服不丢数据
+            await ServerManager.StopCommitLoopAsync();
+
             _logger.LogInformation(ClientMessage.GetDefault(ClientMessage.Server_SaveUserDataStart));
             await ServerManager.CommitAllImmediately();
             _logger.LogInformation(ClientMessage.GetDefault(ClientMessage.Server_SaveUserDataComplete));
@@ -383,6 +386,9 @@ namespace Application.Core.Login
                 _logger.LogInformation(ClientMessage.GetDefault(ClientMessage.Server_StartSuccess), "成功", Port);
 
                 CommandLoop.Start();
+                // 落库放到独立后台循环：提交要跑事务、耗时可观，不能占命令循环
+                ServerManager.StartCommitLoop();
+
                 StartupTime = DateTimeOffset.UtcNow;
                 ForceUpdateServerTime();
 
@@ -633,6 +639,20 @@ namespace Application.Core.Login
         public Task Send(Func<MasterServer, Task> action) => CommandLoop.Register(new AsyncMasterDelegateCommand(action));
 
         public Task Send(Action<MasterServer> action) => CommandLoop.Register(new MasterDelegateCommand(action));
+
+        /// <summary>
+        /// 投递异步命令并指定追踪名称。
+        /// <para>
+        /// 这个重载必须存在，不能只留泛型版本：<c>Send(ctx =&gt; ctx.Foo(), name)</c> 里 <c>Foo</c>
+        /// 返回 <c>Task</c> 时，编译器会选中 <c>Send&lt;T&gt;(Func&lt;MasterServer, Task&lt;T&gt;&gt;, string?)</c>
+        /// 并令 T = Task，得到 <c>Task&lt;Task&gt;</c>；调用方 await 到的只是外层，
+        /// 真正的命令在它内部第一个 await 处就"完成"了，后续逻辑仍在跑而调用方已经往下走。
+        /// </para>
+        /// </summary>
+        public Task Send(Func<MasterServer, Task> action, string? name) => CommandLoop.Register(new AsyncMasterDelegateCommand(action, name));
+
+        /// <summary>投递同步命令并指定追踪名称（同理，避免落到 <c>Send&lt;T&gt;</c> 上）</summary>
+        public Task Send(Action<MasterServer> action, string? name) => CommandLoop.Register(new MasterDelegateCommand(action, name));
 
         /// <summary>
         /// 投递一个带返回值的异步命令并在命令循环内执行，用于 gRPC 等需要回值的入口。

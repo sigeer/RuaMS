@@ -131,6 +131,17 @@ namespace Application.Core.Login.Datas
             var origin = FindPlayerById(obj.Character.Id);
             if (origin != null)
             {
+                // 已登出的角色不能被一条迟到的快照写回在线：
+                // 上线只允许走 CompleteLogin，否则登出会和旧同步/批刷新互相覆盖。
+                if (IsStaleOfflineSync(origin.LoggedOut, obj.Channel))
+                {
+                    _logger.LogWarning("丢弃迟到的角色同步：{PlayerName}({CharacterId}) 已离线，快照频道={Channel}，触发={Trigger}",
+                        obj.Character.Name, obj.Character.Id, obj.Channel, trigger);
+                    return;
+                }
+
+                origin.LoggedOut = obj.Channel == 0;
+
                 var oldMap = origin.Character.Map;
                 var oldLevel = origin.Character.Level;
                 var oldJob = origin.Character.JobId;
@@ -188,6 +199,15 @@ namespace Application.Core.Login.Datas
         }
 
         /// <summary>
+        /// 已登出（走过一次登出）的角色只允许通过 <see cref="CompleteLogin"/> 重新上线，
+        /// 任何频道快照都不能把它写回在线。
+        /// </summary>
+        internal static bool IsStaleOfflineSync(bool loggedOut, int incomingChannel)
+        {
+            return loggedOut && incomingChannel != 0;
+        }
+
+        /// <summary>
         /// 账号登出兜底：把该账号名下所有在线角色置为离线（频道 0），
         /// 并走一次 <see cref="AbstractMasterModule.OnPlayerServerChanged"/>，让公会/队伍等离线逻辑执行。
         /// <para>
@@ -203,6 +223,7 @@ namespace Application.Core.Login.Datas
             {
                 var lastChannel = chr.Channel;
                 chr.Channel = 0;
+                chr.LoggedOut = true;
                 SetState(chr);
 
                 foreach (var module in _masterServer.Modules)
@@ -244,7 +265,9 @@ namespace Application.Core.Login.Datas
             await BatchUpdateCore(list);
             if (saveDB)
             {
-                await _masterServer.Send(new CommitDBCommand());
+                // 直接登记提交，不能再 Send：本方法经常已经在命令循环内部执行（gRPC 入口都进了 Send），
+                // 命令循环内再 Send 会触发重入检测并抛异常。
+                _masterServer.ServerManager.RequestCommit();
             }
         }
 
@@ -253,7 +276,7 @@ namespace Application.Core.Login.Datas
             await Update(data, trigger);
             if (saveDB)
             {
-                await _masterServer.Send(new CommitDBCommand());
+                _masterServer.ServerManager.RequestCommit();
             }
         }
 
@@ -285,6 +308,7 @@ namespace Application.Core.Login.Datas
             {
                 var lastChannel = d.Channel;
                 d.Channel = channel;
+                d.LoggedOut = false;
                 d.ChannelNode = _masterServer.GetChannelServer(channel);
 
                 if (lastChannel == 0)
@@ -433,15 +457,18 @@ namespace Application.Core.Login.Datas
             return new ProtoService.NameChangeResponse();
         }
 
-        public async Task JailPlayer(ProtoService.CreateJailRequest request)
+        /// <summary>
+        /// 关监狱。结果码回给操作者（一元）；成功时**目标玩家**需要延长监狱时间，
+        /// 他可能在别的频道，那部分由 master 推送。
+        /// </summary>
+        public async Task<ProtoService.CreateJailResponse> JailPlayer(ProtoService.CreateJailRequest request)
         {
             var res = new ProtoService.CreateJailResponse { Request = request };
             var targetChr = FindPlayerByName(request.TargetName);
             if (targetChr == null)
             {
                 res.Code = 1;
-                await _masterServer.Transport.SendMessageN(Application.Shared.Message.ChannelRecvCode.Jail, res, [request.MasterId]);
-                return;
+                return res;
             }
 
             if (targetChr.Character.Jailexpire < _masterServer.getCurrentTime())
@@ -456,31 +483,40 @@ namespace Application.Core.Login.Datas
             SetState(targetChr);
 
             res.TargetId = targetChr.Character.Id;
-            await _masterServer.Transport.SendMessageN(Application.Shared.Message.ChannelRecvCode.Jail, res, [request.MasterId, res.TargetId]);
+
+            // 只推给被关押者：他要更新监狱到期时间
+            await _masterServer.Transport.SendMessageN(Application.Shared.Message.ChannelRecvCode.Jail, res, [res.TargetId]);
+
+            return res;
         }
 
-        public async Task UnjailPlayer(ProtoService.CreateUnjailRequest request)
+        /// <summary>
+        /// 解除监狱。结果码回给操作者（一元）；成功时通知目标玩家。
+        /// </summary>
+        public async Task<ProtoService.CreateUnjailResponse> UnjailPlayer(ProtoService.CreateUnjailRequest request)
         {
             var res = new ProtoService.CreateUnjailResponse { Request = request };
             var targetChr = FindPlayerByName(request.TargetName);
             if (targetChr == null)
             {
                 res.Code = 1;
-                await _masterServer.Transport.SendMessageN(Application.Shared.Message.ChannelRecvCode.Unjail, res, [request.MasterId]);
-                return;
+                return res;
             }
 
             if (targetChr.Character.Jailexpire < _masterServer.getCurrentTime())
             {
                 res.Code = 2;
-                await _masterServer.Transport.SendMessageN(Application.Shared.Message.ChannelRecvCode.Unjail, res, [request.MasterId]);
-                return;
+                return res;
             }
             targetChr.Character.Jailexpire = 0;
             SetState(targetChr);
 
             res.TargetId = targetChr.Character.Id;
-            await _masterServer.Transport.SendMessageN(Application.Shared.Message.ChannelRecvCode.Unjail, res, [request.MasterId, res.TargetId]);
+
+            // 只推给被释放者
+            await _masterServer.Transport.SendMessageN(Application.Shared.Message.ChannelRecvCode.Unjail, res, [res.TargetId]);
+
+            return res;
         }
 
         protected override void CommitRemove(DBContext dbContext, CharacterEntity? dbModel, CharacterLiveObject localModel)

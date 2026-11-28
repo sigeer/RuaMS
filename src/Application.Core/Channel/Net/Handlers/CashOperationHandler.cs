@@ -250,7 +250,7 @@ public class CashOperationHandler : ChannelHandlerBase
                         p.readString(); //old name
                         string newName = p.readString();
 
-                        if (_cashShopManager.RegisterNameChange(c, newName))
+                        if (await _cashShopManager.RegisterNameChange(c, newName))
                         {
                             //success
                             // 改名券是立即消耗的，不进现金仓；扣费仍然要在中心服做

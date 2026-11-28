@@ -1,7 +1,6 @@
 using Application.Core.Login.Servers;
 using Application.Shared.Servers;
 using Google.Protobuf;
-using Google.Protobuf.WellKnownTypes;
 
 namespace Application.Core.Channel.InProgress
 {
@@ -19,12 +18,28 @@ namespace Application.Core.Channel.InProgress
 
         public override Task SendMessage<TMessage>(int type, TMessage message)
         {
-            return ChannelServer.MessageDispatcherV.DispatchAsync(type, message.ToByteString());
+            // 与多进程模式的 RemoteChannelNodeServer 一致：只入队，不等待频道命令循环执行完。
+            // 否则「频道命令 → 中心服命令 → 广播回频道命令」会互相等待。
+            _ = DispatchSafeAsync(type, message.ToByteString());
+            return Task.CompletedTask;
         }
 
-        public override async Task SendMessage(int type)
+        public override Task SendMessage(int type)
         {
-            await SendMessage(type, new Empty());
+            _ = DispatchSafeAsync(type, ByteString.Empty);
+            return Task.CompletedTask;
+        }
+
+        private async Task DispatchSafeAsync(int type, ByteString data)
+        {
+            try
+            {
+                await ChannelServer.MessageDispatcherV.DispatchAsync(type, data);
+            }
+            catch (Exception ex)
+            {
+                Serilog.Log.Logger.Error(ex, "处理中心服消息失败 EventId={EventId}", type);
+            }
         }
     }
 }

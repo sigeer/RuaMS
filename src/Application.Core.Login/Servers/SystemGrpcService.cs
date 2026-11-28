@@ -87,6 +87,14 @@ namespace Application.Core.Login.Servers
                 _server.RemoveChanelServerNode(serverNode, false);
                 _logger.LogError(ex.ToString());
             }
+            finally
+            {
+                // 停止出站写循环（已入队的响应会先写完）
+                if (serverNode != null)
+                {
+                    await serverNode.ShutdownAsync();
+                }
+            }
         }
 
         public override async Task<Empty> ShutdownMaster(ProtoService.ShutdownMasterRequest request, ServerCallContext context)

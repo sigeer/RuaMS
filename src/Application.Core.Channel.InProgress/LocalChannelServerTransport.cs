@@ -141,12 +141,12 @@ namespace Application.Core.Channel.InProgress
 
         public async Task SendTimer(int seconds)
         {
-            await _server.Transport.BroadcastMessageN(ChannelRecvCode.HandleSetTimer, new ProtoModel.SetTimer { Seconds = seconds });
+            await _server.Send(ctx => ctx.Transport.BroadcastMessageN(ChannelRecvCode.HandleSetTimer, new ProtoModel.SetTimer { Seconds = seconds }), nameof(SendTimer));
         }
 
         public async Task RemoveTimer()
         {
-            await _server.Transport.BroadcastMessageN(ChannelRecvCode.HandleRemoveTimer);
+            await _server.Send(ctx => ctx.Transport.BroadcastMessageN(ChannelRecvCode.HandleRemoveTimer), nameof(RemoveTimer));
         }
 
 
@@ -155,15 +155,16 @@ namespace Application.Core.Channel.InProgress
             return _server.GetChannelIPEndPoint(channel);
         }
 
-        public async Task BatchSyncMap(List<ProtoModel.MapSyncProto> data)
+        public Task BatchSyncMap(List<ProtoModel.MapSyncProto> data)
         {
-            await _server.CharacterManager.BatchUpdateMap(data);
+            return _server.Send(ctx => ctx.CharacterManager.BatchUpdateMap(data), nameof(BatchSyncMap));
         }
 
-        public async Task<AccountLoginStatus> UpdateAccountState(int accId, sbyte state)
+        public Task<AccountLoginStatus> UpdateAccountState(int accId, sbyte state)
         {
-            // 频道侧发起的登出要连带把角色踢下线（商城/拍卖行里断线时频道已经没有 Player 可同步）
-            return await _server.UpdateAccountStateFromChannel(accId, state);
+            // 频道侧发起的登出要连带把角色踢下线（商城/拍卖行里断线时频道已经没有 Player 可同步）。
+            // 必须进命令循环：与角色快照同步串行，否则迟到的快照会把已下线角色写回在线。
+            return _server.Send(ctx => ctx.UpdateAccountStateFromChannel(accId, state), nameof(UpdateAccountState));
         }
 
         public void SetCharacteridInTransition(string v, int cid)
@@ -188,16 +189,18 @@ namespace Application.Core.Channel.InProgress
 
         public void SendBuffObject(int v, ProtoModel.PlayerBuffProto playerBuffSaveDto)
         {
-            _server.BuffManager.SaveBuff(v, playerBuffSaveDto);
+            // void 接口：入队即可，不阻塞调用方
+            _ = _server.Send(ctx => ctx.BuffManager.SaveBuff(v, playerBuffSaveDto), nameof(SendBuffObject));
         }
         public ProtoModel.PlayerBuffProto GetBuffObject(int id)
         {
             return _server.BuffManager.Get(id);
         }
 
-        public async Task SetPlayerOnlined(int id, int v)
+        public Task SetPlayerOnlined(int id, int v)
         {
-            await _loginService.SetPlayerLogedIn(id, v);
+            // 与 UpdateAccountState / SyncPlayer 同一条串行通道：CompleteLogin 会清除 LoggedOut 标记
+            return _server.Send(_ => _loginService.SetPlayerLogedIn(id, v), nameof(SetPlayerOnlined));
         }
 
         public ProtoModel.DropAllProto RequestAllReactorDrops()
@@ -222,7 +225,7 @@ namespace Application.Core.Channel.InProgress
         }
         public void ClearGifts(int[] giftIdArray)
         {
-            _server.GiftManager.CommitRetrieveGift(giftIdArray);
+            _ = _server.Send(ctx => ctx.GiftManager.CommitRetrieveGift(giftIdArray), nameof(ClearGifts));
         }
 
         public async Task<bool> SendNormalNoteMessage(int senderId, string toName, string noteMessage)
@@ -240,9 +243,10 @@ namespace Application.Core.Channel.InProgress
             return _shopManager.LoadFromDB(id, isShopId);
         }
 
-        public async Task SendReport(ProtoService.SendReportRequest request)
+        /// <summary>单进程模式：一元返回举报结果。</summary>
+        public async Task<ProtoService.SendReportResponse> SendReport(ProtoService.SendReportRequest request)
         {
-            await _msgService.AddReport(request);
+            return await _msgService.AddReport(request);
         }
 
         public ProtoService.LoadCharacterRankResponse LoadPlayerRanking(int topCount)
@@ -261,14 +265,16 @@ namespace Application.Core.Channel.InProgress
         }
 
         #region Team
-        public async Task CreateTeam(ProtoService.CreateTeamRequest request)
+        /// <summary>单进程模式：一元直接返回建队结果（不再推 OnTeamCreated）。</summary>
+        public async Task<ProtoService.CreateTeamResponse> CreateTeam(ProtoService.CreateTeamRequest request)
         {
-            var res =  _server.TeamManager.CreateTeam(request);
-            await _server.Transport.SendMessageN(ChannelRecvCode.OnTeamCreated, res, [res.Request.LeaderId]);
+            return await _server.Send(ctx => Task.FromResult(ctx.TeamManager.CreateTeam(request)), nameof(CreateTeam));
         }
-        public async Task SendUpdateTeam(int teamId, PartyOperation operation, int fromId, int toId, int reason)
+
+        /// <summary>单进程模式：一元返回变更结果码；成功时的成员广播在 UpdateParty 内部完成。</summary>
+        public async Task<ProtoService.UpdateTeamResponse> SendUpdateTeam(int teamId, PartyOperation operation, int fromId, int toId, int reason)
         {
-            await _server.TeamManager.UpdateParty(teamId, operation, fromId, toId, reason);
+            return await _server.Send(ctx => ctx.TeamManager.UpdateParty(teamId, operation, fromId, toId, reason), nameof(SendUpdateTeam));
         }
 
         public ProtoService.GetTeamResponse GetTeam(int party)
@@ -286,7 +292,7 @@ namespace Application.Core.Channel.InProgress
 
         public async Task CreateGuild(ProtoService.CreateGuildRequest request)
         {
-             await _server.GuildManager.CreateGuild(request);
+             await _server.Send(ctx => ctx.GuildManager.CreateGuild(request), nameof(CreateGuild));
         }
 
         public ProtoService.CreateAllianceCheckResponse CreateAllianceCheck(ProtoService.CreateAllianceCheckRequest request)
@@ -295,7 +301,7 @@ namespace Application.Core.Channel.InProgress
         }
         public async Task CreateAlliance(ProtoService.CreateAllianceRequest request)
         {
-            await _server.GuildManager.CreateAlliance(request);
+            await _server.Send(ctx => ctx.GuildManager.CreateAlliance(request), nameof(CreateAlliance));
         }
 
         public ProtoService.GetAllianceResponse GetAlliance(int id)
@@ -305,125 +311,129 @@ namespace Application.Core.Channel.InProgress
 
         public async Task BroadcastGuildMessage(int guildId, int v, string callout)
         {
-            await _server.GuildManager.SendGuildMessage(guildId, v, callout);
+            await _server.Send(ctx => ctx.GuildManager.SendGuildMessage(guildId, v, callout), nameof(BroadcastGuildMessage));
         }
 
         public async Task SendUpdateGuildGP(ProtoService.UpdateGuildGPRequest request)
         {
-            await _server.GuildManager.UpdateGuildGPAsync(request);
+            await _server.Send(ctx => ctx.GuildManager.UpdateGuildGPAsync(request), nameof(SendUpdateGuildGP));
         }
 
         public async Task SendUpdateGuildRankTitle(ProtoService.UpdateGuildRankTitleRequest request)
         {
-            await _server.GuildManager.UpdateGuildRankTitle(request);
+            await _server.Send(ctx => ctx.GuildManager.UpdateGuildRankTitle(request), nameof(SendUpdateGuildRankTitle));
         }
 
         public async Task SendUpdateGuildNotice(ProtoService.UpdateGuildNoticeRequest request)
         {
-            await _server.GuildManager.UpdateGuildNotice(request);
+            await _server.Send(ctx => ctx.GuildManager.UpdateGuildNotice(request), nameof(SendUpdateGuildNotice));
         }
 
         public async Task SendUpdateGuildCapacity(ProtoService.UpdateGuildCapacityRequest request)
         {
-            await _server.GuildManager.IncreseGuildCapacity(request);
+            await _server.Send(ctx => ctx.GuildManager.IncreseGuildCapacity(request), nameof(SendUpdateGuildCapacity));
         }
 
         public async Task SendUpdateGuildEmblem(ProtoService.UpdateGuildEmblemRequest request)
         {
-            await _server.GuildManager.UpdateGuildEmblem(request);
+            await _server.Send(ctx => ctx.GuildManager.UpdateGuildEmblem(request), nameof(SendUpdateGuildEmblem));
         }
 
         public async Task SendGuildDisband(ProtoService.GuildDisbandRequest request)
         {
-            await _server.GuildManager.DisbandGuild(request);
+            await _server.Send(ctx => ctx.GuildManager.DisbandGuild(request), nameof(SendGuildDisband));
         }
 
         public async Task SendChangePlayerGuildRank(ProtoService.UpdateGuildMemberRankRequest request)
         {
-            await _server.GuildManager.ChangePlayerGuildRank(request);
+            await _server.Send(ctx => ctx.GuildManager.ChangePlayerGuildRank(request), nameof(SendChangePlayerGuildRank));
         }
 
         public async Task SendGuildExpelMember(ProtoService.ExpelFromGuildRequest request)
         {
-            await _server.GuildManager.GuildExpelMember(request);
+            await _server.Send(ctx => ctx.GuildManager.GuildExpelMember(request), nameof(SendGuildExpelMember));
         }
 
         public async Task SendPlayerLeaveGuild(ProtoService.LeaveGuildRequest request)
         {
-            await _server.GuildManager.PlayerLeaveGuild(request);
+            await _server.Send(ctx => ctx.GuildManager.PlayerLeaveGuild(request), nameof(SendPlayerLeaveGuild));
         }
 
         public async Task SendPlayerJoinGuild(ProtoService.JoinGuildRequest request)
         {
-            await _server.GuildManager.PlayerJoinGuild(request);
+            await _server.Send(ctx => ctx.GuildManager.PlayerJoinGuild(request), nameof(SendPlayerJoinGuild));
         }
 
 
         public async Task SendGuildLeaveAlliance(ProtoService.GuildLeaveAllianceRequest request)
         {
-            await _server.GuildManager.GuildLeaveAlliance(request);
+            await _server.Send(ctx => ctx.GuildManager.GuildLeaveAlliance(request), nameof(SendGuildLeaveAlliance));
         }
 
         public async Task SendAllianceExpelGuild(ProtoService.AllianceExpelGuildRequest request)
         {
-            await _server.GuildManager.AllianceExpelGuild(request);
+            await _server.Send(ctx => ctx.GuildManager.AllianceExpelGuild(request), nameof(SendAllianceExpelGuild));
         }
 
         public async Task SendChangeAllianceLeader(ProtoService.AllianceChangeLeaderRequest request)
         {
-            await _server.GuildManager.ChangeAllianceLeader(request);
+            await _server.Send(ctx => ctx.GuildManager.ChangeAllianceLeader(request), nameof(SendChangeAllianceLeader));
         }
 
         public async Task SendChangePlayerAllianceRank(ProtoService.ChangePlayerAllianceRankRequest request)
         {
-            await _server.GuildManager.ChangePlayerAllianceRank(request);
+            await _server.Send(ctx => ctx.GuildManager.ChangePlayerAllianceRank(request), nameof(SendChangePlayerAllianceRank));
         }
 
         public async Task SendIncreaseAllianceCapacity(ProtoService.IncreaseAllianceCapacityRequest request)
         {
-            await _server.GuildManager.IncreaseAllianceCapacity(request);
+            await _server.Send(ctx => ctx.GuildManager.IncreaseAllianceCapacity(request), nameof(SendIncreaseAllianceCapacity));
         }
 
         public async Task SendUpdateAllianceRankTitle(ProtoService.UpdateAllianceRankTitleRequest request)
         {
-            await _server.GuildManager.UpdateAllianceRankTitle(request);
+            await _server.Send(ctx => ctx.GuildManager.UpdateAllianceRankTitle(request), nameof(SendUpdateAllianceRankTitle));
         }
 
         public async Task SendUpdateAllianceNotice(ProtoService.UpdateAllianceNoticeRequest request)
         {
-            await _server.GuildManager.UpdateAllianceNotice(request);
+            await _server.Send(ctx => ctx.GuildManager.UpdateAllianceNotice(request), nameof(SendUpdateAllianceNotice));
         }
 
         public async Task SendAllianceDisband(ProtoService.DisbandAllianceRequest request)
         {
-            await _server.GuildManager.DisbandAlliance(request);
+            await _server.Send(ctx => ctx.GuildManager.DisbandAlliance(request), nameof(SendAllianceDisband));
         }
 
         public async Task AllianceBroadcastPlayerInfo(ProtoService.AllianceBroadcastPlayerInfoRequest request)
         {
-            await _server.GuildManager.AllianceBroadcastPlayerInfo(request);
+            await _server.Send(ctx => ctx.GuildManager.AllianceBroadcastPlayerInfo(request), nameof(AllianceBroadcastPlayerInfo));
         }
         #endregion
 
         #region ChatRoom
-        public async Task SendPlayerJoinChatRoom(ProtoService.JoinChatRoomRequest request)
+        /// <summary>单进程模式：一元返回入房结果。</summary>
+        public async Task<ProtoService.JoinChatRoomResponse> SendPlayerJoinChatRoom(ProtoService.JoinChatRoomRequest request)
         {
-            await _server.ChatRoomManager.JoinChatRoom(request);
+            return await _server.Send(ctx => ctx.ChatRoomManager.JoinChatRoom(request), nameof(SendPlayerJoinChatRoom));
         }
 
-        public async Task SendPlayerLeaveChatRoom(ProtoService.LeaveChatRoomRequest request)
+        /// <summary>单进程模式：一元返回离房结果。</summary>
+        public async Task<ProtoService.LeaveChatRoomResponse> SendPlayerLeaveChatRoom(ProtoService.LeaveChatRoomRequest request)
         {
-            await _server.ChatRoomManager.LeaveChatRoom(request);
+            return await _server.Send(ctx => ctx.ChatRoomManager.LeaveChatRoom(request), nameof(SendPlayerLeaveChatRoom));
         }
 
         public async Task SendChatRoomMesage(ProtoService.SendChatRoomMessageRequest request)
         {
-            await _server.ChatRoomManager.SendMessage(request);
+            await _server.Send(ctx => ctx.ChatRoomManager.SendMessage(request), nameof(SendChatRoomMesage));
         }
 
-        public async Task SendCreateChatRoom(ProtoService.CreateChatRoomRequest request)
+        /// <summary>单进程模式：一元返回房间 id。</summary>
+        public async Task<ProtoService.CreateChatRoomResponse> SendCreateChatRoom(ProtoService.CreateChatRoomRequest request)
         {
-            await _server.ChatRoomManager.CreateChatRoom(request);
+            var roomId = await _server.Send(ctx => ctx.ChatRoomManager.CreateChatRoom(request), nameof(SendCreateChatRoom));
+            return new ProtoService.CreateChatRoomResponse { RoomId = roomId };
         }
         #endregion
 
@@ -448,29 +458,32 @@ namespace Application.Core.Channel.InProgress
         }
 
 
-        public async Task ReceiveNewYearCard(ProtoService.ReceiveNewYearCardRequest request)
+        /// <summary>单进程模式：一元返回领卡结果。</summary>
+        public async Task<ProtoService.ReceiveNewYearCardResponse> ReceiveNewYearCard(ProtoService.ReceiveNewYearCardRequest request)
         {
-            await _server.NewYearCardManager.ReceiveNewYearCard(request);
+            return await _server.Send(ctx => ctx.NewYearCardManager.ReceiveNewYearCard(request), nameof(ReceiveNewYearCard));
         }
 
-        public async Task SendNewYearCard(ProtoService.SendNewYearCardRequest request)
+        /// <summary>单进程模式：一元返回寄卡结果。</summary>
+        public async Task<ProtoService.SendNewYearCardResponse> SendNewYearCard(ProtoService.SendNewYearCardRequest request)
         {
-            await _server.NewYearCardManager.SendNewYearCard(request);
+            return await _server.Send(ctx => ctx.NewYearCardManager.SendNewYearCard(request), nameof(SendNewYearCard));
         }
 
-        public async Task SendDiscardNewYearCard(ProtoService.DiscardNewYearCardRequest request)
+        /// <summary>单进程模式：一元返回需移除的卡片列表。</summary>
+        public async Task<ProtoService.DiscardNewYearCardResponse> SendDiscardNewYearCard(ProtoService.DiscardNewYearCardRequest request)
         {
-            await _server.NewYearCardManager.DiscardNewYearCard(request);
+            return await _server.Send(ctx => ctx.NewYearCardManager.DiscardNewYearCard(request), nameof(SendDiscardNewYearCard));
         }
 
-        public ProtoService.SetFlyResponse SendSetFly(ProtoService.SetFlyRequest setFlyRequest)
+        public Task<ProtoService.SetFlyResponse> SendSetFly(ProtoService.SetFlyRequest setFlyRequest)
         {
-            return _server.AccountManager.SetFly(setFlyRequest);
+            return _server.Send(ctx => ctx.AccountManager.SetFly(setFlyRequest), nameof(SendSetFly));
         }
 
         public async Task SendReloadEvents(ProtoService.ReloadEventsRequest reloadEventsRequest)
         {
-            await _server.Transport.BroadcastMessageN(ChannelRecvCode.HandleWorldEventReload, reloadEventsRequest);
+            await _server.Send(ctx => ctx.Transport.BroadcastMessageN(ChannelRecvCode.HandleWorldEventReload, reloadEventsRequest), nameof(SendReloadEvents));
         }
 
         public ProtoService.CreateTVMessageResponse BroadcastTV(ProtoService.CreateTVMessageRequest request)
@@ -518,66 +531,68 @@ namespace Application.Core.Channel.InProgress
             await _resourceService.RemovePLife(removePLifeRequest);
         }
 
-        public ProtoService.BuyCashItemResponse SendBuyCashItem(ProtoService.BuyCashItemRequest buyCashItemRequest)
+        public Task<ProtoService.BuyCashItemResponse> SendBuyCashItem(ProtoService.BuyCashItemRequest buyCashItemRequest)
         {
-            return _server.CashShopDataManager.BuyCashItem(buyCashItemRequest);
+            return _server.Send(ctx => ctx.CashShopDataManager.BuyCashItem(buyCashItemRequest), nameof(SendBuyCashItem));
         }
 
+        /// <summary>只读：商城状态，不进命令循环</summary>
         public ProtoService.CashShopStateResponse GetCashShopState(ProtoService.CashShopStateRequest request)
         {
             return _server.CashShopManager.GetState(request);
         }
 
-        public ProtoService.GainCashResponse GainCash(ProtoService.GainCashRequest request)
+        public Task<ProtoService.GainCashResponse> GainCash(ProtoService.GainCashRequest request)
         {
-            return _server.CashShopManager.GainCash(request);
+            return _server.Send(ctx => ctx.CashShopManager.GainCash(request), nameof(GainCash));
         }
 
         public Task<ProtoService.TakeCashItemResponse> TakeCashItem(ProtoService.TakeCashItemRequest request)
         {
-            return Task.FromResult(_server.CashShopManager.TakeCashItem(request));
+            return _server.Send(ctx => ctx.CashShopManager.TakeCashItem(request), nameof(TakeCashItem));
         }
 
         public Task<ProtoService.PutCashItemResponse> PutCashItem(ProtoService.PutCashItemRequest request)
         {
-            return Task.FromResult(_server.CashShopManager.PutCashItem(request));
+            return _server.Send(ctx => ctx.CashShopManager.PutCashItem(request), nameof(PutCashItem));
         }
 
         public Task<ProtoService.BuyQuestItemResponse> BuyQuestItem(ProtoService.BuyQuestItemRequest request)
         {
-            return Task.FromResult(_server.CashShopManager.BuyQuestItem(request));
+            return _server.Send(ctx => ctx.CashShopManager.BuyQuestItem(request), nameof(BuyQuestItem));
         }
 
         public Task<ProtoService.AddCashItemsResponse> AddCashItems(ProtoService.AddCashItemsRequest request)
         {
-            return Task.FromResult(_server.CashShopManager.AddCashItems(request));
+            return _server.Send(ctx => ctx.CashShopManager.AddCashItems(request), nameof(AddCashItems));
         }
 
         public Task<ProtoService.UseCashShopSurpriseResponse> UseCashShopSurprise(ProtoService.UseCashShopSurpriseRequest request)
         {
-            return Task.FromResult(_server.CashShopManager.UseCashShopSurprise(request));
+            return _server.Send(ctx => ctx.CashShopManager.UseCashShopSurprise(request), nameof(UseCashShopSurprise));
         }
 
         public Task<ProtoService.UpdateWishListResponse> UpdateCashWishList(ProtoService.UpdateWishListRequest request)
         {
-            return Task.FromResult(_server.CashShopManager.UpdateWishList(request));
+            return _server.Send(ctx => ctx.CashShopManager.UpdateWishList(request), nameof(UpdateCashWishList));
         }
 
         public Task<ProtoService.GainSlotResponse> GainInventorySlots(ProtoService.GainInventorySlotsRequest request)
         {
-            return Task.FromResult(_server.CashShopManager.GainInventorySlots(request));
+            return _server.Send(ctx => ctx.CashShopManager.GainInventorySlots(request), nameof(GainInventorySlots));
         }
 
         public Task<ProtoService.GainSlotResponse> GainStorageSlots(ProtoService.GainStorageSlotsRequest request)
         {
-            return Task.FromResult(_server.CashShopManager.GainStorageSlots(request));
+            return _server.Send(ctx => ctx.CashShopManager.GainStorageSlots(request), nameof(GainStorageSlots));
         }
 
         public Task<ProtoService.GainSlotResponse> GainCharacterSlots(ProtoService.GainCharacterSlotsRequest request)
         {
-            return Task.FromResult(_server.CashShopManager.GainCharacterSlots(request));
+            return _server.Send(ctx => ctx.CashShopManager.GainCharacterSlots(request), nameof(GainCharacterSlots));
         }
 
+        /// <summary>只读：雇佣商店详情</summary>
         public ProtoModel.RemoteHiredMerchantProto LoadPlayerHiredMerchant(ProtoService.GetPlayerHiredMerchantRequest getPlayerShopRequest)
         {
             return _server.PlayerShopManager.GetPlayerHiredMerchant(getPlayerShopRequest);
@@ -585,31 +600,37 @@ namespace Application.Core.Channel.InProgress
 
         public void SyncPlayerShop(ProtoService.SyncPlayerShopRequest request)
         {
-            _server.PlayerShopManager.SyncPlayerStorage(request);
+            // void 接口：入队即可，不阻塞调用方
+            _ = _server.Send(ctx => ctx.PlayerShopManager.SyncPlayerStorage(request), nameof(SyncPlayerShop));
         }
 
-        public ProtoService.CommitRetrievedResponse CommitRetrievedFromFredrick(ProtoService.CommitRetrievedRequest commitRetrievedRequest)
+        public Task<ProtoService.CommitRetrievedResponse> CommitRetrievedFromFredrick(ProtoService.CommitRetrievedRequest commitRetrievedRequest)
         {
-            return _server.PlayerShopManager.CommitRetrieve(commitRetrievedRequest);
+            return _server.Send(ctx => ctx.PlayerShopManager.CommitRetrieve(commitRetrievedRequest), nameof(CommitRetrievedFromFredrick));
         }
 
 
         public Task BatchSyncPlayerShop(ProtoService.BatchSyncPlayerShopRequest request)
         {
-            foreach (var item in request.List)
+            return _server.Send(ctx =>
             {
-                _server.PlayerShopManager.SyncPlayerStorage(item);
-            }
-            return Task.CompletedTask;
+                foreach (var item in request.List)
+                {
+                    ctx.PlayerShopManager.SyncPlayerStorage(item);
+                }
+            }, nameof(BatchSyncPlayerShop));
         }
+
+        /// <summary>只读：猫头鹰搜索结果</summary>
         public ProtoService.OwlSearchResponse SendOwlSearch(ProtoService.OwlSearchRequest request)
         {
             return _server.PlayerShopManager.OwlSearch(request);
         }
 
-        public async Task SetMonitor(ProtoService.ToggleMonitorPlayerRequest toggleMonitorPlayerRequest)
+        /// <summary>单进程模式：一元返回监视开关结果。</summary>
+        public async Task<ProtoService.ToggleMonitorPlayerResponse> SetMonitor(ProtoService.ToggleMonitorPlayerRequest toggleMonitorPlayerRequest)
         {
-            await _server.SystemManager.ToggleMonitor(toggleMonitorPlayerRequest);
+            return await _server.Send(ctx => ctx.SystemManager.ToggleMonitor(toggleMonitorPlayerRequest), nameof(SetMonitor));
         }
 
         public ProtoModel.MonitorDataWrapperProto LoadMonitor()
@@ -617,9 +638,10 @@ namespace Application.Core.Channel.InProgress
             return _server.SystemManager.LoadMonitorData();
         }
 
-        public async Task SetAutoBanIgnored(ProtoService.ToggleAutoBanIgnoreRequest toggleAutoBanIgnoreRequest)
+        /// <summary>单进程模式：一元返回自动封号忽略开关结果。</summary>
+        public async Task<ProtoService.ToggleAutoBanIgnoreResponse> SetAutoBanIgnored(ProtoService.ToggleAutoBanIgnoreRequest toggleAutoBanIgnoreRequest)
         {
-            await _server.SystemManager.ToggleAutoBanIgnored(toggleAutoBanIgnoreRequest);
+            return await _server.Send(ctx => ctx.SystemManager.ToggleAutoBanIgnored(toggleAutoBanIgnoreRequest), nameof(SetAutoBanIgnored));
         }
 
         public ProtoModel.AutoBanIgnoredWrapperProto LoadAutobanIgnoreData()
@@ -627,19 +649,22 @@ namespace Application.Core.Channel.InProgress
             return _server.SystemManager.LoadAutobanIgnoreData();
         }
 
-        public async Task Ban(ProtoService.BanRequest banRequest)
+        /// <summary>单进程模式：一元返回封号结果。</summary>
+        public async Task<ProtoService.BanResponse> Ban(ProtoService.BanRequest banRequest)
         {
-            await _server.AccountBanManager.Ban(banRequest);
+            return await _server.Send(ctx => ctx.AccountBanManager.Ban(banRequest), nameof(Ban));
         }
 
-        public async Task Unban(ProtoService.UnbanRequest unbanRequest)
+        /// <summary>单进程模式：一元返回解封结果。</summary>
+        public async Task<ProtoService.UnbanResponse> Unban(ProtoService.UnbanRequest unbanRequest)
         {
-            await _server.AccountBanManager.Unban(unbanRequest);
+            return await _server.Send(ctx => ctx.AccountBanManager.Unban(unbanRequest), nameof(Unban));
         }
 
-        public async Task SetGmLevel(ProtoService.SetGmLevelRequest setGmLevelRequest)
+        /// <summary>单进程模式：一元返回设置 GM 等级的结果。</summary>
+        public async Task<ProtoService.SetGmLevelResponse> SetGmLevel(ProtoService.SetGmLevelRequest setGmLevelRequest)
         {
-            await _server.AccountManager.SetGmLevel(setGmLevelRequest);
+            return await _server.Send(ctx => ctx.AccountManager.SetGmLevel(setGmLevelRequest), nameof(SetGmLevel));
         }
 
         public ProtoService.ShowOnlinePlayerResponse GetOnlinedPlayers()
@@ -647,19 +672,22 @@ namespace Application.Core.Channel.InProgress
             return _server.CharacterManager.GetOnlinedPlayers();
         }
 
-        public async Task WarpPlayerByName(ProtoService.WrapPlayerByNameRequest wrapPlayerByNameRequest)
+        /// <summary>单进程模式：一元返回传送结果。</summary>
+        public async Task<ProtoService.WrapPlayerByNameResponse> WarpPlayerByName(ProtoService.WrapPlayerByNameRequest wrapPlayerByNameRequest)
         {
-            await _server.CrossServerService.WarpPlayerByName(wrapPlayerByNameRequest);
+            return await _server.Send(ctx => ctx.CrossServerService.WarpPlayerByName(wrapPlayerByNameRequest), nameof(WarpPlayerByName));
         }
 
-        public async Task SummonPlayerByName(ProtoService.SummonPlayerByNameRequest summonPlayerByNameRequest)
+        /// <summary>单进程模式：一元返回召唤结果。</summary>
+        public async Task<ProtoService.SummonPlayerByNameResponse> SummonPlayerByName(ProtoService.SummonPlayerByNameRequest summonPlayerByNameRequest)
         {
-            await _server.CrossServerService.SummonPlayerByName(summonPlayerByNameRequest);
+            return await _server.Send(ctx => ctx.CrossServerService.SummonPlayerByName(summonPlayerByNameRequest), nameof(SummonPlayerByName));
         }
 
-        public async Task DisconnectPlayerByName(ProtoService.DisconnectPlayerByNameRequest request)
+        /// <summary>单进程模式：一元返回断开结果。</summary>
+        public async Task<ProtoService.DisconnectPlayerByNameResponse> DisconnectPlayerByName(ProtoService.DisconnectPlayerByNameRequest request)
         {
-            await _server.CrossServerService.DisconnectPlayerByName(request);
+            return await _server.Send(ctx => ctx.CrossServerService.DisconnectPlayerByName(request), nameof(DisconnectPlayerByName));
         }
 
         public ProtoModel.GetAllClientInfo GetOnliendClientInfo()
@@ -672,50 +700,56 @@ namespace Application.Core.Channel.InProgress
             return _server.GachaponManager.GetGachaponData();
         }
 
-        public ProtoService.NameChangeResponse ReigsterNameChange(ProtoService.NameChangeRequest nameChangeRequest)
+        public Task<ProtoService.NameChangeResponse> ReigsterNameChange(ProtoService.NameChangeRequest nameChangeRequest)
         {
-            return _server.CharacterManager.ChangeName(nameChangeRequest);
+            return _server.Send(ctx => ctx.CharacterManager.ChangeName(nameChangeRequest), nameof(ReigsterNameChange));
         }
 
         public Task BatchSyncPlayer(List<ProtoModel.PlayerSaveProto> data, bool saveDB = false)
         {
-            return _server.CharacterManager.BatchUpdateOrSave(data, saveDB);
+            // 进命令循环：多进程模式下这是 gRPC 入口，同样走 Send。
+            // saveDB 的落库请求在命令内部直接登记，不能再 Send（会重入）。
+            return _server.Send(ctx => ctx.CharacterManager.BatchUpdateOrSave(data, saveDB), nameof(BatchSyncPlayer));
         }
 
         public Task SyncPlayer(ProtoModel.PlayerSaveProto data, SyncCharacterTrigger trigger = SyncCharacterTrigger.Unknown, bool saveDB = false)
         {
-            return _server.CharacterManager.UpdateOrSave(data, trigger, saveDB);
+            return _server.Send(ctx => ctx.CharacterManager.UpdateOrSave(data, trigger, saveDB), nameof(SyncPlayer));
         }
 
-        public async Task SendAddBuddyRequest(ProtoService.AddBuddyRequest request)
+        /// <summary>单进程模式：与多进程的一元 RPC 语义一致，直接取回结果。</summary>
+        public async Task<ProtoService.AddBuddyResponse> SendAddBuddyRequest(ProtoService.AddBuddyRequest request)
         {
-            await _server.BuddyManager.AddBuddyByName(request);
+            return await _server.Send(ctx => ctx.BuddyManager.AddBuddyByName(request), nameof(SendAddBuddyRequest));
         }
 
-        public async Task SendAddBuddyRequest(ProtoService.AddBuddyByIdRequest request)
+        /// <summary>单进程模式：一元。</summary>
+        public async Task<ProtoService.AddBuddyResponse> SendAddBuddyRequest(ProtoService.AddBuddyByIdRequest request)
         {
-            await _server.BuddyManager.AddBuddyById(request);
+            return await _server.Send(ctx => ctx.BuddyManager.AddBuddyById(request), nameof(SendAddBuddyRequest));
         }
 
 
         public async Task SendBuddyMessage(ProtoModel.SendBuddyNoticeMessageProto request)
         {
-            await _server.BuddyManager.BroadcastNoticeMessage(request);
+            await _server.Send(ctx => ctx.BuddyManager.BroadcastNoticeMessage(request), nameof(SendBuddyMessage));
         }
 
-        public async Task SendDeleteBuddy(ProtoService.DeleteBuddyRequest request)
+        /// <summary>单进程模式：一元取回结果码。</summary>
+        public async Task<ProtoService.DeleteBuddyResponse> SendDeleteBuddy(ProtoService.DeleteBuddyRequest request)
         {
-            await _server.BuddyManager.DeleteBuddy(request);
+            return await _server.Send(ctx => ctx.BuddyManager.DeleteBuddy(request), nameof(SendDeleteBuddy));
         }
 
         public async Task SendWhisper(ProtoService.SendWhisperMessageRequest request)
         {
-            await _server.BuddyManager.SendWhisper(request);
+            await _server.Send(ctx => ctx.BuddyManager.SendWhisper(request), nameof(SendWhisper));
         }
 
-        public async Task GetLocation(ProtoService.GetLocationRequest request)
+        /// <summary>单进程模式：一元取回查询结果。</summary>
+        public async Task<ProtoService.GetLocationResponse> GetLocation(ProtoService.GetLocationRequest request)
         {
-            await _server.BuddyManager.GetLocation(request);
+            return await _server.Send(ctx => ctx.BuddyManager.GetLocation(request), nameof(GetLocation));
         }
 
 
@@ -726,9 +760,9 @@ namespace Application.Core.Channel.InProgress
         }
 
 
-        public ProtoService.UseCdkResponse UseCdk(ProtoService.UseCdkRequest useCdkRequest)
+        public Task<ProtoService.UseCdkResponse> UseCdk(ProtoService.UseCdkRequest useCdkRequest)
         {
-            return _server.RewardManager.UseCdk(useCdkRequest);
+            return _server.Send(ctx => ctx.RewardManager.UseCdk(useCdkRequest), nameof(UseCdk));
         }
 
         public ProtoModel.ServerStateProto GetServerState()
@@ -741,36 +775,36 @@ namespace Application.Core.Channel.InProgress
             _server.ChannelNodeList[_server.ServiceProvider.GetRequiredService<WorldChannelServer>().InstanceName].HealthCheck(data);
         }
 
-        public bool GainCharacterSlot(int accountId)
+        public Task<bool> GainCharacterSlot(int accountId)
         {
-            return _server.AccountManager.GainCharacterSlot(accountId);
+            return _server.Send(ctx => ctx.AccountManager.GainCharacterSlot(accountId), nameof(GainCharacterSlot));
         }
 
         public async Task SendGuildPacket(ProtoService.GuildPacketRequest guildPacketRequest)
         {
-            await _server.GuildManager.SendGuildPacket(guildPacketRequest);
+            await _server.Send(ctx => ctx.GuildManager.SendGuildPacket(guildPacketRequest), nameof(SendGuildPacket));
         }
 
         public async Task SendMultiChatAsync(int type, string fromName, string msg, int[] receivers)
         {
             if (type == 0)
-                await _server.BuddyManager.SendBuddyChatAsync(fromName, msg, receivers);
+                await _server.Send(ctx => ctx.BuddyManager.SendBuddyChatAsync(fromName, msg, receivers), nameof(SendMultiChatAsync));
             else if (type == 1)
-                await _server.TeamManager.SendTeamChatAsync(fromName, msg);
+                await _server.Send(ctx => ctx.TeamManager.SendTeamChatAsync(fromName, msg), nameof(SendMultiChatAsync));
             else if (type == 2)
-                await _server.GuildManager.SendGuildChatAsync(fromName, msg);
+                await _server.Send(ctx => ctx.GuildManager.SendGuildChatAsync(fromName, msg), nameof(SendMultiChatAsync));
             else if (type == 3)
-                await _server.GuildManager.SendAllianceChatAsync(fromName, msg);
+                await _server.Send(ctx => ctx.GuildManager.SendAllianceChatAsync(fromName, msg), nameof(SendMultiChatAsync));
         }
 
         public async Task SaveAllNotifyAsync()
         {
-            await _server.Transport.BroadcastMessageN(ChannelRecvCode.SaveAll);
+            await _server.Send(ctx => ctx.Transport.BroadcastMessageN(ChannelRecvCode.SaveAll), nameof(SaveAllNotifyAsync));
         }
 
         public async Task DisconnectAllNotifyAsync()
         {
-            await _server.Transport.BroadcastMessageN(ChannelRecvCode.DisconnectAll);
+            await _server.Send(ctx => ctx.Transport.BroadcastMessageN(ChannelRecvCode.DisconnectAll), nameof(DisconnectAllNotifyAsync));
         }
 
         public async Task<ProtoService.CreatePackageResponse> CreateDueyPackage(ProtoService.CreatePackageRequest request)
@@ -778,26 +812,32 @@ namespace Application.Core.Channel.InProgress
             return await _server.DueyManager.CreateDueyPackage(request);
         }
 
-        public async Task TakeDueyPackage(ProtoService.TakeDueyPackageRequest request)
+        /// <summary>单进程模式：与多进程的一元 RPC 语义一致，直接取回校验结果。</summary>
+        public async Task<ProtoService.TakeDueyPackageResponse> TakeDueyPackage(ProtoService.TakeDueyPackageRequest request)
         {
-            await _server.DueyManager.TakeDueyPackage(request);
+            return await _server.Send(ctx => ctx.DueyManager.TakeDueyPackage(request), nameof(TakeDueyPackage));
         }
 
-        public async Task RequestRemovePackage(ProtoService.RemovePackageRequest request)
+        /// <summary>单进程模式：一元取回结果码。</summary>
+        public async Task<ProtoService.RemovePackageResponse> RequestRemovePackage(ProtoService.RemovePackageRequest request)
         {
-            await _server.DueyManager.RemovePackage(request);
+            return await _server.Send(ctx => ctx.DueyManager.RemovePackage(request), nameof(RequestRemovePackage));
         }
 
-        public async Task GetDueyPackagesByPlayerId(ProtoService.GetPlayerDueyPackageRequest request)
+        /// <summary>
+        /// 单进程模式：直接进 master 命令循环取结果并返回（与多进程的一元 RPC 语义一致）。
+        /// </summary>
+        public async Task<ProtoService.GetPlayerDueyPackageResponse> GetDueyPackagesByPlayerId(ProtoService.GetPlayerDueyPackageRequest request)
         {
-            await _server.DueyManager.GetPlayerDueyPackages(request);
+            return await _server.Send(ctx => ctx.DueyManager.GetPlayerDueyPackages(request), nameof(GetDueyPackagesByPlayerId));
         }
 
         public async Task TakeDueyPackageCommit(ProtoService.TakeDueyPackageCommitRequest request)
         {
-            await _server.DueyManager.TakeDueyPackageCommit(request);
+            await _server.Send(ctx => ctx.DueyManager.TakeDueyPackageCommit(request), nameof(TakeDueyPackageCommit));
         }
 
+        /// <summary>只读：MTS 分页查询</summary>
         public Task<ProtoService.ChangePageResponse> ChangeMTSPage(ProtoService.ChangePageRequest request)
         {
             return Task.FromResult(_server.MTSManager.ChangePage(request));
@@ -805,49 +845,50 @@ namespace Application.Core.Channel.InProgress
 
         public Task<ProtoService.SaleItemResponse> SaleMTSItem(ProtoService.SaleItemRequest request)
         {
-            return Task.FromResult(_server.MTSManager.SaleItem(request));
+            return _server.Send(ctx => ctx.MTSManager.SaleItem(request), nameof(SaleMTSItem));
         }
 
         public Task<ProtoService.CancelSaleItemResponse> CancelMTSSale(ProtoService.CancelSaleItemRequest request)
         {
-            return Task.FromResult(_server.MTSManager.CancelSaleItem(request));
+            return _server.Send(ctx => ctx.MTSManager.CancelSaleItem(request), nameof(CancelMTSSale));
         }
 
         public Task<ProtoService.AddItemToCartResponse> AddMTSCartItem(ProtoService.AddItemToCartRequest request)
         {
-            return Task.FromResult(_server.MTSManager.AddItemToCart(request));
+            return _server.Send(ctx => ctx.MTSManager.AddItemToCart(request), nameof(AddMTSCartItem));
         }
 
         public Task<ProtoService.RemoveItemFromCartResponse> RemoveMTSCartItem(ProtoService.RemoveItemFromCartRequest request)
         {
-            return Task.FromResult(_server.MTSManager.RemoveItemFromCart(request));
+            return _server.Send(ctx => ctx.MTSManager.RemoveItemFromCart(request), nameof(RemoveMTSCartItem));
         }
 
         public Task<ProtoService.TakeItemResponse> TakeMTSItem(ProtoService.TakeItemRequest request)
         {
-            return Task.FromResult(_server.MTSManager.TakeItem(request));
+            return _server.Send(ctx => ctx.MTSManager.TakeItem(request), nameof(TakeMTSItem));
         }
 
         public Task<ProtoService.BuyResponse> BuyMTSItem(ProtoService.BuyRequest request)
         {
-            return Task.FromResult(_server.MTSManager.Buy(request));
+            return _server.Send(ctx => ctx.MTSManager.Buy(request), nameof(BuyMTSItem));
         }
 
         public Task<ProtoService.MTSOperationResponse> RegisterMTSWanted(ProtoService.WantedRequest request)
         {
-            return Task.FromResult(_server.MTSManager.RegisterWanted(request));
+            return _server.Send(ctx => ctx.MTSManager.RegisterWanted(request), nameof(RegisterMTSWanted));
         }
 
         public Task<ProtoService.MTSOperationResponse> CancelMTSWanted(ProtoService.ProductRequest request)
         {
-            return Task.FromResult(_server.MTSManager.CancelWanted(request));
+            return _server.Send(ctx => ctx.MTSManager.CancelWanted(request), nameof(CancelMTSWanted));
         }
 
         public Task<ProtoService.MTSOperationResponse> FulfillMTSWanted(ProtoService.FulfillWantedRequest request)
         {
-            return Task.FromResult(_server.MTSManager.FulfillWanted(request));
+            return _server.Send(ctx => ctx.MTSManager.FulfillWanted(request), nameof(FulfillMTSWanted));
         }
 
+        /// <summary>只读：求购列表查询</summary>
         public Task<ProtoService.MTSOperationResponse> LoadMTSWanted(ProtoService.ProductRequest request)
         {
             return Task.FromResult(_server.MTSManager.LoadWanted(request));
@@ -855,27 +896,29 @@ namespace Application.Core.Channel.InProgress
 
         public Task<ProtoService.SaleItemResponse> RegisterMTSAuction(ProtoService.SaleItemRequest request)
         {
-            return Task.FromResult(_server.MTSManager.RegisterAuction(request));
+            return _server.Send(ctx => ctx.MTSManager.RegisterAuction(request), nameof(RegisterMTSAuction));
         }
 
         public Task<ProtoService.MTSOperationResponse> BidMTSAuction(ProtoService.BidRequest request)
         {
-            return Task.FromResult(_server.MTSManager.BidAuction(request));
+            return _server.Send(ctx => ctx.MTSManager.BidAuction(request), nameof(BidMTSAuction));
         }
 
-        public async Task JailPlayer(ProtoService.CreateJailRequest request)
+        /// <summary>单进程模式：一元返回关监狱结果。</summary>
+        public async Task<ProtoService.CreateJailResponse> JailPlayer(ProtoService.CreateJailRequest request)
         {
-            await _server.CharacterManager.JailPlayer(request);
+            return await _server.Send(ctx => ctx.CharacterManager.JailPlayer(request), nameof(JailPlayer));
         }
 
-        public async Task UnjailPlayer(ProtoService.CreateUnjailRequest request)
+        /// <summary>单进程模式：一元返回解除监狱结果。</summary>
+        public async Task<ProtoService.CreateUnjailResponse> UnjailPlayer(ProtoService.CreateUnjailRequest request)
         {
-            await _server.CharacterManager.UnjailPlayer(request);
+            return await _server.Send(ctx => ctx.CharacterManager.UnjailPlayer(request), nameof(UnjailPlayer));
         }
 
         public async Task SendRemoveDoor(int ownerId)
         {
-            await _server.Transport.BroadcastMessageN(ChannelRecvCode.OnDoorRemoved);
+            await _server.Send(ctx => ctx.Transport.BroadcastMessageN(ChannelRecvCode.OnDoorRemoved), nameof(SendRemoveDoor));
         }
 
         public async Task AntiMacroNotify(ProtoModel.AntiMacroNotifyMessageProto message)
@@ -890,7 +933,7 @@ namespace Application.Core.Channel.InProgress
 
         public Task<ProtoService.UseCdkResponse> TakeReward(ProtoService.UseIdRequest request)
         {
-            return Task.FromResult(_server.RewardManager.UseId(request));
+            return _server.Send(ctx => ctx.RewardManager.UseId(request), nameof(TakeReward));
         }
     }
 }

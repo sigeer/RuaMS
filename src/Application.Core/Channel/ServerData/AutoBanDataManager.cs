@@ -48,9 +48,25 @@ namespace Application.Core.Channel.ServerData
         }
 
 
-        public void ToggleIgnore(Player chr, string name)
+        /// <summary>
+        /// 开关自动封号忽略。一元拿回结果后就地提示操作者。
+        /// </summary>
+        public async Task ToggleIgnore(Player chr, string name)
         {
-            _ = _transport.SetAutoBanIgnored(new ProtoService.ToggleAutoBanIgnoreRequest { TargetName = name });
+            var res = await _transport.SetAutoBanIgnored(new ProtoService.ToggleAutoBanIgnoreRequest
+            {
+                MasterId = chr.Id,
+                TargetName = name,
+            });
+
+            if (res.Code == 0)
+            {
+                await chr.Yellow(name + " is " + (res.IsIgnored ? "now being ignored." : "no longer being ignored."));
+            }
+            else
+            {
+                await chr.Pink($"未找到玩家：{name}");
+            }
         }
 
         public async Task AddPoint(AutobanFactory type, Player chr, string reason)

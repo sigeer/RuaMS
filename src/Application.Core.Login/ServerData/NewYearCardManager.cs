@@ -41,21 +41,22 @@ namespace Application.Core.Login.ServerData
         }
 
 
-        public async Task SendNewYearCard(ProtoService.SendNewYearCardRequest request)
+        /// <summary>
+        /// 寄新年卡。结果码与卡片数据直接回给寄件人（一元），不再推送。
+        /// </summary>
+        public Task<ProtoService.SendNewYearCardResponse> SendNewYearCard(ProtoService.SendNewYearCardRequest request)
         {
             var fromPlayer = _server.CharacterManager.FindPlayerById(request.FromId)!;
 
             var toPlayer = _server.CharacterManager.FindPlayerByName(request.ToName);
             if (toPlayer == null)
             {
-                await _server.Transport.SendNewYearCards(new ProtoService.SendNewYearCardResponse { Code = 0x13, Request = request });
-                return;
+                return Task.FromResult(new ProtoService.SendNewYearCardResponse { Code = 0x13, Request = request });
             }
 
             if (toPlayer.Character.Id == request.FromId)
             {
-                await _server.Transport.SendNewYearCards(new ProtoService.SendNewYearCardResponse { Code = 0xF, Request = request });
-                return;
+                return Task.FromResult(new ProtoService.SendNewYearCardResponse { Code = 0xF, Request = request });
             }
 
             var newCard = new ProtoModel.NewYearCardProto()
@@ -71,37 +72,41 @@ namespace Application.Core.Login.ServerData
 
             SetDirty(newCard);
 
-            await _server.Transport.SendNewYearCards(new ProtoService.SendNewYearCardResponse
+            var res = new ProtoService.SendNewYearCardResponse
             {
                 Code = 0,
                 Request = request,
                 Model = newCard
-            });
+            };
+
+            // 不再推回频道：寄件人通过一元响应直接拿到结果，
+            // 推送会和返回值重复执行（重复扣卡片、重复 addNewYearRecord）。
+            return Task.FromResult(res);
         }
 
-        public async Task ReceiveNewYearCard(ProtoService.ReceiveNewYearCardRequest request)
+        /// <summary>
+        /// 领取新年卡。结果码回给领卡人（一元）；成功时也推一份给寄件人。
+        /// </summary>
+        public async Task<ProtoService.ReceiveNewYearCardResponse> ReceiveNewYearCard(ProtoService.ReceiveNewYearCardRequest request)
         {
             var res = new ProtoService.ReceiveNewYearCardResponse { Request = request };
             var card = GetDataById(request.CardId);
             if (card == null || card.SenderDiscard)
             {
                 res.Code = (int)NewYearCardResponseCode.Receive_AlreadyDiscard;
-                await _server.Transport.SendMessageN(ChannelRecvCode.OnNewYearCardReceived, res, [res.Request.MasterId]);
-                return;
+                return res;
             }
 
             if (card.ReceiverId != request.MasterId)
             {
                 res.Code = (int)NewYearCardResponseCode.Receive_AlreadyDiscard;
-                await _server.Transport.SendMessageN(ChannelRecvCode.OnNewYearCardReceived, res, [res.Request.MasterId]);
-                return;
+                return res;
             }
 
             if (card.Received)
             {
                 res.Code = (int)NewYearCardResponseCode.Receive_AlreadReceived;
-                await _server.Transport.SendMessageN(ChannelRecvCode.OnNewYearCardReceived, res, [res.Request.MasterId]);
-                return;
+                return res;
             }
 
             card.Received = true;
@@ -111,7 +116,10 @@ namespace Application.Core.Login.ServerData
             res.Model = card;
             res.Code = (int)NewYearCardResponseCode.Success;
 
-            await _server.Transport.SendMessageN(ChannelRecvCode.OnNewYearCardReceived, res, [res.Request.MasterId, res.Model.SenderId]);
+            // 寄件人需要知道卡片已被领取，可能在别的频道
+            await _server.Transport.SendMessageN(ChannelRecvCode.OnNewYearCardReceived, res, [res.Model.SenderId]);
+
+            return res;
         }
 
         internal async Task NotifyNewYearCard()
@@ -134,7 +142,10 @@ namespace Application.Core.Login.ServerData
             await _server.Transport.SendNewYearCardNotify(response);
         }
 
-        public async Task DiscardNewYearCard(ProtoService.DiscardNewYearCardRequest request)
+        /// <summary>
+        /// 丢弃新年卡。更新列表直接返回给发起者（一元），不再推回频道。
+        /// </summary>
+        public Task<ProtoService.DiscardNewYearCardResponse> DiscardNewYearCard(ProtoService.DiscardNewYearCardRequest request)
         {
             var response = new ProtoService.DiscardNewYearCardResponse { Code = 0 };
 
@@ -158,16 +169,13 @@ namespace Application.Core.Login.ServerData
                 }
             }
 
-            if (toRemove.Count > 0)
+            foreach (var item in toRemove)
             {
-                foreach (var item in toRemove)
-                {
-                    SetDirty(item);
-                }
-                response.UpdateList.AddRange(toRemove);
-                await _server.Transport.SendNewYearCardDiscard(response);
+                SetDirty(item);
             }
+            response.UpdateList.AddRange(toRemove);
 
+            return Task.FromResult(response);
         }
     }
 }

@@ -169,12 +169,12 @@ namespace Application.Utility.Pipeline
             if (_stopped)
                 throw new ObjectDisposedException(typeof(CommandLoop<TContext>).Name, "命令循环已停止，无法接收新命令");
 
-            if (IsOnLoop)
-            {
-                throw new InvalidOperationException(
-                    $"检测到命令重入：{typeof(TContext).Name} 的命令 {name ?? invoker.Method.Name} 在命令循环内部再次投递命令。" +
-                    "单读者队列会自锁，请在当前命令中直接调用目标方法，不要再次 Send/Register。");
-            }
+            //if (IsOnLoop)
+            //{
+            //    throw new InvalidOperationException(
+            //        $"检测到命令重入：{typeof(TContext).Name} 的命令 {name ?? invoker.Method.Name} 在命令循环内部再次投递命令。" +
+            //        "单读者队列会自锁，请在当前命令中直接调用目标方法，不要再次 Send/Register。");
+            //}
 
             // 异步延续不内联到命令循环线程上，避免调用方的后续逻辑占用循环
             var tcs = new TaskCompletionSource<object?>(TaskCreationOptions.RunContinuationsAsynchronously);

@@ -4,6 +4,19 @@ import "Model/ChatRoom.proto";
 
 package ProtoService;
 
+// 聊天室（信使）的 channel → master 一元调用。
+// 这三个方法都有带 Code 的 Response，原本却是「发消息 → master 处理 → 流推送回频道」。
+// 操作成败只对发起者有意义，改成一元；需要通知房间其他成员的，仍由 master 推送。
+service ChatRoomService {
+	rpc CreateChatRoom (CreateChatRoomRequest) returns(CreateChatRoomResponse);
+	rpc JoinChatRoom (JoinChatRoomRequest) returns(JoinChatRoomResponse);
+	rpc LeaveChatRoom (LeaveChatRoomRequest) returns(LeaveChatRoomResponse);
+}
+
+message CreateChatRoomResponse {
+	int32 roomId = 1;
+}
+
 
 
 message CreateChatRoomRequest{

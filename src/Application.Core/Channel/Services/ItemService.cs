@@ -85,13 +85,13 @@ namespace Application.Core.Channel.Services
                 return;
             }
 
-            var (code, grant) = await ClaimReward(chr, (token, stage) => Task.FromResult(_transport.UseCdk(new ProtoService.UseCdkRequest
+            var (code, grant) = await ClaimReward(chr, (token, stage) => _transport.UseCdk(new ProtoService.UseCdkRequest
             {
                 MasterId = chr.Id,
                 Cdk = cdk,
                 Token = token,
                 Stage = stage,
-            })));
+            }));
 
             if (code != UseCdkResponseCode.Success)
             {

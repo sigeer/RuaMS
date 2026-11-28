@@ -163,7 +163,10 @@ namespace Application.Core.Login.ServerData
         }
 
 
-        public async Task Unban(ProtoService.UnbanRequest request)
+        /// <summary>
+        /// 解封。结果码直接回给操作者（一元）。
+        /// </summary>
+        public async Task<ProtoService.UnbanResponse> Unban(ProtoService.UnbanRequest request)
         {
             var res = new ProtoService.UnbanResponse() { Request = request };
             var targetChr = _server.CharacterManager.FindPlayerByName(request.Victim);
@@ -177,18 +180,21 @@ namespace Application.Core.Login.ServerData
                 res.Code = 2;
             }
 
-            await _server.Transport.SendMessageN(ChannelRecvCode.Unban, res, [request.OperatorId]);
+            return res;
         }
 
-        public async Task Ban(ProtoService.BanRequest request)
+        /// <summary>
+        /// 封号。结果码回给操作者（一元）；成功时仍要通知**被处理的目标玩家**
+        /// （他可能在别的频道，需要收到提示并断开），那部分保留推送。
+        /// </summary>
+        public async Task<ProtoService.BanResponse> Ban(ProtoService.BanRequest request)
         {
             var res = new ProtoService.BanResponse { Request = request };
             var targetChr = _server.CharacterManager.FindPlayerByName(request.Victim);
             if (targetChr == null)
             {
                 res.Code = 1;
-                await _server.Transport.SendMessageN(ChannelRecvCode.BanPlayer, res, [request.OperatorId]);
-                return;
+                return res;
             }
 
             if (!await BanAccount(request.OperatorId, targetChr.Character.AccountId,
@@ -198,12 +204,14 @@ namespace Application.Core.Login.ServerData
                 request.ReasonDesc))
             {
                 res.Code = 2;
-                await _server.Transport.SendMessageN(ChannelRecvCode.BanPlayer, res, [request.OperatorId]);
-                return;
+                return res;
             }
 
-            await _server.Transport.SendMessageN(ChannelRecvCode.BanPlayer, res, [request.OperatorId, targetChr.Character.Id]);
+            // 只推给被处理的目标玩家：让他收到提示并断开
+            await _server.Transport.SendMessageN(ChannelRecvCode.BanPlayer, res, [targetChr.Character.Id]);
             await _server.DropWorldMessage(6, ClientMessage.Format(ClientMessage.Ban_NoticeGM, null, targetChr.Character.Name), true);
+
+            return res;
         }
 
         public List<int> GetBannedAccounts()

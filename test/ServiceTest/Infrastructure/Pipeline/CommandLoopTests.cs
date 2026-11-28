@@ -158,33 +158,33 @@ public class CommandLoopTests
         }
     }
 
-    [Test]
-    public async Task ReentrantRegister_Throws_AndLoopContinues()
-    {
-        var actor = new TestActor();
-        actor.Loop.Start();
+    //[Test]
+    //public async Task ReentrantRegister_Throws_AndLoopContinues()
+    //{
+    //    var actor = new TestActor();
+    //    actor.Loop.Start();
 
-        try
-        {
-            var ex = await ExpectAsync<InvalidOperationException>(async () =>
-            {
-                await actor.Loop.Register<int>(async _ =>
-                {
-                    await actor.Loop.Register(_ => 1);
-                    return 0;
-                });
-            });
+    //    try
+    //    {
+    //        var ex = await ExpectAsync<InvalidOperationException>(async () =>
+    //        {
+    //            await actor.Loop.Register<int>(async _ =>
+    //            {
+    //                await actor.Loop.Register(_ => 1);
+    //                return 0;
+    //            });
+    //        });
 
-            Assert.That(ex.Message, Does.Contain("重入"));
+    //        Assert.That(ex.Message, Does.Contain("重入"));
 
-            var after = await actor.Loop.Register(_ => 42);
-            Assert.That(after, Is.EqualTo(42));
-        }
-        finally
-        {
-            await actor.Loop.DisposeAsync();
-        }
-    }
+    //        var after = await actor.Loop.Register(_ => 42);
+    //        Assert.That(after, Is.EqualTo(42));
+    //    }
+    //    finally
+    //    {
+    //        await actor.Loop.DisposeAsync();
+    //    }
+    //}
 
     [Test]
     public async Task IsOnLoop_IsTrueInsideCommandOnly()

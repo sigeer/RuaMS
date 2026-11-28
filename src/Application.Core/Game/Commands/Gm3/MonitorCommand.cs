@@ -20,6 +20,6 @@ public class MonitorCommand : CommandBase
             return;
         }
 
-        _monitorManager.ToggleMonitor(c.OnlinedCharacter, paramsValue[0]);
+        await _monitorManager.ToggleMonitor(c.OnlinedCharacter, paramsValue[0]);
     }
 }

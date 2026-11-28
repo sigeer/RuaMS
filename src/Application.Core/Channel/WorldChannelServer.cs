@@ -265,6 +265,12 @@ namespace Application.Core.Channel
                 {
                     await server.Shutdown(delaySeconds);
                 }
+
+                // 停止前排空批量同步队列：刷出现在是可等待的，不排空会把最后一批
+                // 角色 / 地图快照直接丢掉（transport 此时仍然可用，CompleteChannelShutdown 还没发）
+                await BatchSyncPlayerManager.DisposeAsync();
+                await BatchSynMapManager.DisposeAsync();
+
                 await PluginManager.DisposeAsync();
 
                 await TimerManager.Stop();
