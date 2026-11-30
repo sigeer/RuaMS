@@ -54,7 +54,7 @@ namespace Application.Plugin.Script.Features.OrbisPQ
             eim.setProperty("statusStgBonus", 0);
 
             var d = DateTime.Now.DayOfWeek;
-            (await eim.getInstanceMap(920010400))?.getReactorByName("music")?.setEventState((sbyte)d);
+            eim.getInstanceMap(920010400)?.getReactorByName("music")?.setEventState((sbyte)d);
 
             await base.OnSetup(eim, level, lobbyId);
         }

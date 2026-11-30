@@ -232,9 +232,9 @@ public class MapItem : AbstractMapObject, ILifedTickable, IDelayedTickable
         await client.SendPacket(PacketCreator.removeItemFromMap(getObjectId(), DropLeaveFieldType.None, 0));
     }
 
-    public override async Task OnMounted(IMap map)
+    public override void Mount(IMap map)
     {
-        await base.OnMounted(map);
+        base.Mount(map);
 
         dropTime = map.ChannelServer.Node.getCurrentTime();
         ExpiredTime = dropper.getMap().getEverlast() ? long.MaxValue : dropTime + YamlConfig.config.server.ITEM_EXPIRE_TIME;

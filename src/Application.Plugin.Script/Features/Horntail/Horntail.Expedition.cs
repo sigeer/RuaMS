@@ -38,10 +38,10 @@ namespace Application.Plugin.Script.Features.Horntail
 
             // 左右头在两张地图上，WZ 的 life 里没有，必须由事件刷出；
             // 否则 defeatedHead 恒为 0，hontale_BR 封印门永远打不开
-            var leftMap = await eim.getInstanceMap(240060000);
+            var leftMap = eim.getInstanceMap(240060000);
             await leftMap.spawnMonsterOnGroundBelow(LifeFactory.Instance.GetMonsterTrust(8810000), new System.Drawing.Point(960, 120));
 
-            var rightMap = await eim.getInstanceMap(240060100);
+            var rightMap = eim.getInstanceMap(240060100);
             await rightMap.spawnMonsterOnGroundBelow(LifeFactory.Instance.GetMonsterTrust(8810001), new System.Drawing.Point(-420, 120));
 
             await base.OnSetup(eim, level, lobbyId);

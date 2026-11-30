@@ -50,7 +50,7 @@ namespace Application.Plugin.Script.Features.Horntail
 
             eim.setIntProperty(vvpStage + "stageclear", 1);
 
-            var womanfred = await eim.getMapInstance(240050100);
+            var womanfred = eim.getMapInstance(240050100);
             var theWomanfred = womanfred.getReactorByName("keyDrop" + vvpStage);
             var dropper = eim.getPlayers().FirstOrDefault();
             if (dropper == null || theWomanfred == null)

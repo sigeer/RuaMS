@@ -44,10 +44,8 @@ namespace Application.Core.Login.Client
         protected override void ChannelRead0(IChannelHandlerContext ctx, InPacket msg)
         {
             base.ChannelRead0(ctx, msg);
-            CurrentServer.Send(w =>
-            {
-                _ = ProcessPacketAsync(msg);
-            });
+            // 投递给登录服 owner；drain 会 await handler 到完成，不再 fire-and-forget
+            CurrentServer.Post(async w => await ProcessPacketAsync(msg));
         }
 
         public override async Task ProcessPacket(InPacket packet)

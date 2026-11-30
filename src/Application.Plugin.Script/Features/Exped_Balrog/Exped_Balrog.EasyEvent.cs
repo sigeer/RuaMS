@@ -53,7 +53,7 @@ namespace Application.Plugin.Script.Features.Exped_Balrog
             {
                 if (count == 1)
                 {
-                    var map = await eim.getInstanceMap(EntryMap);
+                    var map = eim.getInstanceMap(EntryMap);
                     var body = map?.getMonsterById(Exped_BalrogFeature.EasySealedBossId);
                     if (map != null && body != null)
                     {
@@ -74,7 +74,7 @@ namespace Application.Plugin.Script.Features.Exped_Balrog
         async Task SpawnSealedBalrog(AbstractEventInstanceManager eim)
         {
             // 本体死亡后重新召唤的是另一种封印形态
-            var map = await eim.getInstanceMap(EntryMap);
+            var map = eim.getInstanceMap(EntryMap);
             if (map == null)
                 return;
 

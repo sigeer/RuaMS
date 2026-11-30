@@ -25,9 +25,9 @@ namespace Application.Core.scripting.Events.Instances
             Teams = new MonsterCarnivalTeamData[2] { new MonsterCarnivalTeamData(0, []), new MonsterCarnivalTeamData(1, []) };
         }
 
-        public async Task<ICPQMap> GetEventMap()
+        public ICPQMap GetEventMap()
         {
-            return (await getMapInstance(EventManager.GetTemplate.EntryMap)) as ICPQMap;
+            return (ICPQMap)getMapInstance(EventManager.GetTemplate.EntryMap);
         }
         /// <summary>
         /// 开始战斗

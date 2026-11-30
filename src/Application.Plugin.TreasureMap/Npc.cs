@@ -54,7 +54,7 @@ namespace Application.Plugin.TreasureMap
                 await gainMeso(-Settings.QuestPrice);
 
                 var mapId = Randomizer.Select(Settings.MobMaps);
-                var targetMap = await getMap(mapId);
+                var targetMap = getMap(mapId);
 
                 var rndPos = targetMap.getMapArea().GetRandomPoint();
                 var pos = targetMap.getGroundBelow(rndPos);

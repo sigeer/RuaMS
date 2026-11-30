@@ -880,12 +880,12 @@ public class StatEffect : IBuffSource
 
                 if (townScroll.MoveTo == MapId.NONE)
                 {
-                    target = await applyto.getMap().getReturnMap();
+                    target = applyto.getMap().getReturnMap();
                     pt = target.getRandomPlayerSpawnpoint();
                 }
                 else
                 {
-                    target = await applyto.getChannelServer().getMapFactory().getMap(townScroll.MoveTo);
+                    target = applyto.getChannelServer().getMapFactory().getMap(townScroll.MoveTo);
                     if (townScroll.IgnoreContinent
                         || (applyto.IsSameContinent(townScroll.MoveTo)))
                     {

@@ -121,7 +121,7 @@ public class AdminCommandHandler : ChannelHandlerBase
                 int mapId = p.readInt();
                 var chr = c.getChannelServer().getPlayerStorage().getCharacterByName(victim);
                 if (chr != null)
-                    await chr.changeMap(await c.getChannelServer().getMapFactory().getMap(mapId));
+                    await chr.changeMap(c.getChannelServer().getMapFactory().getMap(mapId));
                 break;
             case 0x15: // Kill
                 int mobToKill = p.readInt();

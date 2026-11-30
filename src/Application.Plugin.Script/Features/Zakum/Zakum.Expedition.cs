@@ -37,7 +37,7 @@ namespace Application.Plugin.Script.Features.Zakum
 
         async Task UpdateGateState(AbstractEventInstanceManager eim, sbyte state)
         {
-            var map = await eim.EventManager.ChannelServer.getMapFactory().getMap(GateMapId);
+            var map = eim.EventManager.ChannelServer.getMapFactory().getMap(GateMapId);
             var reactor = map.getReactorById(GateReactorId);
             if (reactor != null)
                 await reactor.forceHitReactor(state);

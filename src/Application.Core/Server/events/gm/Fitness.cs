@@ -51,7 +51,7 @@ public class Fitness
     {
         if (MapId.isPhysicalFitness(chr.getMapId()))
         {
-            await chr.changeMap(await chr.getMap().getReturnMap());
+            await chr.changeMap(chr.getMap().getReturnMap());
         }
     }
 

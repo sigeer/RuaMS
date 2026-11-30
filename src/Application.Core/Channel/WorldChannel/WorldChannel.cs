@@ -107,6 +107,7 @@ public partial class WorldChannel : ISocketServer, IMessageBroadcaster<Player>, 
     public OverallService OverallService { get; }
     #endregion
     public CommandLoop<WorldChannel> CommandLoop { get; }
+    int _tickPending;
     public EventRecallManager EventRecallManager { get; }
     public ChannelService Service { get; }
     public IServerBase<IChannelServerTransport> Node { get; }
@@ -161,7 +162,7 @@ public partial class WorldChannel : ISocketServer, IMessageBroadcaster<Player>, 
         ServerMessageManager = new ServerMessageManager(this);
         EventRecallManager = new EventRecallManager(this);
 
-        CommandLoop = new CommandLoop<WorldChannel>(this);
+        CommandLoop = new CommandLoop<WorldChannel>(this, ownerLevel: 1, enforceDirection: true);
         InviteChannelHandlerRegistry = new();
 
         ContiMoves = new List<ContiMoveBase> { new AirPlane(this), new Boat(this), new Cabin(this), new Elevator(this), new Genie(this), new Subway(this), new Train(this) }
@@ -545,7 +546,7 @@ public partial class WorldChannel : ISocketServer, IMessageBroadcaster<Player>, 
         }
 
         MiniDungeonInfo mmdi = MiniDungeonInfo.getDungeon(dungeonid);
-        var dungeonMap = await this.getMapFactory().getMap(mmdi.getDungeonId());
+        var dungeonMap = this.getMapFactory().getMap(mmdi.getDungeonId());
         MiniDungeon mmd = new MiniDungeon(this, mmdi.getBase(), dungeonMap.getTimeLimit());   // thanks Conrad for noticing hardcoded time limit for minidungeons
         await mmd.Initialize();
         dungeons.Add(dungeonid, mmd);
@@ -642,18 +643,46 @@ public partial class WorldChannel : ISocketServer, IMessageBroadcaster<Player>, 
     }
 
     public Task Send(ICommand command) => CommandLoop.Register(command);
-    public async Task OnTick(long now)
-    {
-        await Send(new ChannelTickCommand(async c =>
-         {
-             await this.ProcessSubTickables(now);
-         }));
 
+    public Task OnTick(long now)
+    {
+        PostTick(now);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// 向本频道投递一次 tick，不等待。上一轮尚未执行完时跳过，避免 tick 叠加。
+    /// </summary>
+    public void PostTick(long now)
+    {
+        if (Interlocked.Exchange(ref _tickPending, 1) == 1)
+        {
+            GameMetrics.TickCoalesced(InstanceName);
+            return;
+        }
+
+        Post(new ChannelTickCommand(async c =>
+        {
+            try
+            {
+                await c.ProcessSubTickables(now);
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _tickPending, 0);
+            }
+        }));
     }
 
     public Task Send(Func<WorldChannel, Task> action) => Send(new AsyncChannelDelegateCommand(action));
 
     public Task Send(Action<WorldChannel> action) => Send(new ChannelDelegateCommand(action));
+
+    public void Post(ICommand command) => CommandLoop.Post(command);
+
+    public void Post(Func<WorldChannel, Task> action) => CommandLoop.Post(new AsyncChannelDelegateCommand(action));
+
+    public void Post(Action<WorldChannel> action) => CommandLoop.Post(new ChannelDelegateCommand(action));
 
     Dictionary<int, ScriptableNpc> _channelScriptNpc = new();
     public IEnumerable<ScriptableNpc> GetAllScriptableNpcs() => _channelScriptNpc.Values;

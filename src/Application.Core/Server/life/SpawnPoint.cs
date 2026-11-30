@@ -47,6 +47,8 @@ public class SpawnPoint
     protected readonly IMap _map;
 
     public bool CanInitialSpawn => mobTime == -1;
+    /// <summary>mobTime = -1 的刷新点只生成一次</summary>
+    bool _spawned;
 
     public SpawnPoint(
         IMap map,
@@ -90,7 +92,7 @@ public class SpawnPoint
 
     public virtual bool shouldSpawn()
     {
-        if (denySpawn || mobTime < 0 || spawnedMonsters.get() >= GetMaxMobCount())
+        if (denySpawn || (mobTime < 0 && _spawned) || spawnedMonsters.get() >= GetMaxMobCount())
         {
             return false;
         }
@@ -210,6 +212,7 @@ public class SpawnPoint
 
         while (rate > Randomizer.NextFloat())
         {
+            _spawned = true;
             await _map.spawnMonster(GenrateMonster(), difficulty, isPq);
             rate -= 1;
         }

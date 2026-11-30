@@ -36,7 +36,7 @@ namespace Application.Plugin.TreasureMap
             {
                 var map = Randomizer.Select(Settings.Maps);
 
-                var mapObj = await getMap(map);
+                var mapObj = getMap(map);
                 var p = mapObj.getMapArea().GetRandomPoint();
                 var pos = mapObj.getGroundBelow(p);
 

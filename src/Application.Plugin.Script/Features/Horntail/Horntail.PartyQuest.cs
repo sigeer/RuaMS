@@ -26,10 +26,10 @@ namespace Application.Plugin.Script.Features.Horntail
 
         public override async Task OnSetup(AbstractEventInstanceManager eim, int level, int lobbyId)
         {
-            (await eim.getInstanceMap(240050101))?.getReactorByName("passKey1")?.setEventState(0);
-            (await eim.getInstanceMap(240050102))?.getReactorByName("passKey2")?.setEventState(1);
-            (await eim.getInstanceMap(240050103))?.getReactorByName("passKey3")?.setEventState(2);
-            (await eim.getInstanceMap(240050104))?.getReactorByName("passKey4")?.setEventState(3);
+            eim.getInstanceMap(240050101)?.getReactorByName("passKey1")?.setEventState(0);
+            eim.getInstanceMap(240050102)?.getReactorByName("passKey2")?.setEventState(1);
+            eim.getInstanceMap(240050103)?.getReactorByName("passKey3")?.setEventState(2);
+            eim.getInstanceMap(240050104)?.getReactorByName("passKey4")?.setEventState(3);
 
             await base.OnSetup(eim, level, lobbyId);
         }

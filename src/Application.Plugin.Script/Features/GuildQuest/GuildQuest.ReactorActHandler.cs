@@ -72,7 +72,7 @@ namespace Application.Plugin.Script.Features.GuildQuest
         public async Task r9208007()
         {
             var eim = GetEventInstanceTrust();
-            var map = await eim.getMapInstance(990000400);
+            var map = eim.getMapInstance(990000400);
             var react = map.getReactorByName("speargate");
             if (react == null)
                 return;

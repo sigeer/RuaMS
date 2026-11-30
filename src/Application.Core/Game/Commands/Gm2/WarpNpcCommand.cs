@@ -102,7 +102,7 @@ namespace Application.Core.Game.Commands.Gm2
                 await client.OnlinedCharacter.Yellow(ClientMessage.AlreadyInMap);
                 return;
             }
-            var map = await client.CurrentServer.getMapFactory().getMap(mapId);
+            var map = client.CurrentServer.getMapFactory().getMap(mapId);
             if (map == null)
             {
                 await client.OnlinedCharacter.Yellow(ClientMessage.MapNotFound, mapId.ToString());

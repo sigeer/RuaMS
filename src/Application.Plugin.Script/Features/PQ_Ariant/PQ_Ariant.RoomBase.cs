@@ -115,7 +115,7 @@ namespace Application.Plugin.Script.Features.PQ_Ariant
 
             var pEim = (eim as AriantEventInstanceManager)!;
 
-            var map = await eim.getMapInstance(EntryMap);
+            var map = eim.getMapInstance(EntryMap);
             await map.broadcastMessage(PacketCreator.showAriantScoreBoard());
             await map.killAllMonsters();
             map.allowSummonState(false);

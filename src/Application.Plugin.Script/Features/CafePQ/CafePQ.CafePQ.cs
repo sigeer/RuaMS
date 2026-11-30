@@ -64,7 +64,7 @@ namespace Application.Plugin.Script.Features.CafePQ
 
             foreach (var mapId in _eventMaps)
             {
-                var map = await eim.getInstanceMap(mapId);
+                var map = eim.getInstanceMap(mapId);
                 if (map == null)
                     continue;
 
@@ -101,7 +101,7 @@ namespace Application.Plugin.Script.Features.CafePQ
 
             foreach (var mapId in _eventMaps)
             {
-                var map = await eim.getInstanceMap(mapId);
+                var map = eim.getInstanceMap(mapId);
                 if (map == null)
                     continue;
 

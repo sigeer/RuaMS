@@ -145,17 +145,13 @@ namespace Application.Core.Channel.Net
             base.ChannelRead0(ctx, msg);
             if (Character == null || Character.IsInExtraServer())
             {
-                CurrentServer.Send(w =>
-                {
-                    _ = ProcessPacketAsync(msg);
-                });
+                // 投递给频道 owner；drain 会 await handler 到完成，不再 fire-and-forget
+                CurrentServer.Post(async w => await ProcessPacketAsync(msg));
             }
             else
             {
-                Character.MapModel.Send(m =>
-                {
-                    _ = ProcessPacketAsync(msg);
-                });
+                // 投递给玩家所在地图 owner，同一张图的包由这条执行流串行处理
+                Character.MapModel.Post(async m => await ProcessPacketAsync(msg));
             }
         }
         public override async Task ProcessPacket(InPacket packet)
@@ -222,7 +218,8 @@ namespace Application.Core.Channel.Net
                 return;
             }
 
-            await CurrentServer.Send(new PlayerPreEnterChannelCommand(Character.Id, socket, true));
+            // 玩家 → 频道是向上调用：只投递，不能等待（否则频道在等地图 tick 时会成环）
+            CurrentServer.Post(new PlayerPreEnterChannelCommand(Character.Id, socket, true));
         }
 
         public async Task<bool> EnterTradeServer(ITradeServer server)
@@ -279,7 +276,8 @@ namespace Application.Core.Channel.Net
                 return;
             }
 
-            await CurrentServer.Send(new PlayerPreEnterChannelCommand(CharacterId, CurrentServer.getIP(), false));
+            // 玩家 → 频道是向上调用：只投递，不能等待
+            CurrentServer.Post(new PlayerPreEnterChannelCommand(CharacterId, CurrentServer.getIP(), false));
         }
 
         /// <summary>

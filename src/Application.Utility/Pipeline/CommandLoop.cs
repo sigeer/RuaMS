@@ -31,12 +31,10 @@ namespace Application.Utility.Pipeline
         /// <summary>之后每再积压这么多条再告警一次，避免刷屏</summary>
         private const int QueueLengthWarnStep = 1_000;
 
-        /// <summary>当前异步执行流是否正处在本循环的命令内部，用于重入检测</summary>
-        private static readonly AsyncLocal<CommandLoop<TContext>?> _currentLoop = new();
-
         private readonly TContext _context;
         private readonly Channel<QueueItem> _command;
         private readonly object _disposeLock = new();
+        private readonly ActorFrame _frame;
 
         private Task? _runningTask;
         private Task? _disposeTask;
@@ -44,9 +42,18 @@ namespace Application.Utility.Pipeline
         private int _nextWarnLength = QueueLengthWarnThreshold;
         private volatile bool _stopped;
 
-        public CommandLoop(TContext context)
+        /// <summary>所有者层级；-1 表示不参与方向校验（例如中心服/测试）。</summary>
+        public int OwnerLevel { get; }
+
+        /// <summary>是否参与跨所有者调用方向校验。</summary>
+        public bool EnforceDirection { get; }
+
+        public CommandLoop(TContext context, int ownerLevel = -1, bool enforceDirection = false)
         {
             _context = context;
+            OwnerLevel = ownerLevel;
+            EnforceDirection = enforceDirection && ownerLevel >= 0;
+            _frame = new ActorFrame(this, OwnerLevel, EnforceDirection);
             // 无界队列：绝不丢弃命令。积压由 WarnIfQueueBacklog 告警。
             _command = Channel.CreateUnbounded<QueueItem>(new UnboundedChannelOptions
             {
@@ -56,7 +63,7 @@ namespace Application.Utility.Pipeline
         }
 
         /// <summary>当前调用是否在命令循环内部（命令中调用 Register 会自锁）</summary>
-        public bool IsOnLoop => ReferenceEquals(_currentLoop.Value, this);
+        public bool IsOnLoop => ActorContext.Current.Value is { } frame && ReferenceEquals(frame.Owner, this);
 
         /// <summary>待处理命令数，便于监控/测试</summary>
         public int PendingCount => Volatile.Read(ref _pendingCount);
@@ -80,7 +87,8 @@ namespace Application.Utility.Pipeline
                 await foreach (var item in _command.Reader.ReadAllAsync())
                 {
                     Activity? activity = null;
-                    _currentLoop.Value = this;
+                    var previousFrame = ActorContext.Current.Value;
+                    ActorContext.Current.Value = _frame;
 
                     try
                     {
@@ -96,11 +104,11 @@ namespace Application.Utility.Pipeline
 
                         var result = await item.Invoker(_context);
 
-                        item.Completion.TrySetResult(result);
+                        item.Completion?.TrySetResult(result);
                     }
                     catch (Exception ex)
                     {
-                        item.Completion.TrySetException(ex);
+                        item.Completion?.TrySetException(ex);
 
                         Log.Logger.Error(ex.ToString());
                         activity?.SetStatus(ActivityStatusCode.Error, ex.Message);
@@ -114,7 +122,7 @@ namespace Application.Utility.Pipeline
                     }
                     finally
                     {
-                        _currentLoop.Value = null;
+                        ActorContext.Current.Value = previousFrame;
 
                         if (Interlocked.Decrement(ref _pendingCount) < QueueLengthWarnThreshold)
                             Volatile.Write(ref _nextWarnLength, QueueLengthWarnThreshold);
@@ -138,12 +146,13 @@ namespace Application.Utility.Pipeline
         /// <summary>
         /// 投递命令并等待执行完成。<see cref="ICommand"/> 不是 <see cref="ICommand{TContext}"/> /
         /// <see cref="IAsyncCommand{TContext}"/> 时视为空操作（保持原有行为）。
+        /// <para>只允许同一所有者内部或祖先→后代方向；后代→祖先/同辈请用 <see cref="Post(ICommand)"/>。</para>
         /// </summary>
         public Task Register(ICommand command)
         {
             ArgumentNullException.ThrowIfNull(command);
 
-            return EnqueueCore(command.Name, command is IIgnoreActivityCommand, ctx => ExecuteCommandAsync(ctx, command));
+            return RegisterCore(command.Name, command is IIgnoreActivityCommand, ctx => ExecuteCommandAsync(ctx, command));
         }
 
         /// <summary>投递一个带返回值的异步命令</summary>
@@ -151,7 +160,7 @@ namespace Application.Utility.Pipeline
         {
             ArgumentNullException.ThrowIfNull(action);
 
-            var result = await EnqueueCore(name ?? action.Method.Name, false, async ctx => await action(ctx));
+            var result = await RegisterCore(name ?? action.Method.Name, false, async ctx => await action(ctx));
             return (T)result!;
         }
 
@@ -160,34 +169,112 @@ namespace Application.Utility.Pipeline
         {
             ArgumentNullException.ThrowIfNull(action);
 
-            var result = await EnqueueCore(name ?? action.Method.Name, false, ctx => Task.FromResult<object?>(action(ctx)));
+            var result = await RegisterCore(name ?? action.Method.Name, false, ctx => Task.FromResult<object?>(action(ctx)));
             return (T)result!;
         }
 
-        private Task<object?> EnqueueCore(string? name, bool ignoreActivity, Func<TContext, Task<object?>> invoker)
+        /// <summary>
+        /// 投递命令，不等待完成。用于后代→祖先/同辈，或调用方不需要结果的场景。
+        /// </summary>
+        public void Post(ICommand command)
+        {
+            ArgumentNullException.ThrowIfNull(command);
+
+            PostCore(command.Name, command is IIgnoreActivityCommand, ctx => ExecuteCommandAsync(ctx, command));
+        }
+
+        /// <summary>投递同步委托，不等待完成。</summary>
+        public void Post(Action<TContext> action)
+        {
+            ArgumentNullException.ThrowIfNull(action);
+
+            PostCore(action.Method.Name, false, ctx =>
+            {
+                action(ctx);
+                return Task.FromResult<object?>(null);
+            });
+        }
+
+        /// <summary>投递异步委托，不等待完成。</summary>
+        public void Post(Func<TContext, Task> action)
+        {
+            ArgumentNullException.ThrowIfNull(action);
+
+            PostCore(action.Method.Name, false, async ctx =>
+            {
+                await action(ctx);
+                return null;
+            });
+        }
+
+        private async Task<object?> RegisterCore(string? name, bool ignoreActivity, Func<TContext, Task<object?>> invoker)
         {
             if (_stopped)
                 throw new ObjectDisposedException(typeof(CommandLoop<TContext>).Name, "命令循环已停止，无法接收新命令");
 
-            //if (IsOnLoop)
-            //{
-            //    throw new InvalidOperationException(
-            //        $"检测到命令重入：{typeof(TContext).Name} 的命令 {name ?? invoker.Method.Name} 在命令循环内部再次投递命令。" +
-            //        "单读者队列会自锁，请在当前命令中直接调用目标方法，不要再次 Send/Register。");
-            //}
+            // 同一所有者内部：直接在调用栈上执行，绝不入队。
+            // 单读者若把命令排到自己后面再等待，会永久自锁。
+            if (IsOnLoop)
+            {
+                return await invoker(_context);
+            }
+
+            WarnIfCrossOwnerAwait(name);
 
             // 异步延续不内联到命令循环线程上，避免调用方的后续逻辑占用循环
             var tcs = new TaskCompletionSource<object?>(TaskCreationOptions.RunContinuationsAsynchronously);
 
-            if (!_command.Writer.TryWrite(new QueueItem(name, ignoreActivity, invoker, tcs)))
+            if (!TryWrite(name, ignoreActivity, invoker, tcs))
             {
                 // 无界队列只有「已关闭」才会写失败
                 throw new ObjectDisposedException(typeof(CommandLoop<TContext>).Name, "命令循环已停止，无法接收新命令");
             }
 
-            WarnIfQueueBacklog(Interlocked.Increment(ref _pendingCount));
+            return await tcs.Task;
+        }
 
-            return tcs.Task;
+        private void PostCore(string? name, bool ignoreActivity, Func<TContext, Task<object?>> invoker)
+        {
+            if (!TryWrite(name, ignoreActivity, invoker, null))
+            {
+                Log.Logger.Debug("命令循环已停止，Post 被丢弃：Actor={Actor}, Command={Command}", typeof(TContext).Name, name);
+            }
+        }
+
+        private bool TryWrite(string? name, bool ignoreActivity, Func<TContext, Task<object?>> invoker, TaskCompletionSource<object?>? completion)
+        {
+            if (_stopped)
+                return false;
+
+            if (!_command.Writer.TryWrite(new QueueItem(name, ignoreActivity, invoker, completion)))
+                return false;
+
+            var pending = Interlocked.Increment(ref _pendingCount);
+            GameMetrics.ActorQueueDepth(typeof(TContext).Name, pending);
+            WarnIfQueueBacklog(pending);
+            return true;
+        }
+
+        /// <summary>
+        /// 拒绝"后代→祖先/同辈"的 awaited Send：这类等待边会让等待图成环。
+        /// 调用方应改用 <see cref="Post(ICommand)"/>。
+        /// </summary>
+        private void WarnIfCrossOwnerAwait(string? name)
+        {
+            if (!EnforceDirection)
+                return;
+
+            var frame = ActorContext.Current.Value;
+            if (frame == null || !frame.EnforceDirection || ReferenceEquals(frame.Owner, this))
+                return;
+
+            // 目标层级高于调用方：目标在后代方向，允许等待
+            if (OwnerLevel > frame.Level)
+                return;
+
+            throw new InvalidOperationException(
+                $"跨所有者 await Send 被拒绝：{frame.Owner.GetType().Name}(L{frame.Level}) -> " +
+                $"{typeof(TContext).Name}(L{OwnerLevel})，命令={name}。后代→祖先/同辈请改用 Post。");
         }
 
         private static async Task<object?> ExecuteCommandAsync(TContext ctx, ICommand command)
@@ -229,7 +316,7 @@ namespace Application.Utility.Pipeline
             {
                 Interlocked.Decrement(ref _pendingCount);
 
-                item.Completion.TrySetException(
+                item.Completion?.TrySetException(
                     new InvalidOperationException("命令循环已停止，该命令未被处理", cause));
             }
         }
@@ -272,7 +359,7 @@ namespace Application.Utility.Pipeline
 
         private readonly struct QueueItem
         {
-            public QueueItem(string? name, bool ignoreActivity, Func<TContext, Task<object?>> invoker, TaskCompletionSource<object?> completion)
+            public QueueItem(string? name, bool ignoreActivity, Func<TContext, Task<object?>> invoker, TaskCompletionSource<object?>? completion)
             {
                 Name = name;
                 IgnoreActivity = ignoreActivity;
@@ -283,7 +370,7 @@ namespace Application.Utility.Pipeline
             public string? Name { get; }
             public bool IgnoreActivity { get; }
             public Func<TContext, Task<object?>> Invoker { get; }
-            public TaskCompletionSource<object?> Completion { get; }
+            public TaskCompletionSource<object?>? Completion { get; }
         }
     }
 }

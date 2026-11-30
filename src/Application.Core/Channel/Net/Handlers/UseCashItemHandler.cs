@@ -106,7 +106,7 @@ public class UseCashItemHandler : ChannelHandlerBase
             if (!findPlayer)
             {
                 int mapId = p.readInt();
-                targetMap = await c.CurrentServer.getMapFactory().getMap(mapId);
+                targetMap = c.CurrentServer.getMapFactory().getMap(mapId);
             }
             else
             {

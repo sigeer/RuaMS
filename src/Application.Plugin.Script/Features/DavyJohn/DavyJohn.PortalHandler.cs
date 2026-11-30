@@ -25,7 +25,7 @@ namespace Application.Plugin.Script.Features.DavyJohn
             var level = eim.getIntProperty(DavyJohnFeature.StackProperty);
             if (eim.getProperty(DavyJohnFeature.Stage2AProperty) == "0")
             {
-                await (await getMap(DavyJohnFeature.Stage3Sub2)).spawnAllMonstersFromMapSpawnList(level, true);
+                await getMap(DavyJohnFeature.Stage3Sub2).spawnAllMonstersFromMapSpawnList(level, true);
                 eim.setProperty(DavyJohnFeature.Stage2AProperty, "1");
             }
 
@@ -46,7 +46,7 @@ namespace Application.Plugin.Script.Features.DavyJohn
             var level = eim.getIntProperty(DavyJohnFeature.StackProperty);
             if (eim.getProperty(DavyJohnFeature.Stage3AProperty) == "0")
             {
-                await (await getMap(DavyJohnFeature.Stage4Sub2)).spawnAllMonstersFromMapSpawnList(level, true);
+                await getMap(DavyJohnFeature.Stage4Sub2).spawnAllMonstersFromMapSpawnList(level, true);
                 eim.setProperty(DavyJohnFeature.Stage3AProperty, "1");
             }
 
@@ -162,7 +162,7 @@ namespace Application.Plugin.Script.Features.DavyJohn
                     _ => 9300106
                 };
 
-                await (await getMap(DavyJohnFeature.BossMap)).spawnMonsterOnGroundBelow(LifeFactory.Instance.GetMonsterTrust(bossId), new Point(777, 140), mob =>
+                await getMap(DavyJohnFeature.BossMap).spawnMonsterOnGroundBelow(LifeFactory.Instance.GetMonsterTrust(bossId), new Point(777, 140), mob =>
                 {
                     mob.changeDifficulty(level, true);
                 });

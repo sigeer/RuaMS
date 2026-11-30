@@ -51,7 +51,7 @@ namespace Application.Plugin.Script.Features.Dojo
 
             var mapId = DojoFeature.GetStageMapId(MapId.DOJO_SOLO_BASE, savedStage + 1);
 
-            var map = await eim.getMapInstance(mapId);
+            var map = eim.getMapInstance(mapId);
             await chr.changeMap(map, EntryPortal);
         }
 

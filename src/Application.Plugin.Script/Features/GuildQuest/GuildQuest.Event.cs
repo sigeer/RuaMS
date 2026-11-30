@@ -99,7 +99,7 @@ namespace Application.Plugin.Script.Features.GuildQuest
 
         public override async Task OnPlayerEntry(AbstractEventInstanceManager eim, Player chr)
         {
-            var map = await eim.getInstanceMap(ENTRY_MAP);
+            var map = eim.getInstanceMap(ENTRY_MAP);
             if (map == null)
                 return;
 

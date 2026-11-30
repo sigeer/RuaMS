@@ -103,7 +103,7 @@ public class OxQuiz
             {
                 if (!isCorrectAnswer(chr, getOXAnswer(round, question)) && !chr.isGM())
                 {
-                    await chr.changeMap(await chr.getMap().getReturnMap());
+                    await chr.changeMap(chr.getMap().getReturnMap());
                 }
                 else
                 {

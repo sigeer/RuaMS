@@ -57,7 +57,7 @@ namespace Application.Plugin.Script.Features.Exped_Balrog
             {
                 if (count == 1)
                 {
-                    var mapObj = await eim.getInstanceMap(EntryMap);
+                    var mapObj = eim.getInstanceMap(EntryMap);
                     if (mapObj != null)
                         await mapObj.makeMonsterReal(mapObj.getMonsterById(Exped_BalrogFeature.SealedBossId));
                 }
@@ -69,7 +69,7 @@ namespace Application.Plugin.Script.Features.Exped_Balrog
             {
                 eim.Schedule(async instance =>
                 {
-                    var mapObj = await instance.getInstanceMap(EntryMap);
+                    var mapObj = instance.getInstanceMap(EntryMap);
                     if (mapObj != null)
                         await mapObj.spawnMonsterOnGroundBelow(LifeFactory.Instance.GetMonsterTrust(Exped_BalrogFeature.BossMobId), new Point(412, 258));
                 }, 10_000);

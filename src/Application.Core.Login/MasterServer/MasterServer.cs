@@ -640,6 +640,12 @@ namespace Application.Core.Login
 
         public Task Send(Action<MasterServer> action) => CommandLoop.Register(new MasterDelegateCommand(action));
 
+        public void Post(ICommand command) => CommandLoop.Post(command);
+
+        public void Post(Func<MasterServer, Task> action) => CommandLoop.Post(new AsyncMasterDelegateCommand(action));
+
+        public void Post(Action<MasterServer> action) => CommandLoop.Post(new MasterDelegateCommand(action));
+
         /// <summary>
         /// 投递异步命令并指定追踪名称。
         /// <para>

@@ -32,7 +32,7 @@ namespace Application.Plugin.Script.Features.MushroomCastle
         {
             await base.OnSetup(eim, level, lobbyId);
 
-            var weddinghall = await eim.getMapInstance(EntryMap);
+            var weddinghall = eim.getMapInstance(EntryMap);
             weddinghall.getPortal(1)?.setPortalState(false);
         }
 
@@ -55,7 +55,7 @@ namespace Application.Plugin.Script.Features.MushroomCastle
         {
             if (mob.getId() == mobId)
             {
-                var map = await eim.getMapInstance(EntryMap);
+                var map = eim.getMapInstance(EntryMap);
                 map.getPortal(1)?.setPortalState(true);
 
                 await eim.showClearEffect();
@@ -65,7 +65,7 @@ namespace Application.Plugin.Script.Features.MushroomCastle
 
         public async Task SpawnBoss(AbstractEventInstanceManager eim)
         {
-            var weddinghall = await eim.getMapInstance(EntryMap);
+            var weddinghall = eim.getMapInstance(EntryMap);
             var pos = new Point(292, 143);
             await weddinghall.spawnMonsterOnGroundBelow(LifeFactory.Instance.getMonster(mobId), pos);
             _ = Task.Run(async () =>

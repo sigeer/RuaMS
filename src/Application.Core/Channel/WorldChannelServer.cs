@@ -188,7 +188,7 @@ namespace Application.Core.Channel
             PluginManager = new(this);
 
             _messageDispatcher = new(() => new(this));
-            CommandLoop = new(this);
+            CommandLoop = new(this, ownerLevel: 0, enforceDirection: true);
         }
 
         #region 时间
@@ -580,13 +580,20 @@ namespace Application.Core.Channel
 
         public Task Send(Action<WorldChannelServer> action) => Send(new NodeDelegateCommand(action));
 
+        public void Post(ICommand command) => CommandLoop.Post(command);
+
+        public void Post(Func<WorldChannelServer, Task> action) => CommandLoop.Post(new AsyncNodeDelegateCommand(action));
+
+        public void Post(Action<WorldChannelServer> action) => CommandLoop.Post(new NodeDelegateCommand(action));
+
         public async Task OnTick(long now)
         {
             await Send(new NodeTickCommand(w =>
             {
                 foreach (var item in w.Servers.Values)
                 {
-                    item.OnTick(now);
+                    // 只投递，不等待：慢频道/慢地图不拖住 node 循环
+                    item.PostTick(now);
                 }
             }));
 

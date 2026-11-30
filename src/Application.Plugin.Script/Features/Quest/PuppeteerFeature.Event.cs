@@ -19,7 +19,7 @@ namespace Application.Plugin.Script.Features.Quest
 
         public override async Task AfterSeup(AbstractEventInstanceManager eim)
         {
-            var mapObj = await eim.getMapInstance(EntryMap);
+            var mapObj = eim.getMapInstance(EntryMap);
             var chr = eim.getLeader()!;
             if (chr.getQuestStatus(PuppeteerFeature.PuppeteerCygnus) == 1 && chr.GetQuestProgressInt(PuppeteerFeature.PuppeteerCygnus, 9300285) == 0)
             {

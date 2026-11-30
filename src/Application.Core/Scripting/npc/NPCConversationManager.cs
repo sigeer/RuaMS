@@ -275,7 +275,7 @@ public abstract class NPCConversationManager : AbstractPlayerInteraction, IAsync
         var chr = getPlayer();
         return chr.getLevel() >= chr.getMaxClassLevel()
                 && !chr.isGM()
-                && c.CurrentServer.NodeService.PlayerNPCService.CanSpawnHonor(await c.CurrentServer.getMapFactory().getMap(mapid), chr.Name);
+                && c.CurrentServer.NodeService.PlayerNPCService.CanSpawnHonor(c.CurrentServer.getMapFactory().getMap(mapid), chr.Name);
     }
 
     public IMapObject? getPlayerNPCByScriptid(int scriptId)
@@ -353,7 +353,7 @@ public abstract class NPCConversationManager : AbstractPlayerInteraction, IAsync
 
     public override async Task resetMap(int mapid)
     {
-        await (await getClient().CurrentServer.getMapFactory().getMap(mapid)).resetReactors();
+        await (getClient().CurrentServer.getMapFactory().getMap(mapid)).resetReactors();
     }
 
     public async Task gainTameness(int tameness)
@@ -519,7 +519,7 @@ public abstract class NPCConversationManager : AbstractPlayerInteraction, IAsync
 
         for (byte b = 0; b < 5; b++)
         {
-            map = await mapManager.getMap(mapid + b);
+            map = mapManager.getMap(mapid + b);
             //They cannot warp to the next map before the timer ends ( in map = mapManager.getMap(mapid + b);
             if (map.getAllPlayers().Count > 0)
             {

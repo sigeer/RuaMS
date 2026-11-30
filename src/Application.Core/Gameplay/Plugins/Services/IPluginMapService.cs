@@ -5,7 +5,7 @@ namespace Application.Core.Gameplay.Plugins.Services
     [PluginInvocation(PluginInvocationMode.Broadcast)]
     public interface IPluginMapService : IPluginServiceBase
     {
-        Task OnMapLoad(IMap map);
-        Task OnMapUnload(IMap map);
+        void OnMapLoad(IMap map);
+        void OnMapUnload(IMap map);
     }
 }

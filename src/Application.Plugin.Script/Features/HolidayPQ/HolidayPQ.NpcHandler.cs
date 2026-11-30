@@ -52,7 +52,7 @@ namespace Application.Plugin.Script.Features.HolidayPQ
             var eim = GetEventInstanceTrust();
             var difficulty = eim.getIntProperty("level");
             var stg = eim.getIntProperty("statusStg1");
-            var mapobj = await eim.getInstanceMap(889100001 + 10 * (difficulty - 1));
+            var mapobj = eim.getInstanceMap(889100001 + 10 * (difficulty - 1));
 
             if (stg == -1)
             {

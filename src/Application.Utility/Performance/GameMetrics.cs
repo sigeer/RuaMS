@@ -48,5 +48,27 @@ namespace Application.Utility.Performance
         {
             _commandCount.Record(count, new KeyValuePair<string, object?>("Scope", instance));
         }
+
+        /// <summary>
+        /// 投递时的 owner 邮箱深度。持续贴近 0 说明消费跟得上；上涨说明 owner 被某条命令长时间占住。
+        /// </summary>
+        static Histogram<int> _actorQueueDepth = MyMeter.CreateHistogram<int>(
+            name: "game_actor_queue_depth",
+            description: "命令投递时 owner 邮箱中的待处理命令数");
+        public static void ActorQueueDepth(string actor, int depth)
+        {
+            _actorQueueDepth.Record(depth, new KeyValuePair<string, object?>("Actor", actor));
+        }
+
+        /// <summary>
+        /// 因上一轮尚未执行完而被合并（跳过）的 tick 次数。
+        /// </summary>
+        static Counter<long> _tickCoalesced = MyMeter.CreateCounter<long>(
+            name: "game_tick_coalesced",
+            description: "被合并的 tick 次数");
+        public static void TickCoalesced(string scope)
+        {
+            _tickCoalesced.Add(1, new KeyValuePair<string, object?>("Scope", scope));
+        }
     }
 }

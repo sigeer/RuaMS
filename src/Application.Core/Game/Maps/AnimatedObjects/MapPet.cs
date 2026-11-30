@@ -66,9 +66,9 @@ namespace Application.Core.Game.Maps.AnimatedObjects
         public bool HasChatBalloon(sbyte index) => Owner == null ? false : Owner.GetEquipped().HasEquipped(EquipSlot.PetEquipSlots[index].ChatBalloon);
         public bool HasNameTag(sbyte index) => Owner == null ? false : Owner.GetEquipped().HasEquipped(EquipSlot.PetEquipSlots[index].NameTag);
 
-        public override async Task OnMounted(IMap map)
+        public override void Mount(IMap map)
         {
-            await base.OnMounted(map);
+            base.Mount(map);
             setPosition(Owner!.getPosition());
         }
 
@@ -333,7 +333,7 @@ namespace Application.Core.Game.Maps.AnimatedObjects
                 return;
             }
 
-            if (Status == TickableStatus.Active && Next >= now)
+            if (Status == TickableStatus.Active && now >= Next)
             {
                 if (step % YamlConfig.config.server.PET_EXHAUST_COUNT == 0)
                 {

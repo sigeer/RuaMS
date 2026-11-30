@@ -146,7 +146,7 @@ public class GotoCommand : CommandBase
 
         if (gotomaps.TryGetValue(paramsValue[0], out var map))
         {
-            var target = await c.getChannelServer().getMapFactory().getMap(map);
+            var target = c.getChannelServer().getMapFactory().getMap(map);
 
             // expedition issue with this command detected thanks to Masterrulax
             IPortal targetPortal = target.getRandomPlayerSpawnpoint();

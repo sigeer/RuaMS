@@ -9,6 +9,11 @@ namespace Application.Core.Channel
         int Id { get; }
 
         /// <summary>
+        /// 向频道投递一次 tick，不等待。上一轮未完成时跳过。
+        /// </summary>
+        void PostTick(long now);
+
+        /// <summary>
         /// 在目标玩家所在的 Map Actor 上执行操作。
         /// 封装了 PlayerStorage → MapActor → Player 的 Actor 路由。
         /// 玩家不在线则静默跳过。

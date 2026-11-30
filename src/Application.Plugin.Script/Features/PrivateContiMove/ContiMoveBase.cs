@@ -57,7 +57,7 @@ namespace Application.Plugin.Script.Features.PrivateContiMove
         public override async Task OnTimeOut(AbstractEventInstanceManager eim)
         {
             var curIdx = eim.getIntProperty("Current");
-            var map = await eim.getMapInstance(Transportings[curIdx]);
+            var map = eim.getMapInstance(Transportings[curIdx]);
             var nextIdx = 1 - curIdx;
             await map.warpEveryone(Stations[nextIdx], ArrivePortals[nextIdx]);
         }

@@ -25,7 +25,7 @@ namespace Application.Plugin.Script.Features.Quest
 
         public override async Task OnSetup(AbstractEventInstanceManager eim, int level, int lobbyId)
         {
-            var map = await eim.getInstanceMap(ENTRY_MAP);
+            var map = eim.getInstanceMap(ENTRY_MAP);
             if (map == null)
                 return;
 

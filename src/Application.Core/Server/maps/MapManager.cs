@@ -49,30 +49,31 @@ public class MapManager : IAsyncDisposable, INamedInstance, ITickable
         InstanceName = $"{worldChannel.InstanceName}:{nameof(MapManager)}:{(evt == null ? "None" : evt.getName())}";
     }
 
-    public async Task<IMap> LoadMapAsync(int mapid)
+    public IMap LoadMap(int mapid)
     {
-        return await MapFactory.Instance.loadMapFromWz(mapid, _channelServer, evt);
+        return MapFactory.Instance.loadMapFromWz(mapid, _channelServer, evt);
     }
 
-    public async Task<IMap> getMap(int mapid)
+    public IMap getMap(int mapid)
     {
-        if (maps.TryGetValue(mapid, out var map))
+        return maps.GetOrAdd(mapid, (id) =>
         {
+            var map = LoadMap(id);
+            OnMapLoaded(map);
             return map;
-        }
-
-        map = await LoadMapAsync(mapid);
-        await RegisterMap(map);
-        return map;
+        });
     }
 
-    public async Task RegisterMap(IMap map)
+    public void RegisterMap(IMap map)
     {
-        await RemoveMap(map.Id);
-
+        RemoveMap(map.Id);
         maps[map.Id] = map;
+        OnMapLoaded(map);
+    }
 
-        await _channelServer.NodeService.PluginManager.OnMapLoad(map);
+    void OnMapLoaded(IMap map)
+    {
+        _channelServer.NodeService.PluginManager.OnMapLoad(map);
 
         GameMetrics.ActiveMapCount.Add(1,
             new KeyValuePair<string, object?>("Channel", _channelServer.InstanceName),
@@ -109,7 +110,7 @@ public class MapManager : IAsyncDisposable, INamedInstance, ITickable
 
                 if (tickable.Status == TickableStatus.Remove)
                 {
-                    await RemoveMap(item.Id);
+                    RemoveMap(item.Id);
                 }
             }
         }
@@ -121,16 +122,17 @@ public class MapManager : IAsyncDisposable, INamedInstance, ITickable
             new KeyValuePair<string, object?>("Name", InstanceName));
     }
 
-    async Task RemoveMap(int mapId)
+    bool RemoveMap(int mapId)
     {
         if (maps.TryRemove(mapId, out var oldMap))
         {
             GameMetrics.ActiveMapCount.Add(-1
                 , new KeyValuePair<string, object?>("Channel", _channelServer.InstanceName)
                 , new KeyValuePair<string, object?>("Name", InstanceName));
-            await _channelServer.NodeService.PluginManager.OnMapUnload(oldMap);
-            await oldMap.DisposeAsync();
+            _channelServer.NodeService.PluginManager.OnMapUnload(oldMap);
+            return true;
         }
+        return false;
     }
 
 
@@ -142,7 +144,7 @@ public class MapManager : IAsyncDisposable, INamedInstance, ITickable
         Status = TickableStatus.Remove;
         foreach (var kv in getMaps())
         {
-            await RemoveMap(kv.Key);
+            RemoveMap(kv.Key);
         }
 
         this.evt = null;

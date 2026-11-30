@@ -85,13 +85,13 @@ namespace Application.Plugin.Script.Features.Exped_Showa
             await base.ClearPQ(eim);
 
             // JS 无条件先清光 801040100，再按 playerDied 决定是否给额外奖励
-            var eventMap = await eim.getInstanceMap(801040100);
+            var eventMap = eim.getInstanceMap(801040100);
             if (eventMap != null)
                 await eventMap.killAllMonsters();
 
             if (eim.getIntProperty("playerDied") == 0)
             {
-                var map = await eim.getMapInstance(801040101);
+                var map = eim.getMapInstance(801040101);
                 await map.spawnMonsterOnGroundBelow(9400114, 500, -50);
                 await eim.Pink(ScriptMessageCategories.ScriptMessage, ScriptMessage.ShowaBattle_BossDefeated);
             }

@@ -11,9 +11,9 @@ public class CommandLoopTests
 {
     sealed class TestActor : IActorInstance<TestActor>
     {
-        public TestActor()
+        public TestActor(int ownerLevel = -1, bool enforceDirection = false)
         {
-            Loop = new CommandLoop<TestActor>(this);
+            Loop = new CommandLoop<TestActor>(this, ownerLevel, enforceDirection);
         }
 
         public CommandLoop<TestActor> Loop { get; }
@@ -25,6 +25,12 @@ public class CommandLoopTests
         public Task Send(Func<TestActor, Task> action) => Loop.Register(new AsyncCommand(action));
 
         public Task Send(Action<TestActor> action) => Loop.Register(new SyncCommand(action));
+
+        public void Post(ICommand command) => Loop.Post(command);
+
+        public void Post(Func<TestActor, Task> action) => Loop.Post(new AsyncCommand(action));
+
+        public void Post(Action<TestActor> action) => Loop.Post(new SyncCommand(action));
 
         sealed class AsyncCommand : IAsyncCommand<TestActor>
         {
@@ -158,33 +164,130 @@ public class CommandLoopTests
         }
     }
 
-    //[Test]
-    //public async Task ReentrantRegister_Throws_AndLoopContinues()
-    //{
-    //    var actor = new TestActor();
-    //    actor.Loop.Start();
+    [Test]
+    public async Task Register_FromSameOwner_RunsInline_NoDeadlock()
+    {
+        var actor = new TestActor();
+        actor.Loop.Start();
 
-    //    try
-    //    {
-    //        var ex = await ExpectAsync<InvalidOperationException>(async () =>
-    //        {
-    //            await actor.Loop.Register<int>(async _ =>
-    //            {
-    //                await actor.Loop.Register(_ => 1);
-    //                return 0;
-    //            });
-    //        });
+        try
+        {
+            // 若同 owner 的 Register 仍然入队再等待，单读者会等排在自己后面的命令，永久挂起
+            var result = await actor.Loop.Register<int>(async _ =>
+            {
+                return await actor.Loop.Register(_ => 7).WaitAsync(TimeSpan.FromSeconds(5));
+            });
 
-    //        Assert.That(ex.Message, Does.Contain("重入"));
+            Assert.That(result, Is.EqualTo(7));
+            Assert.That(actor.Loop.PendingCount, Is.EqualTo(0));
+        }
+        finally
+        {
+            await actor.Loop.DisposeAsync();
+        }
+    }
 
-    //        var after = await actor.Loop.Register(_ => 42);
-    //        Assert.That(after, Is.EqualTo(42));
-    //    }
-    //    finally
-    //    {
-    //        await actor.Loop.DisposeAsync();
-    //    }
-    //}
+    [Test]
+    public async Task Send_AncestorToDescendant_IsAllowed()
+    {
+        var parent = new TestActor(ownerLevel: 0, enforceDirection: true);
+        var child = new TestActor(ownerLevel: 1, enforceDirection: true);
+        parent.Loop.Start();
+        child.Loop.Start();
+
+        try
+        {
+            var value = await parent.Loop.Register<int>(async _ =>
+            {
+                return await child.Loop.Register(_ => 5).WaitAsync(TimeSpan.FromSeconds(5));
+            });
+
+            Assert.That(value, Is.EqualTo(5));
+        }
+        finally
+        {
+            await parent.Loop.DisposeAsync();
+            await child.Loop.DisposeAsync();
+        }
+    }
+
+    [Test]
+    public async Task Send_DescendantToAncestor_Throws()
+    {
+        var parent = new TestActor(ownerLevel: 0, enforceDirection: true);
+        var child = new TestActor(ownerLevel: 1, enforceDirection: true);
+        parent.Loop.Start();
+        child.Loop.Start();
+
+        try
+        {
+            var ex = await ExpectAsync<InvalidOperationException>(() =>
+                child.Loop.Register<int>(async _ =>
+                {
+                    return await parent.Loop.Register(_ => 1);
+                }));
+
+            Assert.That(ex.Message, Does.Contain("Post"));
+        }
+        finally
+        {
+            await parent.Loop.DisposeAsync();
+            await child.Loop.DisposeAsync();
+        }
+    }
+
+    [Test]
+    public async Task Send_Sibling_Throws()
+    {
+        var left = new TestActor(ownerLevel: 1, enforceDirection: true);
+        var right = new TestActor(ownerLevel: 1, enforceDirection: true);
+        left.Loop.Start();
+        right.Loop.Start();
+
+        try
+        {
+            var ex = await ExpectAsync<InvalidOperationException>(() =>
+                left.Loop.Register<int>(async _ =>
+                {
+                    return await right.Loop.Register(_ => 1);
+                }));
+
+            Assert.That(ex.Message, Does.Contain("Post"));
+        }
+        finally
+        {
+            await left.Loop.DisposeAsync();
+            await right.Loop.DisposeAsync();
+        }
+    }
+
+    [Test]
+    public async Task Post_FromDescendant_IsDelivered()
+    {
+        var parent = new TestActor(ownerLevel: 0, enforceDirection: true);
+        var child = new TestActor(ownerLevel: 1, enforceDirection: true);
+        parent.Loop.Start();
+        child.Loop.Start();
+
+        try
+        {
+            var delivered = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            await child.Loop.Register(_ =>
+            {
+                // 后代 → 祖先只能投递，不能等待
+                parent.Post(_ => delivered.TrySetResult(1));
+                return 0;
+            });
+
+            Assert.That(await delivered.Task.WaitAsync(TimeSpan.FromSeconds(5)), Is.EqualTo(1));
+        }
+        finally
+        {
+            await parent.Loop.DisposeAsync();
+            await child.Loop.DisposeAsync();
+        }
+    }
 
     [Test]
     public async Task IsOnLoop_IsTrueInsideCommandOnly()

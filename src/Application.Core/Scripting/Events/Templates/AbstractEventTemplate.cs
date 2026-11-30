@@ -335,6 +335,8 @@ namespace Application.Core.scripting.Events.Templates
             return Task.CompletedTask;
         }
 
+        public virtual Task OnMobSpawned(AbstractEventInstanceManager eim, Monster mob)
+            => Task.CompletedTask;
         public virtual Task OnMobRevive(AbstractEventInstanceManager eim, Monster mob)
             => Task.CompletedTask;
 

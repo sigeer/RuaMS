@@ -120,50 +120,57 @@ public class PlayerLoggedinHandler : ChannelHandlerBase
             var autompPot = player.KeyMap.GetData((int)KeyCode.VirtualAutoPotionMP);
             await player.SendPacket(PacketCreator.sendAutoMpPot(autompPot != null ? autompPot.getAction() : 0));
 
-            await player.getMap().addPlayer(player);
-
-            await c.SendPacket(PacketCreator.updateBuddylist(player.BuddyList.getBuddies()));
-
-            // 有必要？
-            await c.SendPacket(PacketCreator.updateGender(player));
-
-            //退出游戏/切换频道会退出聊天室，那这里的方法又有什么用？
-            // player.checkMessenger();
-            await c.SendPacket(PacketCreator.enableReport());
-            await player.changeSkillLevel(SkillFactory.GetSkillTrust(10000000 * player.getJobType() + 12), (sbyte)(player.getLinkedLevel() / 10), 20, -1);
-
-            if (newcomer)
+            // 从这里开始玩家归属地图：进入地图以及上线状态初始化都在地图 owner 上完成，
+            // 频道 owner 不再越过地图直接改玩家状态。
+            var map = player.getMap();
+            await map.Send(async m =>
             {
-                var mount = player.getMount();   // thanks Ari for noticing a scenario where Silver Mane quest couldn't be started
-                if (mount != null && mount.getItemId() != 0)
+                await m.addPlayer(player);
+
+                await c.SendPacket(PacketCreator.updateBuddylist(player.BuddyList.getBuddies()));
+
+                // 有必要？
+                await c.SendPacket(PacketCreator.updateGender(player));
+
+                //退出游戏/切换频道会退出聊天室，那这里的方法又有什么用？
+                // player.checkMessenger();
+                await c.SendPacket(PacketCreator.enableReport());
+                await player.changeSkillLevel(SkillFactory.GetSkillTrust(10000000 * player.getJobType() + 12), (sbyte)(player.getLinkedLevel() / 10), 20, -1);
+
+                if (newcomer)
                 {
-                    await player.SendPacket(PacketCreator.updateMount(player.getId(), mount, false));
+                    var mount = player.getMount();   // thanks Ari for noticing a scenario where Silver Mane quest couldn't be started
+                    if (mount != null && mount.getItemId() != 0)
+                    {
+                        await player.SendPacket(PacketCreator.updateMount(player.getId(), mount, false));
+                    }
+
+                    await player.reloadQuestExpirations();
+                }
+                else
+                {
+                    if (player.isRidingBattleship())
+                    {
+                        await player.announceBattleshipHp();
+                    }
                 }
 
-                await player.reloadQuestExpirations();
-            }
-            else
-            {
-                if (player.isRidingBattleship())
+                if (player.JobModel.HasDragon())
                 {
-                    await player.announceBattleshipHp();
+                    player.createDragon();
                 }
-            }
 
-            if (player.JobModel.HasDragon())
-            {
-                player.createDragon();
-            }
+                if (newcomer)
+                {
+                    // 事件召回可能立刻把玩家送去另一张图，必须在玩家当前所属的地图上发起
+                    await c.CurrentServer.EventRecallManager.recallEventInstance(player);
+                }
 
-            if (newcomer)
-            {
-                await c.CurrentServer.EventRecallManager.recallEventInstance(player);
-            }
-
-            if (c.CurrentServer.GetAllScriptableNpcs().Count() > 0)
-            {
-                await c.SendPacket(PacketCreator.SetScriptableNPC(c.CurrentServer.GetAllScriptableNpcs()));
-            }
+                if (c.CurrentServer.GetAllScriptableNpcs().Count() > 0)
+                {
+                    await c.SendPacket(PacketCreator.SetScriptableNPC(c.CurrentServer.GetAllScriptableNpcs()));
+                }
+            });
 
             await _dataService.CompleteLogin(c.CurrentServer, player, playerObject);
         }

@@ -52,7 +52,7 @@ namespace Application.Plugin.Script.Features.TreasurePQ
             eim.setProperty("statusStg1", "0");
 
             // 674030000 的 Map.wz 没有 reactorShuffle 节点，需要事件侧洗牌
-            (await eim.getInstanceMap(674030000))?.shuffleReactors();
+            eim.getInstanceMap(674030000)?.shuffleReactors();
 
             await base.OnSetup(eim, level, lobbyId);
         }

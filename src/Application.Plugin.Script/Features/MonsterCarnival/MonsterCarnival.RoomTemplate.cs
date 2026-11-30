@@ -1,10 +1,16 @@
 using Application.Core.Client;
+using Application.Core.Game.Life;
+using Application.Core.Game.Maps;
+using Application.Core.Game.Maps.Specials;
 using Application.Core.Game.Players;
 using Application.Core.model;
 using Application.Core.scripting.Events.Abstraction;
+using Application.Core.scripting.Events.Instances;
 using Application.Core.scripting.Events.Templates;
 using Application.Resources.Messages;
 using Application.Shared.Quest;
+using System.Net.NetworkInformation;
+using static Application.Core.Server.partyquest.CarnivalFactory;
 
 namespace Application.Plugin.Script.Features.MonsterCarnival
 {
@@ -80,6 +86,37 @@ namespace Application.Plugin.Script.Features.MonsterCarnival
                 case MCJoinInstanceResult.Unknown:
                 default:
                     return c.CurrentCulture.GetTalkMessage(ScriptMessage.CPQ_Error);
+            }
+        }
+
+        public override async Task OnMobSpawned(AbstractEventInstanceManager eim, Monster mob)
+        {
+            await base.OnMobSpawned(eim, mob);
+
+            if (mob.MapModel is MonsterCarnivalMap map)
+            {
+                if ((mob.getTeam() == 1 || mob.getTeam() == 0))
+                {
+                    List<MCSkill>? teamS = null;
+                    if (mob.getTeam() == 0)
+                    {
+                        teamS = map.getRedTeamBuffs();
+                    }
+                    else if (mob.getTeam() == 1)
+                    {
+                        teamS = map.getBlueTeamBuffs();
+                    }
+                    if (teamS != null)
+                    {
+                        foreach (MCSkill skil in teamS)
+                        {
+                            if (skil != null)
+                            {
+                                await skil.getSkill()!.applyEffect(null, mob, false, null);
+                            }
+                        }
+                    }
+                }
             }
         }
     }

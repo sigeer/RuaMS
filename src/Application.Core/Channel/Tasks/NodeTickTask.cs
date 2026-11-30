@@ -22,15 +22,15 @@ namespace Application.Core.Channel.Tasks
         }
     }
 
-    public class MapTickCommand : MapDelegateCommand, IIgnoreActivityCommand
+    public class MapTickCommand : AsyncMapDelegateCommand, IIgnoreActivityCommand
     {
-        public MapTickCommand(Action<IMap> func) : base(func)
+        public MapTickCommand(Func<IMap, Task> func) : base(func)
         {
         }
     }
-    public class ChannelTickCommand : ChannelDelegateCommand, IIgnoreActivityCommand
+    public class ChannelTickCommand : AsyncChannelDelegateCommand, IIgnoreActivityCommand
     {
-        public ChannelTickCommand(Action<WorldChannel> func) : base(func)
+        public ChannelTickCommand(Func<WorldChannel, Task> func) : base(func)
         {
         }
     }

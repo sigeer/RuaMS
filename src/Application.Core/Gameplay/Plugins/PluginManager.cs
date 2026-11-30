@@ -861,16 +861,16 @@ namespace Application.Core.Gameplay.Plugins
                 (cd, e) => cd.Logger.Error(e, "MapListener.OnMapObjectLeaveField error"));
         }
 
-        public async Task OnMapLoad(IMap map)
+        public void OnMapLoad(IMap map)
         {
-            await BroadcastAsync<IPluginMapService>(
+            Broadcast<IPluginMapService>(
                 s => s.OnMapLoad(map),
                 (cd, e) => cd.Logger.Error(e, "MapListener.OnMapLoad error"));
         }
 
-        public async Task OnMapUnload(IMap map)
+        public void OnMapUnload(IMap map)
         {
-            await BroadcastAsync<IPluginMapService>(
+            Broadcast<IPluginMapService>(
                 s => s.OnMapUnload(map),
                 (cd, e) => cd.Logger.Error(e, "MapListener.OnMapUnload error"));
         }

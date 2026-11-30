@@ -43,7 +43,7 @@ namespace Application.Plugin.Script.Features.KerningPQ
             }
 
             await playPortalSound();
-            var target = await eim.getMapInstance(nextMapId);
+            var target = eim.getMapInstance(nextMapId);
             await getPlayer().changeMap(target, target.getPortal("st00"));
             return true;
         }

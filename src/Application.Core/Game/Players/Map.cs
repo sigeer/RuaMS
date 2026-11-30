@@ -15,10 +15,30 @@ namespace Application.Core.Game.Players
 {
     public partial class Player
     {
-        public override async Task OnMounted(IMap map)
+        public override void Mount(IMap map)
         {
-            await base.OnMounted(map);
-            this.Map = map.getId();
+            base.Mount(map);
+            Map = map.Id;
+        }
+
+        public override async Task OnMapObjectEnterFieldBroadcast(Func<IChannelClient, Task>? packetbakery)
+        {
+            foreach (Player chr in MapModel.getAllPlayers())
+            {
+                if (chr.Id == Id)
+                {
+                    continue;
+                }
+
+                var (_, newVision) = MapModel.RegisterPlayerVisibleObject(chr, this);
+                if (newVision >= LifeScopeLevel)
+                {
+                    if (packetbakery != null)
+                    {
+                        await packetbakery.Invoke(chr.Client);
+                    }
+                }
+            }
 
             var pets = getPets();
             foreach (var pet in pets)
@@ -83,17 +103,17 @@ namespace Application.Core.Game.Players
             }
             return Map;
         }
-        public async Task<IMap> getWarpMap(int map)
+        public IMap getWarpMap(int map)
         {
             IMap warpMap;
             var eim = getEventInstance();
             if (eim != null)
             {
-                warpMap = await eim.getMapInstance(map);
+                warpMap = eim.getMapInstance(map);
             }
             else
             {
-                warpMap = await Client.getChannelServer().getMapFactory().getMap(map);
+                warpMap = Client.getChannelServer().getMapFactory().getMap(map);
             }
             return warpMap;
         }
@@ -143,7 +163,7 @@ namespace Application.Core.Game.Players
         public async Task ChangeMapByMapId(int mapId, Func<IMap, IPortal?>? findPortal = null, bool checkInstance = true)
         {
             await EventChangingMap(mapId);
-            IMap warpMap = checkInstance ? await getWarpMap(mapId) : await Client.getChannelServer().getMapFactory().getMap(mapId);
+            IMap warpMap = checkInstance ? getWarpMap(mapId) : Client.getChannelServer().getMapFactory().getMap(mapId);
             var portal = (findPortal == null ? warpMap.getPortal(0) : findPortal(warpMap)) ?? warpMap.getPortal(0)!;
             await changeMapInternal(warpMap, portal.getPosition(), PacketCreator.getWarpToMap(warpMap, portal.getId(), this));
         }
@@ -153,7 +173,7 @@ namespace Application.Core.Game.Players
             await EventChangingMap(warpTo.Id);
             if (checkInstance)
             {
-                warpTo = await getWarpMap(warpTo.Id);
+                warpTo = getWarpMap(warpTo.Id);
             }
             var portal = (findPortal == null ? warpTo.getPortal(0) : findPortal(warpTo)) ?? warpTo.getPortal(0)!;
             await changeMapInternal(warpTo, portal.getPosition(), PacketCreator.getWarpToMap(warpTo, portal.getId(), this));
@@ -164,7 +184,7 @@ namespace Application.Core.Game.Players
             await EventChangingMap(warpTo.Id);
             if (checkInstance)
             {
-                warpTo = await getWarpMap(warpTo.Id);
+                warpTo = getWarpMap(warpTo.Id);
             }
             await changeMapInternal(warpTo, pos, PacketCreator.getWarpToMap(warpTo, 0x80, pos, this));
         }
@@ -179,14 +199,14 @@ namespace Application.Core.Game.Players
         {
             await EventChangingMap(to.getId());
             pto ??= to.getPortal(0)!;
-            var warpTo = await getWarpMap(to.getId());
+            var warpTo = getWarpMap(to.getId());
             await changeMapInternal(warpTo, pto.getPosition(), PacketCreator.getWarpToMap(warpTo, pto.getId(), this));
         }
 
         public async Task changeMap(IMap to, Point pos)
         {
             await EventChangingMap(to.getId());
-            var warpTo = await getWarpMap(to.getId());
+            var warpTo = getWarpMap(to.getId());
             await changeMapInternal(warpTo, pos, PacketCreator.getWarpToMap(warpTo, 0x80, pos, this));
         }
 
@@ -204,7 +224,8 @@ namespace Application.Core.Game.Players
             await MapModel.removePlayer(this);
             if (isLoggedinWorld())
             {
-                await to.Send(async t =>
+                // 地图 → 地图是同辈调用：只投递，由目标地图的 owner 接管
+                to.Post(async t =>
                 {
                     setPosition(pos);
 

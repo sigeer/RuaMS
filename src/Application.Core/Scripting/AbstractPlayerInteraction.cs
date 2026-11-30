@@ -117,9 +117,9 @@ public class AbstractPlayerInteraction : IClientMessenger
         return c.CurrentServer.Node.GetCurrentTimeDateTimeOffset().ToLocalTime().Hour;
     }
 
-    public async Task<int> getMarketPortalId(int mapId)
+    public int getMarketPortalId(int mapId)
     {
-        return getMarketPortalId(await getWarpMap(mapId));
+        return getMarketPortalId(getWarpMap(mapId));
     }
 
     private int getMarketPortalId(IMap map)
@@ -177,7 +177,7 @@ public class AbstractPlayerInteraction : IClientMessenger
     {
 
         int mapid = getMapId();
-        var warpMap = await c.CurrentServer.getMapFactory().getMap(map);
+        var warpMap = c.CurrentServer.getMapFactory().getMap(map);
 
         var portal = warpMap.getPortal(portalName)?? warpMap.getPortal(0)!;
 
@@ -211,19 +211,19 @@ public class AbstractPlayerInteraction : IClientMessenger
         return c.SendPacket(PacketCreator.TeleportPortal(false, portalId));
     }
 
-    public async Task<IMap> getWarpMap(int map)
+    public IMap getWarpMap(int map)
     {
-        return await getPlayer().getWarpMap(map);
+        return getPlayer().getWarpMap(map);
     }
 
-    public async Task<IMap> getMap(int map)
+    public IMap getMap(int map)
     {
-        return await getWarpMap(map);
+        return getWarpMap(map);
     }
 
-    public async Task<int> countAllMonstersOnMap(int map)
+    public int countAllMonstersOnMap(int map)
     {
-        return (await getMap(map)).countMonsters();
+        return getMap(map).countMonsters();
     }
 
     public int countMonster()
@@ -736,7 +736,7 @@ public class AbstractPlayerInteraction : IClientMessenger
 
     public async Task<int> getPlayerCount(int mapid)
     {
-        return (await c.CurrentServer.getMapFactory().getMap(mapid)).getAllPlayers().Count;
+        return c.CurrentServer.getMapFactory().getMap(mapid).getAllPlayers().Count;
     }
 
     public Task showInstruction(string msg, int width, int height)
@@ -756,7 +756,7 @@ public class AbstractPlayerInteraction : IClientMessenger
 
     public virtual async Task resetMap(int mapid)
     {
-        await (await getMap(mapid)).clearMapObjects();
+        await getMap(mapid).clearMapObjects();
     }
 
     public async Task useItem(int id)

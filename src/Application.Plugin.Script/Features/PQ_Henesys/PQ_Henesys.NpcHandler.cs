@@ -148,7 +148,7 @@ namespace Application.Plugin.Script.Features.PQ_Henesys
                             eim.setProperty(1 + "stageclear", "true");
                             await LudiPQ.NpcHandler.ClearLudiPQStage(eim, getMapId());
 
-                            var map = await eim.getMapInstance(getPlayer().getMapId());
+                            var map = eim.getMapInstance(getPlayer().getMapId());
                             await map.killAllMonstersNotFriendly();
 
                             await eim.clearPQ();

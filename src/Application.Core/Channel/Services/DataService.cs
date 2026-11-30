@@ -93,7 +93,7 @@ namespace Application.Core.Channel.Services
                 return null;
 
             var mapManager = c.CurrentServer.getMapFactory();
-            var mapModel = await mapManager.getMap(o.Character.Map) ?? await mapManager.getMap(MapId.HENESYS);
+            var mapModel = mapManager.getMap(o.Character.Map) ?? mapManager.getMap(MapId.HENESYS);
 
             var portal = mapModel.getPortal(o.Character.Spawnpoint);
             if (portal == null)

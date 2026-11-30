@@ -125,15 +125,15 @@ namespace Application.Core.Game.ContiMove
         protected virtual async Task OnMapLoad()
         {
             var mapManager = ChannelServer.getMapFactory();
-            StationAMap = await mapManager.getMap(_stationAMapId);
-            StationBMap = await mapManager.getMap(_stationBMapId);
+            StationAMap = mapManager.getMap(_stationAMapId);
+            StationBMap = mapManager.getMap(_stationBMapId);
 
-            WaitingRoomAMap = await mapManager.getMap(_waitingRoomAMapId);
-            WaitingRoomBMap = await mapManager.getMap(_waitingRoomBMapId);
-            TransportAMap = await mapManager.getMap(_transportAMapId);
-            TransportBMap = await mapManager.getMap(_transportBMapId);
-            DockAMap = _dockAMapId > 0 ? await mapManager.getMap(_dockAMapId) : null;
-            DockBMap = _dockBMapId > 0 ? await mapManager.getMap(_dockBMapId) : null;
+            WaitingRoomAMap = mapManager.getMap(_waitingRoomAMapId);
+            WaitingRoomBMap = mapManager.getMap(_waitingRoomBMapId);
+            TransportAMap = mapManager.getMap(_transportAMapId);
+            TransportBMap = mapManager.getMap(_transportBMapId);
+            DockAMap = _dockAMapId > 0 ? mapManager.getMap(_dockAMapId) : null;
+            DockBMap = _dockBMapId > 0 ? mapManager.getMap(_dockBMapId) : null;
         }
 
         public virtual void NewTask()

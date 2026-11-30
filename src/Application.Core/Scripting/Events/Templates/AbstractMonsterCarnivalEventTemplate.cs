@@ -39,7 +39,7 @@ namespace Application.Core.scripting.Events.Templates
         public override async Task OnSetup(AbstractEventInstanceManager eim, int level, int lobbyId)
         {
             var pEim = eim as MonsterCarnivalEventInstanceManager;
-            var map = await pEim.GetEventMap();
+            var map = pEim.GetEventMap();
 
             await base.OnSetup(eim, level, lobbyId);
         }
@@ -79,7 +79,7 @@ namespace Application.Core.scripting.Events.Templates
         public abstract string? HandleJoinRequestResult(MCJoinInstanceResult r, IChannelClient c);
         public virtual async Task OnBattleStarted(MonsterCarnivalEventInstanceManager pEim)
         {
-            var map = await pEim.GetEventMap();
+            var map = pEim.GetEventMap();
             foreach (var mc in pEim.getPlayers())
             {
                 var playerData = pEim.GetPlayerData(mc.Id)!;
@@ -163,7 +163,7 @@ namespace Application.Core.scripting.Events.Templates
 
                     if (team0.TotalCP != team1.TotalCP)
                     {
-                        var map = await eim.getInstanceMap(EntryMap);
+                        var map = eim.getInstanceMap(EntryMap);
                         map?.killAllMonsters();
                         map?.allowSummonState(false);
 
@@ -209,7 +209,7 @@ namespace Application.Core.scripting.Events.Templates
 
             foreach (var chr in eim.getPlayers())
             {
-                var rewardMap = await eim.getInstanceMap(pEim.IsWinner(chr) ? MapMonsterCarnivalTemplate.RewardMapWin : MapMonsterCarnivalTemplate.RewardMapLose);
+                var rewardMap = eim.getInstanceMap(pEim.IsWinner(chr) ? MapMonsterCarnivalTemplate.RewardMapWin : MapMonsterCarnivalTemplate.RewardMapLose);
                 if (rewardMap != null)
                 {
                     await chr.changeMap(rewardMap);

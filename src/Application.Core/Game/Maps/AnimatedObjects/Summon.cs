@@ -127,15 +127,20 @@ public class Summon : AbstractAnimatedMapObject, ICombatantObject
         return base.GetVisionTypeForPlayer(chr);
     }
 
-    public override async Task OnMounted(IMap map)
+    public override void Mount(IMap map)
     {
-        await base.OnMounted(map);
+        base.Mount(map);
+        setPosition(owner.getPosition());
+    }
+
+    public override async Task OnMapObjectEnterFieldBroadcast(Func<IChannelClient, Task>? packetbakery)
+    {
+        await base.OnMapObjectEnterFieldBroadcast(packetbakery);
 
         if (isPuppet())
         {
             await MapModel.addPlayerPuppet(getOwner());
         }
-        setPosition(owner.getPosition());
     }
 
     public override async Task OnUnmounted()

@@ -82,11 +82,27 @@ public abstract class AbstractMapObject : IMapObject
     }
 
 
-    public virtual async Task OnMounted(IMap map)
+    /// <summary>
+    /// 进入地图时触发
+    /// </summary>
+    public virtual void Mount(IMap map)
     {
         MapModel = map;
+    }
 
-        await map.ChannelServer.NodeService.PluginManager.OnMapObjectEnterField(map, this);
+    public virtual async Task OnMapObjectEnterFieldBroadcast(Func<IChannelClient, Task>? packetbakery)
+    {
+        foreach (Player chr in MapModel.getAllPlayers())
+        {
+            var (_, newVision) = MapModel.RegisterPlayerVisibleObject(chr, this);
+            if (newVision >= LifeScopeLevel)
+            {
+                if (packetbakery != null)
+                {
+                    await packetbakery.Invoke(chr.Client);
+                }
+            }
+        }
     }
 
     public virtual async Task OnUnmounted()

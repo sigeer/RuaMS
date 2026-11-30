@@ -18,7 +18,7 @@ namespace Application.Plugin.Script.Features.Quest
         public override async Task OnSetup(AbstractEventInstanceManager eim, int level, int lobbyId)
         {
             await base.OnSetup(eim, level, lobbyId);
-            await (await eim.getMapInstance(925040100)).SpawnNpc(1204020, new Point(850, 0));
+            eim.getMapInstance(925040100).SpawnNpc(1204020, new Point(850, 0));
         }
 
     }
