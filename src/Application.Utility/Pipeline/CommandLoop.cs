@@ -100,6 +100,13 @@ namespace Application.Utility.Pipeline
                             activity?.SetTag("Command", item.Name);
                         }
 
+                        // 排队等待：与执行耗时分开记录，用来区分「环饱和」和「单条命令变慢」
+                        if (item.EnqueuedAt != 0)
+                        {
+                            GameMetrics.CommandQueueWait(_context.InstanceName, item.Name,
+                                Stopwatch.GetElapsedTime(item.EnqueuedAt).TotalMilliseconds);
+                        }
+
                         sw.Restart();
 
                         var result = await item.Invoker(_context);
@@ -246,7 +253,7 @@ namespace Application.Utility.Pipeline
             if (_stopped)
                 return false;
 
-            if (!_command.Writer.TryWrite(new QueueItem(name, ignoreActivity, invoker, completion)))
+            if (!_command.Writer.TryWrite(new QueueItem(name, ignoreActivity, invoker, completion, Stopwatch.GetTimestamp())))
                 return false;
 
             var pending = Interlocked.Increment(ref _pendingCount);
@@ -359,18 +366,21 @@ namespace Application.Utility.Pipeline
 
         private readonly struct QueueItem
         {
-            public QueueItem(string? name, bool ignoreActivity, Func<TContext, Task<object?>> invoker, TaskCompletionSource<object?>? completion)
+            public QueueItem(string? name, bool ignoreActivity, Func<TContext, Task<object?>> invoker, TaskCompletionSource<object?>? completion, long enqueuedAt)
             {
                 Name = name;
                 IgnoreActivity = ignoreActivity;
                 Invoker = invoker;
                 Completion = completion;
+                EnqueuedAt = enqueuedAt;
             }
 
             public string? Name { get; }
             public bool IgnoreActivity { get; }
             public Func<TContext, Task<object?>> Invoker { get; }
             public TaskCompletionSource<object?>? Completion { get; }
+            /// <summary>入队时刻（<see cref="Stopwatch.GetTimestamp"/>），用于计算排队等待时间</summary>
+            public long EnqueuedAt { get; }
         }
     }
 }

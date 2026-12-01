@@ -67,15 +67,8 @@ namespace Application.Core.Login.Servers
         public override async Task<Empty> SyncPlayer(ProtoService.SyncPlayerRequest request, ServerCallContext context)
         {
             await _server.Send(
-                ctx => ctx.CharacterManager.Update(request.Data, (Application.Shared.Events.SyncCharacterTrigger)request.Trigger),
+                ctx => ctx.CharacterManager.UpdateOrSave(request.Data, (Application.Shared.Events.SyncCharacterTrigger)request.Trigger, request.SaveDb),
                 nameof(SyncPlayer));
-
-            if (request.SaveDb)
-            {
-                // 命令已提交完，这里只登记落库请求，不占命令循环
-                _server.ServerManager.RequestCommit();
-            }
-
             return new Empty();
         }
 
@@ -98,7 +91,7 @@ namespace Application.Core.Login.Servers
         public override async Task<Empty> BatchSyncPlayer(ProtoService.BatchSyncPlayerRequest request, ServerCallContext context)
         {
             await _server.Send(
-                ctx => ctx.CharacterManager.BatchUpdateOrSave(request.List.ToList(), request.SaveDb),
+                ctx => ctx.CharacterManager.BatchUpdateOrSave(request.List, request.SaveDb),
                 nameof(BatchSyncPlayer));
 
             return new Empty();

@@ -13,11 +13,13 @@ namespace Application.Core.Login.ServerTransports
 
         public async Task SendMessageN<TMessage>(int messageType, TMessage message, IEnumerable<int> playerIdArray) where TMessage : IMessage
         {
-            if (playerIdArray.Count() == 0)
+            var serverGroups = _server.GroupPlayer(playerIdArray);
+            if (serverGroups.Count == 0)
                 return;
 
-            var serverGroups = _server.GroupPlayer(playerIdArray);
-            await Task.WhenAll(serverGroups.Select(group => group.SendMessage(messageType, message)));
+            // 序列化一次，所有节点复用：广播发生在命令循环里，重复序列化是串行成本
+            var data = message.ToByteString();
+            await Task.WhenAll(serverGroups.Select(group => group.SendMessage(messageType, data)));
         }
 
         public Task SendMessageN<TMessage>(ChannelRecvCode messageType, TMessage message, IEnumerable<int> playerIdArray) where TMessage : IMessage
@@ -25,7 +27,8 @@ namespace Application.Core.Login.ServerTransports
 
         public async Task BroadcastMessageN<TMessage>(int messageType, TMessage message) where TMessage : IMessage
         {
-            await Task.WhenAll(_server.ChannelNodeList.Values.Select(server => server.SendMessage(messageType, message)));
+            var data = message.ToByteString();
+            await Task.WhenAll(_server.ChannelNodeList.Values.Select(server => server.SendMessage(messageType, data)));
         }
 
         public Task BroadcastMessageN<TMessage>(ChannelRecvCode messageType, TMessage message) where TMessage : IMessage

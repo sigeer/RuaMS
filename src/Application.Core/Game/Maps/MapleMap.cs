@@ -2088,33 +2088,40 @@ public class MapleMap : IMap, INamedInstance
 
     public long RespawnInterval { get; set; } = YamlConfig.config.server.RESPAWN_INTERVAL;
     long RespawnNext;
-    int _tickPending;
+    readonly TickCoalescer _tickCoalescer = new();
 
     public Task OnTick(long now)
     {
         if (!this.IsAvailable())
             return Task.CompletedTask;
 
-        // 上一轮 tick 尚未执行完时直接跳过，避免 tick 在 map 邮箱里叠加
-        if (Interlocked.Exchange(ref _tickPending, 1) == 1)
-        {
+        if (_tickCoalescer.Request(now))
+            PostTickCommand();
+        else
             GameMetrics.TickCoalesced(InstanceName);
-            return Task.CompletedTask;
-        }
-
-        Post(new MapTickCommand(async m =>
-        {
-            try
-            {
-                await TickCore(now);
-            }
-            finally
-            {
-                Interlocked.Exchange(ref _tickPending, 0);
-            }
-        }));
 
         return Task.CompletedTask;
+    }
+
+    void PostTickCommand()
+    {
+        Post(new MapTickCommand(_ => RunTick()));
+    }
+
+    async Task RunTick()
+    {
+        try
+        {
+            // 用执行时收到的最新时间，避免慢 tick 拿着投递时刻的旧时间去跑
+            var now = _tickCoalescer.Take();
+            if (now != TickCoalescer.NoPending)
+                await TickCore(now);
+        }
+        finally
+        {
+            // 解除「已有命令」标记；执行期间到达的 tick 不补投，由下一次定时 tick 覆盖
+            _tickCoalescer.Complete();
+        }
     }
 
     private async Task TickCore(long now)

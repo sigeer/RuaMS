@@ -52,8 +52,9 @@ namespace Application.Core.Login.Shared
             var k = GetKey(model);
             if (_localData.TryGetValue(k, out var data))
             {
-                data.Flag = flag;
-                data.Data = model;
+                // 用 Set 而不是分别写 Flag / Data：两者必须是一次原子更新（同一把锁、只进一次锁）。
+                // 这是所有 SetDirty 的公共路径，每条快照同步都会走一遍。
+                data.Set(model, flag);
             }
             else
             {

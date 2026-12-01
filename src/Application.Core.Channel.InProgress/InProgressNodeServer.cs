@@ -18,9 +18,14 @@ namespace Application.Core.Channel.InProgress
 
         public override Task SendMessage<TMessage>(int type, TMessage message)
         {
+            return SendMessage(type, message.ToByteString());
+        }
+
+        public override Task SendMessage(int type, ByteString data)
+        {
             // 与多进程模式的 RemoteChannelNodeServer 一致：只入队，不等待频道命令循环执行完。
             // 否则「频道命令 → 中心服命令 → 广播回频道命令」会互相等待。
-            _ = DispatchSafeAsync(type, message.ToByteString());
+            _ = DispatchSafeAsync(type, data);
             return Task.CompletedTask;
         }
 

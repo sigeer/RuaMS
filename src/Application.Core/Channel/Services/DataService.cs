@@ -68,7 +68,7 @@ namespace Application.Core.Channel.Services
             if (!player.IsOnlined)
                 return;
 
-            var dto = Deserialize(player);
+            var dto = Deserialize(player, trigger);
             // 切换频道、进商城、离开商城时断线都要马上同步：
             // 这几步之后频道侧的数据会被丢弃或重新拉取，走批量队列会有竞态
             if (trigger == SyncCharacterTrigger.LeaveChannel)
@@ -260,7 +260,7 @@ namespace Application.Core.Channel.Services
             return player;
         }
 
-        public ProtoModel.PlayerSaveProto Deserialize(Player player)
+        public ProtoModel.PlayerSaveProto Deserialize(Player player, SyncCharacterTrigger trigger = SyncCharacterTrigger.Unknown)
         {
             List<ProtoModel.QuestStatusProto> questStatusList = new();
             foreach (var qs in player.getQuests())
@@ -292,21 +292,12 @@ namespace Application.Core.Channel.Services
                 : null;
 
             var playerDto = _mapper.Map<ProtoModel.CharacterProto>(player);
-            if (player.MapModel == null || player.IsInExtraServer())
+
+            if (trigger == SyncCharacterTrigger.LeaveChannel && player.MapModel.getForcedReturnId() != MapId.NONE)
             {
-                playerDto.Map = player.Map;
+                playerDto.Map = player.MapModel.getForcedReturnId();
             }
-            else
-            {
-                if (player.MapModel.getForcedReturnId() != MapId.NONE)
-                {
-                    playerDto.Map = player.MapModel.getForcedReturnId();
-                }
-                else
-                {
-                    playerDto.Map = player.HP < 1 ? player.MapModel.getReturnMapId() : player.MapModel.getId();
-                }
-            }
+
             if (player.MapModel == null || player.MapModel.getId() == 610020000 || player.MapModel.getId() == 610020001)
             {
                 // reset to first spawnpoint on those maps

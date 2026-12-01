@@ -22,6 +22,13 @@ namespace Application.Core.Login.Servers
             MonitorData = data;
         }
         public abstract Task SendMessage<TMessage>(int type, TMessage message) where TMessage : IMessage;
+
+        /// <summary>
+        /// 已序列化的出站消息。广播时先 <c>ToByteString()</c> 一次再逐个节点投递，
+        /// 避免同一条消息在每个节点上重复序列化（广播发生在中心服命令循环里，成本是串行的）。
+        /// </summary>
+        public abstract Task SendMessage(int type, ByteString data);
+
         public abstract Task SendMessage(int type);
     }
 
@@ -81,10 +88,15 @@ namespace Application.Core.Login.Servers
 
         public override Task SendMessage<TMessage>(int type, TMessage message)
         {
+            return SendMessage(type, message.ToByteString());
+        }
+
+        public override Task SendMessage(int type, ByteString data)
+        {
             return EnqueueAsync(new ProtoModel.PacketWrapper
             {
                 EventId = type,
-                Data = message.ToByteString()
+                Data = data
             });
         }
 

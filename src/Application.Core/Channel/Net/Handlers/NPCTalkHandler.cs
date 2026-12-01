@@ -101,11 +101,11 @@ public class NPCTalkHandler : ChannelHandlerBase
                 await c.OnlinedCharacter.Pink($"Talking to NPC {npc.getId()}, 可触发脚本: {npcScript}");
             }
 
-            await c.CurrentServer.NodeService.PluginManager.StartNpcConversation(c, npc.getId(), npc, npcScript);
+            _ = c.CurrentServer.NodeService.PluginManager.StartNpcConversation(c, npc.getId(), npc, npcScript);
         }
         else if (obj is PlayerNpc playerNpc)
         {
-            await c.CurrentServer.NodeService.PluginManager.StartNpcConversation(c, playerNpc.GetSourceId(), null, "rank_user");
+            _ = c.CurrentServer.NodeService.PluginManager.StartNpcConversation(c, playerNpc.GetSourceId(), null, "rank_user");
         }
     }
 }

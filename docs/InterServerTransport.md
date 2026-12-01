@@ -70,7 +70,8 @@ rpc UpdateAccountState(UpdateAccountStateRequest) returns(ProtoModel.AccountLogi
 所以两侧分发都是「入队即返回」：
 
 - `AbstractChannelNodeServer.HandleAsync` → `MessageDispatcherNew.DispatchAsync`（中心服侧）
-  只 `_server.Send(new HandleChannelPacketCommand(...))`，不 await
+  只 `_server.Post(new HandleChannelPacketCommand(...))`，不 await
+  （用 `Post` 而不是 `Send`：这条路径从不等待结果，`Send` 会为每条上行消息分配一个没人等的完成源）
 - `InternalSession.ReadLoopAsync` → `_ = DispatchPushAsync(message)`，显式丢弃，不 await
 - `InProgressNodeServer.SendMessage` 同样是 `_ = DispatchSafeAsync(...)`，与多进程语义对齐
 

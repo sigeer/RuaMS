@@ -54,8 +54,8 @@ namespace Application.Core.Login.Shared
             var k = GetKey(model);
             if (_localData.TryGetValue(k, out var data))
             {
-                data.Flag = flag;
-                data.Data = model;
+                // 与 DataStorageBase.SetState 一致：Data 与 Flag 必须一次原子更新
+                data.Set(model, flag);
             }
             else
             {

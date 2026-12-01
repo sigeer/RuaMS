@@ -61,7 +61,7 @@ namespace Application.Utility.Performance
         }
 
         /// <summary>
-        /// 因上一轮尚未执行完而被合并（跳过）的 tick 次数。
+        /// 因上一轮尚未执行完而合并到下一次定时 tick 的次数。
         /// </summary>
         static Counter<long> _tickCoalesced = MyMeter.CreateCounter<long>(
             name: "game_tick_coalesced",
@@ -69,6 +69,29 @@ namespace Application.Utility.Performance
         public static void TickCoalesced(string scope)
         {
             _tickCoalesced.Add(1, new KeyValuePair<string, object?>("Scope", scope));
+        }
+
+        /// <summary>
+        /// 命令从入队到开始执行的等待时间。
+        /// <para>
+        /// 与 <see cref="GameTick"/>（执行耗时）一起看才能定位瓶颈：
+        /// 等待上涨而执行平稳 = 命令循环饱和（需要分片/减命令数）；
+        /// 执行上涨 = 单条命令本身变慢（需要看具体是哪个 Command）。
+        /// </para>
+        /// </summary>
+        static Histogram<double> _commandQueueWait = MyMeter.CreateHistogram<double>(
+            name: "game_command_queue_wait",
+            unit: "ms",
+            description: "命令从入队到开始执行的等待时间（毫秒）");
+        public static void CommandQueueWait(string actor, string? command, double dur)
+        {
+            // 没有监听者时直接跳过：这条路径每条命令都会走，不做无谓的标签数组分配
+            if (!_commandQueueWait.Enabled)
+                return;
+
+            _commandQueueWait.Record(dur,
+                new KeyValuePair<string, object?>("Actor", actor),
+                new KeyValuePair<string, object?>("Command", command ?? "unknown"));
         }
     }
 }

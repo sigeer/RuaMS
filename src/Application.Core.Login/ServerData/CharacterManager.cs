@@ -86,19 +86,43 @@ namespace Application.Core.Login.Datas
         protected override void SetDirty(CharacterLiveObject model)
         {
             base.SetDirty(model);
-            _nameDataSource[model.Character.Name] = new StoreUnit<CharacterLiveObject>(StoreFlag.AddOrUpdate, model);
+            SetNameIndex(model, StoreFlag.AddOrUpdate);
         }
 
         protected override void SetCache(CharacterLiveObject model)
         {
             base.SetCache(model);
-            _nameDataSource[model.Character.Name] = new StoreUnit<CharacterLiveObject>(StoreFlag.Cached, model);
+            SetNameIndex(model, StoreFlag.Cached);
         }
 
         protected override void SetRemoved(CharacterLiveObject model)
         {
             base.SetRemoved(model);
-            _nameDataSource[model.Character.Name] = new StoreUnit<CharacterLiveObject>(StoreFlag.Remove, model);
+            SetNameIndex(model, StoreFlag.Remove);
+        }
+
+        /// <summary>
+        /// 维护「角色名 → 角色」索引。
+        /// <para>
+        /// 快照同步每次都走这里，但绝大多数情况索引项已经指向同一个 <see cref="CharacterLiveObject"/>、
+        /// 标记也没变（改的只是它内部的 <c>Character</c> 内容）。原来每次都 <c>new StoreUnit</c>，
+        /// 等于每条快照一次堆分配 + 三次加锁；这里只做一次快照比对，没变化就直接返回。
+        /// </para>
+        /// </summary>
+        private void SetNameIndex(CharacterLiveObject model, StoreFlag flag)
+        {
+            var name = model.Character.Name;
+            if (!_nameDataSource.TryGetValue(name, out var unit))
+            {
+                _nameDataSource[name] = new StoreUnit<CharacterLiveObject>(flag, model);
+                return;
+            }
+
+            var (data, currentFlag, _) = unit.Snapshot();
+            if (ReferenceEquals(data, model) && currentFlag == flag)
+                return;
+
+            unit.Set(model, flag);
         }
 
         public List<ProtoModel.CharacterProto> GetAllCachedPlayers()
@@ -126,7 +150,7 @@ namespace Application.Core.Login.Datas
             return FindPlayerById(id)?.Character?.Name ?? StringConstants.CharacterUnknown;
         }
 
-        public async Task Update(ProtoModel.PlayerSaveProto obj, SyncCharacterTrigger trigger = SyncCharacterTrigger.Unknown)
+        async Task Update(ProtoModel.PlayerSaveProto obj, SyncCharacterTrigger trigger = SyncCharacterTrigger.Unknown)
         {
             var origin = FindPlayerById(obj.Character.Id);
             if (origin != null)
@@ -150,15 +174,22 @@ namespace Application.Core.Login.Datas
 
                 _masterServer.AccountGameManager.UpdateAccountGame(obj.AccountGame);
 
-                _logger.LogDebug("玩家{PlayerName}已缓存, 操作:{TriggerDetail}",
-                    obj.Character.Name, GetTriggerDetail(trigger, origin.Channel, obj.Channel));
+                if (_logger.IsEnabled(LogLevel.Debug))
+                {
+                    // GetTriggerDetail 会构造字符串：不加这层判断，参数求值在快照同步热路径上照常发生
+                    _logger.LogDebug("玩家{PlayerName}已缓存, 操作:{TriggerDetail}",
+                        obj.Character.Name, GetTriggerDetail(trigger, origin.Channel, obj.Channel));
+                }
 
                 SetState(origin);
+
+                // 模块列表只取一次：下面最多四个通知分支，热路径上没必要反复读属性
+                var modules = _masterServer.Modules;
 
                 if (oldLevel != origin.Character.Level)
                 {
                     // 等级变化通知
-                    foreach (var module in _masterServer.Modules)
+                    foreach (var module in modules)
                     {
                         await module.OnPlayerLevelChanged(origin);
                     }
@@ -167,7 +198,7 @@ namespace Application.Core.Login.Datas
                 if (oldJob != origin.Character.JobId)
                 {
                     // 转职通知
-                    foreach (var module in _masterServer.Modules)
+                    foreach (var module in modules)
                     {
                         await module.OnPlayerJobChanged(origin);
                     }
@@ -177,7 +208,7 @@ namespace Application.Core.Login.Datas
                 if (oldMap != origin.Character.Map)
                 {
                     // 地图切换
-                    foreach (var module in _masterServer.Modules)
+                    foreach (var module in modules)
                     {
                         await module.OnPlayerMapChanged(origin);
                     }
@@ -188,7 +219,7 @@ namespace Application.Core.Login.Datas
                 {
                     var lastChannel = origin.Channel;
                     origin.Channel = obj.Channel;
-                    foreach (var module in _masterServer.Modules)
+                    foreach (var module in modules)
                     {
                         await module.OnPlayerServerChanged(origin, lastChannel);
                     }
@@ -252,15 +283,15 @@ namespace Application.Core.Login.Datas
             }
         }
 
-        async Task BatchUpdateCore(List<ProtoModel.PlayerSaveProto> list)
+        async Task BatchUpdateCore(IReadOnlyList<ProtoModel.PlayerSaveProto> list)
         {
-            foreach (var item in list)
+            for (int i = 0; i < list.Count; i++)
             {
-                await Update(item, SyncCharacterTrigger.System);
+                await Update(list[i], SyncCharacterTrigger.System);
             }
         }
 
-        public async Task BatchUpdateOrSave(List<ProtoModel.PlayerSaveProto> list, bool saveDB)
+        public async Task BatchUpdateOrSave(IReadOnlyList<ProtoModel.PlayerSaveProto> list, bool saveDB)
         {
             await BatchUpdateCore(list);
             if (saveDB)
@@ -338,32 +369,37 @@ namespace Application.Core.Login.Datas
             }
         }
 
-        public async Task UpdateMap(int characterId, int mapId)
+        async Task UpdateMap(int characterId, int mapId)
         {
             var chr = FindPlayerById(characterId);
-            if (chr != null)
-            {
-                chr.Character.Map = mapId;
+            if (chr == null)
+                return;
 
-                foreach (var module in _masterServer.Modules)
-                {
-                    await module.OnPlayerMapChanged(chr);
-                }
+            // Update() 在快照携带新地图时也会触发 OnPlayerMapChanged。
+            // 换图时「地图同步」和「角色快照」往往都在路上，先判一次可以避免同一次换图通知两遍。
+            if (chr.Character.Map == mapId)
+                return;
+
+            chr.Character.Map = mapId;
+
+            foreach (var module in _masterServer.Modules)
+            {
+                await module.OnPlayerMapChanged(chr);
             }
         }
 
-        public async Task BatchUpdateMap(List<ProtoModel.MapSyncProto> data)
+        public async Task BatchUpdateMap(IReadOnlyList<ProtoModel.MapSyncProto> data)
         {
-            foreach (var item in data)
+            for (int i = 0; i < data.Count; i++)
             {
-                await UpdateMap(item.MasterId, item.MapId);
+                await UpdateMap(data[i].MasterId, data[i].MapId);
             }
         }
 
         public void Dispose()
         {
             _nameDataSource.Clear();
-
+            _localData.Clear();
         }
 
 

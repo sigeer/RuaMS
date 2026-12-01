@@ -107,7 +107,7 @@ public partial class WorldChannel : ISocketServer, IMessageBroadcaster<Player>, 
     public OverallService OverallService { get; }
     #endregion
     public CommandLoop<WorldChannel> CommandLoop { get; }
-    int _tickPending;
+    readonly TickCoalescer _tickCoalescer = new();
     public EventRecallManager EventRecallManager { get; }
     public ChannelService Service { get; }
     public IServerBase<IChannelServerTransport> Node { get; }
@@ -651,27 +651,35 @@ public partial class WorldChannel : ISocketServer, IMessageBroadcaster<Player>, 
     }
 
     /// <summary>
-    /// 向本频道投递一次 tick，不等待。上一轮尚未执行完时跳过，避免 tick 叠加。
+    /// 向本频道投递一次 tick，不等待。同一时刻最多保留一条 tick 命令：
+    /// 期间到达的 tick 合并到下一轮（下一次定时 tick），避免堆积。
     /// </summary>
     public void PostTick(long now)
     {
-        if (Interlocked.Exchange(ref _tickPending, 1) == 1)
-        {
+        if (_tickCoalescer.Request(now))
+            PostTickCommand();
+        else
             GameMetrics.TickCoalesced(InstanceName);
-            return;
-        }
+    }
 
-        Post(new ChannelTickCommand(async c =>
+    private void PostTickCommand()
+    {
+        Post(new ChannelTickCommand(_ => RunTick()));
+    }
+
+    private async Task RunTick()
+    {
+        try
         {
-            try
-            {
-                await c.ProcessSubTickables(now);
-            }
-            finally
-            {
-                Interlocked.Exchange(ref _tickPending, 0);
-            }
-        }));
+            var now = _tickCoalescer.Take();
+            if (now != TickCoalescer.NoPending)
+                await this.ProcessSubTickables(now);
+        }
+        finally
+        {
+            // 解除「已有命令」标记；执行期间到达的 tick 不补投，由下一次定时 tick 覆盖
+            _tickCoalescer.Complete();
+        }
     }
 
     public Task Send(Func<WorldChannel, Task> action) => Send(new AsyncChannelDelegateCommand(action));

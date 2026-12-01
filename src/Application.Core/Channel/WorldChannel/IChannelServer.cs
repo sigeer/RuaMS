@@ -9,7 +9,7 @@ namespace Application.Core.Channel
         int Id { get; }
 
         /// <summary>
-        /// 向频道投递一次 tick，不等待。上一轮未完成时跳过。
+        /// 向频道投递一次 tick，不等待。上一轮未完成时合并到下一轮，避免堆积。
         /// </summary>
         void PostTick(long now);
 

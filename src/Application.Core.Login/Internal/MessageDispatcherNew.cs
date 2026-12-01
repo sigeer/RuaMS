@@ -20,7 +20,9 @@ namespace Application.Core.Login.Internal
         {
             if (_handlers.TryGetValue(msgId, out var handler))
             {
-                _server.Send(new HandleChannelPacketCommand(handler, content));
+                // Post 而不是 Send：这条路径从不等待结果（InterServerTransport §3 规则 1）。
+                // 用 Send 会为每条上行消息分配一个没人 await 的 TaskCompletionSource + 闭包。
+                _server.Post(new HandleChannelPacketCommand(handler, content));
             }
             else
             {

@@ -402,7 +402,13 @@ public enum SendOpcode
     /// CMobPool::OnMobChangeController
     /// </summary>
     SPAWN_MONSTER_CONTROL = 0xEE,
+    /// <summary>
+    ///  CMob::OnMove
+    /// </summary>
     MOVE_MONSTER = 0xEF,
+    /// <summary>
+    /// CMob::OnCtrlAck
+    /// </summary>
     MOVE_MONSTER_RESPONSE = 0xF0,
     /// <summary>
     /// CMob::OnStatSet
@@ -412,6 +418,9 @@ public enum SendOpcode
     /// CMob::OnStatReset
     /// </summary>
     CANCEL_MONSTER_STATUS = 0xF3,
+    /// <summary>
+    /// sub_66C500
+    /// </summary>
     RESET_MONSTER_ANIMATION = 0xF4,//LOL? o.o
     /// <summary>
     /// sub_66C675 CMob::OnAffected

@@ -141,6 +141,9 @@ public abstract class AbstractMapObject : IMapObject
     public async Task BroadcastMap(Packet packet, int exceptCId = -1, VisionType? visionTypeLevel = null)
     {
         var level = visionTypeLevel ?? MessageScopeLevel;
+
+        // 收件人必须在同步循环里算完：可见性缓存在普通 Dictionary 上，不能放进并发任务里读
+        List<Task> sends = new();
         foreach (var mapChr in MapModel.getAllPlayers())
         {
             if (mapChr.Id == exceptCId)
@@ -148,11 +151,12 @@ public abstract class AbstractMapObject : IMapObject
                 continue;
             }
 
-
             if (MapModel.GetVisionTypeForPlayerCached(mapChr, this) >= level)
             {
-                await mapChr.SendPacket(packet);
+                sends.Add(mapChr.SendPacket(packet));
             }
         }
+
+        await Task.WhenAll(sends);
     }
 }

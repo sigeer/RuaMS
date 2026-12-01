@@ -165,7 +165,7 @@ namespace Application.Core.Game.Players
             if (script != null)
             {
                 var npcObj = MapModel.getNPCById(npcId);
-                await Client.CurrentServer.NodeService.PluginManager.StartNpcConversation(Client, npcId, npcObj, script);
+                _ = Client.CurrentServer.NodeService.PluginManager.StartNpcConversation(Client, npcId, npcObj, script);
             }
         }
     }

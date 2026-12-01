@@ -11,6 +11,7 @@ namespace Application.Shared.Events
         Unknown = 0,
         // 离开频道
         LeaveChannel = 1,
+        ChangeMap,
         LevelChanged = 8,
         JobChanged = 9,
         Auto = 10,
