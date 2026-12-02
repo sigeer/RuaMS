@@ -56,7 +56,8 @@ namespace Application.Plugin.Script.Features.Horntail
                 await eim.clearPQ();
 
                 await eim.dispatchRaiseQuestMobCount(8810018, 240060200);
-                await eim.EventManager.ChannelServer.NodeActor.Send(s =>
+                // 地图 → 节点 是向上调用：只投递，不能 await
+                eim.EventManager.ChannelServer.NodeActor.Post(s =>
                 {
                     s.SendDropMessage(6,
                         "[Victory] To the crew that have finally conquered Horned Tail after numerous attempts, I salute thee! You are the true heroes of Leafre!!", false);

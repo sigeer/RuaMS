@@ -48,7 +48,8 @@ namespace Application.Plugin.Script.Features.Exped_Balrog
 
                 var leaderName = eim.getLeader()?.getName() ?? string.Empty;
                 var map = mob.getMap();
-                await eim.EventManager.ChannelServer.NodeActor.Send(s =>
+                // 地图 → 节点 是向上调用：只投递，不能 await
+                eim.EventManager.ChannelServer.NodeActor.Post(s =>
                 {
                     s.SendDropMessage(6, "[Victory] " + leaderName + "'s party has successfully defeated the Balrog! Praise to them, they finished with " + map.countAlivePlayers() + " players alive.", false);
                 });

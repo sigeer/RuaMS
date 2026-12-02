@@ -62,7 +62,8 @@ namespace Application.Plugin.Script.Features.Zakum
                 await eim.showClearEffect(mob.getMap().getId());
                 await eim.clearPQ();
 
-                await eim.EventManager.ChannelServer.NodeActor.Send(s =>
+                // 地图 → 节点 是向上调用：只投递，不能 await
+                eim.EventManager.ChannelServer.NodeActor.Post(s =>
                 {
                     s.SendDropMessage(6,
                         "[Victory] At last, the tree of evil that for so long overwhelmed Ossyria has fallen. To the crew that managed to finally conquer Zakum, after numerous attempts, victory! You are the true heroes of Ossyria!!", false);

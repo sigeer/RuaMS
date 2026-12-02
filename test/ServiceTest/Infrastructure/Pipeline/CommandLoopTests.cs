@@ -289,6 +289,51 @@ public class CommandLoopTests
         }
     }
 
+    /// <summary>
+    /// 回归：频道定时任务在频道命令（L1）里先 await 自己的业务逻辑，再向后代/祖先方向投递。
+    /// 这正是 PlayerShopTask → InvokeSyncPlayerShopCommand 崩溃的形态：
+    /// 频道(L1) 里 await 节点(L0) 的 Send 会抛「跨所有者 await Send 被拒绝」，改用 Post 后必须正常送达。
+    /// </summary>
+    [Test]
+    public async Task Post_FromDescendantAfterAwait_DoesNotThrow_AndIsDelivered()
+    {
+        var node = new TestActor(ownerLevel: 0, enforceDirection: true);
+        var channel = new TestActor(ownerLevel: 1, enforceDirection: true);
+        node.Loop.Start();
+        channel.Loop.Start();
+
+        try
+        {
+            var delivered = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            // 频道命令：先做一段自己的异步工作（模拟 CheckExpired），再向节点投递
+            await channel.Loop.Register<int>(async _ =>
+            {
+                await Task.Yield();
+
+                node.Post(_ => delivered.TrySetResult(7));
+                return 0;
+            });
+
+            Assert.That(await delivered.Task.WaitAsync(TimeSpan.FromSeconds(5)), Is.EqualTo(7));
+
+            // 同形态用 Send 必须被拒绝，且异常信息给出 Post 的修复指引
+            var ex = await ExpectAsync<InvalidOperationException>(() =>
+                channel.Loop.Register<int>(async _ =>
+                {
+                    await Task.Yield();
+                    return await node.Loop.Register(_ => 1);
+                }));
+
+            Assert.That(ex.Message, Does.Contain("Post"));
+        }
+        finally
+        {
+            await node.Loop.DisposeAsync();
+            await channel.Loop.DisposeAsync();
+        }
+    }
+
     [Test]
     public async Task IsOnLoop_IsTrueInsideCommandOnly()
     {

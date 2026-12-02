@@ -116,9 +116,39 @@ public Task<T> Send<T>(Func<MasterServer, Task<T>> action, string? name = null)
 但代价是那些入口与命令循环之间没有互斥 —— 改动它们时需要自行确认线程安全。
 
 命令循环内**禁止**再调用 `Send`（单读者自锁）：
-`CommandLoop.EnqueueCore` 用 `AsyncLocal` 检测重入并抛 `InvalidOperationException`。
+`CommandLoop.RegisterCore` 用 `AsyncLocal` 检测重入并抛 `InvalidOperationException`。
 同理，命令内部也**不能再 `Send(new CommitDBCommand())`** —— 提交现在是一个方法调用
 `ServerManager.RequestCommit()`，不经过队列。
+
+### 4.1 跨所有者方向校验（频道节点的三层所有者）
+
+频道节点内部有三个互相独立的单读者循环，各自带层级：
+
+| 所有者 | 层级 | 定义 |
+|---|---|---|
+| `WorldChannelServer`（节点） | L0 | `WorldChannelServer.cs:191` |
+| `WorldChannel`（频道） | L1 | `WorldChannel.cs:165` |
+| `MapleMap`（地图） | L2 | `MapleMap.cs:180` |
+
+`CommandLoop` 用 `AsyncLocal` 记录「当前执行流属于哪个所有者」，并在 `Register`（即 `Send`）时做方向校验：
+
+- 同所有者 → 直接内联执行（避免单读者自锁）；
+- 祖先 → 后代（`OwnerLevel` 更大，如 节点→频道、频道→地图）→ **允许 await**；
+- 后代 → 祖先/同辈 → **抛 `InvalidOperationException`**：
+  `跨所有者 await Send 被拒绝：A(Lx) -> B(Ly)，命令=C。后代→祖先/同辈请改用 Post。`
+
+因此 `WorldChannel.NodeActor`（频道→节点）**只能 `Post`，不能 `await Send`**。
+`Broadcast` / `BroadcastAsync` / `PushChannelCommandAsync` 传入的委托本身就运行在频道循环（L1）里，
+在委托内 await 节点（L0）就会命中这条校验。
+
+> 崩溃实例：`PlayerShopTask` 在 `Broadcast(async w => …)` 委托里
+> `await w.NodeActor.Send(new InvokeSyncPlayerShopCommand(r))`，
+> 报 `CommandLoop<WorldChannel>(L1) -> WorldChannelServer(L0)，命令=InvokeSyncPlayerShopCommand`。
+> 已改为 `Post`。同类还有 `ItemInformationProvider.canWearEquipment`（地图/频道→节点）、
+> 三个远征脚本的胜利公告、`AbstractExpeditionEventTemplate.OnBattleStarted`。
+
+**判断口诀**：`NodeActor` / 祖先方向的调用一律 `Post`；需要返回值或顺序保证的，说明层级判断错了，
+应该在**祖先**侧发起向下 `Send`，而不是让后代等祖先。
 
 ---
 
@@ -318,6 +348,7 @@ await ctx.Node.Transport.BatchSyncPlayer(list, _saveDB);
 - [ ] 中心服入口是否 `await _server.Send(...)`？入队就返回会破坏 §1
 - [ ] 这个 `Task` 有没有被 `Action` / `_ =` 丢掉？（§6.2 就是这么产生竞态的）
 - [ ] 是否在命令循环内部调用了 `Send`？（会抛重入异常）
+- [ ] 是否从后代（地图 L2 / 频道 L1）`await Send` 了祖先（频道 / 节点 L0）？（§4.1，必须改 `Post`）
 - [ ] 是否新增了 `Send(xxx, name)` 重载而没补非泛型版？（§3 规则 2）
 - [ ] 单进程模式是否也走同一条路径？（§6.1）
 - [ ] 这条写操作会与命令循环并发吗？会 → 需要自己的线程安全保证（§4 表格）

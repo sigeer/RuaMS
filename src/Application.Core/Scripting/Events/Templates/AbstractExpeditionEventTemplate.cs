@@ -100,11 +100,11 @@ namespace Application.Core.scripting.Events.Templates
         public override async Task OnBattleStarted(AbstractEventInstanceManager eim)
         {
             await eim.LightBlue(ClientMessage.Expedition_Start);
-            await eim.ChannelServer.NodeActor
-                .Send(s =>
-                {
-                    s.SendDropMessage(6, "[Expedition] " + Name + " Expedition started with leader: " + eim.getLeader().getName(), true);
-                });
+            // 事件/地图 → 节点 是向上调用：只投递，不能 await（否则触发跨所有者等待校验）
+            eim.ChannelServer.NodeActor.Post(s =>
+            {
+                s.SendDropMessage(6, "[Expedition] " + Name + " Expedition started with leader: " + eim.getLeader().getName(), true);
+            });
 
             eim.ChannelServer.NodeService.ExpeditionService.RegisterExpedition(eim.getPlayers().Select(x => x.getId()).ToArray(), eim.ChannelServer.Id, ExpeditionName);
             await base.OnBattleStarted(eim);
