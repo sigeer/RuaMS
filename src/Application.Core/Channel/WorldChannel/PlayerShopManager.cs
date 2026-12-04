@@ -25,7 +25,11 @@ namespace Application.Core.Channel
             _worldChannel = worldChannel;
         }
 
-        public async Task<List<ProtoService.SyncPlayerShopRequest>> CheckExpired()
+        /// <summary>
+        /// 只做「关闭过期商店 + 生成同步请求」，不向上投递任何命令。
+        /// 设计上用于在节点循环(L0)内被 await 调用：节点遍历频道，频道侧不产生「子→父」的等待边。
+        /// </summary>
+        public async Task<List<ProtoService.SyncPlayerShopRequest>> CollectExpired()
         {
             List<ProtoService.SyncPlayerShopRequest> requests = [];
 
@@ -34,18 +38,47 @@ namespace Application.Core.Channel
 
             foreach (var item in allShops)
             {
-                await item.Close(PlayerShopCloseReason.Expiration);
+                try
+                {
+                    await item.Close(PlayerShopCloseReason.Expiration);
+                }
+                catch (Exception ex)
+                {
+                    // 关闭失败：商店仍留在注册表里，下一轮 tick 会重试。
+                    // 逐项隔离，避免一个商店的异常让同批次的其他商店既关不掉也上报不了。
+                    _logger.LogError(ex, "关闭过期商店失败：OwnerId={OwnerId}", item.OwnerId);
+                    continue;
+                }
 
-                if (item.Type == PlayerShopType.PlayerShop)
-                    playerShopData.TryRemove(item.OwnerId, out var _);
+                // 先生成上报数据再移除注册：反过来的话，映射一旦抛异常，
+                // 商店已从注册表消失却永远不会被上报，master/Fredrick 侧会留下僵尸数据。
+                ProtoService.SyncPlayerShopRequest request;
+                try
+                {
+                    request = GenrateSyncRequest(item, SyncPlayerShopOperation.Close);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "生成过期商店同步数据失败：OwnerId={OwnerId}", item.OwnerId);
+                    continue;
+                }
 
-                if (item.Type == PlayerShopType.HiredMerchant)
-                    activeMerchants.TryRemove(item.OwnerId, out var _);
-
-                requests.Add(GenrateSyncRequest(item, SyncPlayerShopOperation.Close));
+                RemoveFromRegistry(item);
+                requests.Add(request);
             }
             return requests;
+        }
 
+        /// <summary>保留旧名称，语义与 <see cref="CollectExpired"/> 一致。</summary>
+        public Task<List<ProtoService.SyncPlayerShopRequest>> CheckExpired() => CollectExpired();
+
+        private void RemoveFromRegistry(IPlayerShop item)
+        {
+            if (item.Type == PlayerShopType.PlayerShop)
+                playerShopData.TryRemove(item.OwnerId, out var _);
+
+            if (item.Type == PlayerShopType.HiredMerchant)
+                activeMerchants.TryRemove(item.OwnerId, out var _);
         }
 
         public bool RegisterShop(IPlayerShop shop)

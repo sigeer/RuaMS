@@ -130,7 +130,7 @@ public class UseCashItemHandler : ChannelHandlerBase
                 await c.SendPacket(PacketCreator.enableActions());
                 return;
             }
-            else if (FieldLimit.CANNOTVIPROCK.check(targetMap.getFieldLimit()))
+            else if (FieldLimit.CANNOTVIPROCK.check(targetMap.getFieldLimit()) || targetMap.getForcedReturnId() != MapId.NONE)
             {
                 await player.Popup("You cannot teleport to this map.");
                 await c.SendPacket(PacketCreator.enableActions());
