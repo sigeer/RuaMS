@@ -105,7 +105,7 @@ namespace Application.Plugin.Script.Features.Horntail
             {
                 nextMap = 240050102;
                 eim = GetEventInstance();
-                target = await eim.getMapInstance(nextMap);
+                target = eim.getMapInstance(nextMap);
                 targetPortal = target.getPortal("sp");
                 // only let people through if the eim is ready
                 avail = eim.getProperty("1stageclear");
@@ -126,7 +126,7 @@ namespace Application.Plugin.Script.Features.Horntail
             {
                 nextMap = 240050103;
                 eim = GetEventInstance();
-                target = await eim.getMapInstance(nextMap);
+                target = eim.getMapInstance(nextMap);
                 targetPortal = target.getPortal("sp");
                 // only let people through if the eim is ready
                 avail = eim.getProperty("2stageclear");
@@ -147,7 +147,7 @@ namespace Application.Plugin.Script.Features.Horntail
             {
                 nextMap = 240050104;
                 eim = GetEventInstance();
-                target = await eim.getMapInstance(nextMap);
+                target = eim.getMapInstance(nextMap);
                 targetPortal = target.getPortal("sp");
                 // only let people through if the eim is ready
                 avail = eim.getProperty("3stageclear");
@@ -168,7 +168,7 @@ namespace Application.Plugin.Script.Features.Horntail
             {
                 nextMap = 240050105;
                 eim = GetEventInstance();
-                target = await eim.getMapInstance(nextMap);
+                target = eim.getMapInstance(nextMap);
                 targetPortal = target.getPortal("sp");
                 // only let people through if the eim is ready
                 avail = eim.getProperty("4stageclear");
@@ -189,7 +189,7 @@ namespace Application.Plugin.Script.Features.Horntail
             {
                 nextMap = 240050100;
                 eim = GetEventInstance();
-                target = await eim.getMapInstance(nextMap);
+                target = eim.getMapInstance(nextMap);
                 targetPortal = target.getPortal("st00");
 
                 avail = eim.getProperty("5stageclear");

@@ -98,6 +98,8 @@ namespace Application.Core.Login
         public BuffManager BuffManager => _buffManager.Value;
         readonly Lazy<CashShopDataManager> _cashShopDataManager;
         public CashShopDataManager CashShopDataManager => _cashShopDataManager.Value;
+        readonly Lazy<CashShopManager> _cashShopManager;
+        public CashShopManager CashShopManager => _cashShopManager.Value;
         readonly Lazy<TeamManager> _teamManager;
         public TeamManager TeamManager => _teamManager.Value;
         readonly Lazy<GuildManager> _guildManager;
@@ -138,6 +140,8 @@ namespace Application.Core.Login
 
         readonly Lazy<DueyManager> _dueyManager;
         public DueyManager DueyManager => _dueyManager.Value;
+        readonly Lazy<MTSManager> _mtsManager;
+        public MTSManager MTSManager => _mtsManager.Value;
         readonly Lazy<IPlayerNPCManager> _playerNPCManager;
         public IPlayerNPCManager PlayerNPCManager => _playerNPCManager.Value;
         readonly Lazy<CreatePlayerService> _createPlayerService;
@@ -200,6 +204,7 @@ namespace Application.Core.Login
             _accountManager = new(() => ServiceProvider.GetRequiredService<AccountManager>());
             _buffManager = new(() => ServiceProvider.GetRequiredService<BuffManager>());
             _cashShopDataManager = new(() => ServiceProvider.GetRequiredService<CashShopDataManager>());
+            _cashShopManager = new(() => ServiceProvider.GetRequiredService<CashShopManager>());
             _teamManager = new(() => ServiceProvider.GetRequiredService<TeamManager>());
             _guildManager = new(() => ServiceProvider.GetRequiredService<GuildManager>());
             _chatRoomManager = new(() => ServiceProvider.GetRequiredService<ChatRoomManager>());
@@ -217,6 +222,7 @@ namespace Application.Core.Login
             _gachaponManager = new(() => ServiceProvider.GetRequiredService<GachaponManager>());
             _cdkManager = new(() => ServiceProvider.GetRequiredService<RewardManager>());
             _dueyManager = new(() => ServiceProvider.GetRequiredService<DueyManager>());
+            _mtsManager = new(() => ServiceProvider.GetRequiredService<MTSManager>());
             _playerNPCManager = new(() => ServiceProvider.GetRequiredService<IPlayerNPCManager>());
             _accountGameManager = new(() => ServiceProvider.GetRequiredService<AccountGameManager>());
             _createPlayerService = new(() => ServiceProvider.GetRequiredService<CreatePlayerService>());
@@ -347,6 +353,9 @@ namespace Application.Core.Login
             await TimerManager.Stop();
             await CommandLoop.DisposeAsync();
 
+            // 命令循环已停，不会再产生新的提交请求；先停后台循环，再同步落一次，确保关服不丢数据
+            await ServerManager.StopCommitLoopAsync();
+
             _logger.LogInformation(ClientMessage.GetDefault(ClientMessage.Server_SaveUserDataStart));
             await ServerManager.CommitAllImmediately();
             _logger.LogInformation(ClientMessage.GetDefault(ClientMessage.Server_SaveUserDataComplete));
@@ -377,6 +386,9 @@ namespace Application.Core.Login
                 _logger.LogInformation(ClientMessage.GetDefault(ClientMessage.Server_StartSuccess), "成功", Port);
 
                 CommandLoop.Start();
+                // 落库放到独立后台循环：提交要跑事务、耗时可观，不能占命令循环
+                ServerManager.StartCommitLoop();
+
                 StartupTime = DateTimeOffset.UtcNow;
                 ForceUpdateServerTime();
 
@@ -627,6 +639,37 @@ namespace Application.Core.Login
         public Task Send(Func<MasterServer, Task> action) => CommandLoop.Register(new AsyncMasterDelegateCommand(action));
 
         public Task Send(Action<MasterServer> action) => CommandLoop.Register(new MasterDelegateCommand(action));
+
+        public void Post(ICommand command) => CommandLoop.Post(command);
+
+        public void Post(Func<MasterServer, Task> action) => CommandLoop.Post(new AsyncMasterDelegateCommand(action));
+
+        public void Post(Action<MasterServer> action) => CommandLoop.Post(new MasterDelegateCommand(action));
+
+        /// <summary>
+        /// 投递异步命令并指定追踪名称。
+        /// <para>
+        /// 这个重载必须存在，不能只留泛型版本：<c>Send(ctx =&gt; ctx.Foo(), name)</c> 里 <c>Foo</c>
+        /// 返回 <c>Task</c> 时，编译器会选中 <c>Send&lt;T&gt;(Func&lt;MasterServer, Task&lt;T&gt;&gt;, string?)</c>
+        /// 并令 T = Task，得到 <c>Task&lt;Task&gt;</c>；调用方 await 到的只是外层，
+        /// 真正的命令在它内部第一个 await 处就"完成"了，后续逻辑仍在跑而调用方已经往下走。
+        /// </para>
+        /// </summary>
+        public Task Send(Func<MasterServer, Task> action, string? name) => CommandLoop.Register(new AsyncMasterDelegateCommand(action, name));
+
+        /// <summary>投递同步命令并指定追踪名称（同理，避免落到 <c>Send&lt;T&gt;</c> 上）</summary>
+        public Task Send(Action<MasterServer> action, string? name) => CommandLoop.Register(new MasterDelegateCommand(action, name));
+
+        /// <summary>
+        /// 投递一个带返回值的异步命令并在命令循环内执行，用于 gRPC 等需要回值的入口。
+        /// <para>
+        /// 注意：命令内部不能再调用任何 <c>Send</c>（单读者会自锁），会抛 <see cref="InvalidOperationException"/>。
+        /// </para>
+        /// </summary>
+        public Task<T> Send<T>(Func<MasterServer, Task<T>> action, string? name = null) => CommandLoop.Register(action, name);
+
+        /// <summary>投递一个带返回值的同步命令并在命令循环内执行</summary>
+        public Task<T> Send<T>(Func<MasterServer, T> action, string? name = null) => CommandLoop.Register(action, name);
 
         /// <summary>
         /// 处理测谎惩罚。由 AntiMacroNotifyHandler 和 LocalChannelServerTransport 直接调用。

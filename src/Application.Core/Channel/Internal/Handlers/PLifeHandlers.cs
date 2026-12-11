@@ -23,7 +23,7 @@ namespace Application.Core.Channel.Internal.Handlers
                 {
                     if (w.getMapFactory().isMapLoaded(data.Data.MapId))
                     {
-                        var map = await w.getMapFactory().getMap(data.Data.MapId);
+                        var map = w.getMapFactory().getMap(data.Data.MapId);
                         if (data.Data.Type == LifeType.NPC)
                         {
                             var npc = new NPC(LifeFactory.Instance.GetNPCTemplateTrust(data.Data.LifeId), map, new Point(data.Data.X, data.Data.Y));
@@ -90,7 +90,7 @@ namespace Application.Core.Channel.Internal.Handlers
                     {
                         if (w.getMapFactory().isMapLoaded(data.MapId))
                         {
-                            var map = await w.getMapFactory().getMap(data.MapId);
+                            var map = w.getMapFactory().getMap(data.MapId);
                             if (data.Type == LifeType.NPC)
                             {
                                 await map.destroyNPC(data.LifeId);

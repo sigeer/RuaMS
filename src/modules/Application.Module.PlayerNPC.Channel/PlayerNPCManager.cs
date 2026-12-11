@@ -55,12 +55,12 @@ namespace Application.Module.PlayerNPC.Channel
         public async Task SpawnPlayerNPCByHonor(Player chr)
         {
             var mapId = GameConstants.getHallOfFameMapid(chr.getJob());
-            CreatePlayerNPCInternal(await chr.getClient().getChannelServer().getMapFactory().getMap(mapId), null, chr, true);
+            CreatePlayerNPCInternal(chr.getClient().getChannelServer().getMapFactory().getMap(mapId), null, chr, true);
         }
 
         public async Task SpawnPlayerNPCHere(int mapId, Point position, Player chr)
         {
-            CreatePlayerNPCInternal(await chr.getClient().getChannelServer().getMapFactory().getMap(mapId), position, chr, false);
+            CreatePlayerNPCInternal(chr.getClient().getChannelServer().getMapFactory().getMap(mapId), position, chr, false);
         }
 
 

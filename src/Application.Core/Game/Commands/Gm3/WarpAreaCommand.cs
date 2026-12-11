@@ -19,7 +19,7 @@ public class WarpAreaCommand : CommandBase
 
         try
         {
-            var target = await c.getChannelServer().getMapFactory().getMap(int.Parse(paramsValue[0]));
+            var target = c.getChannelServer().getMapFactory().getMap(int.Parse(paramsValue[0]));
             if (target == null)
             {
                 await player.Yellow(ClientMessage.MapNotFound);

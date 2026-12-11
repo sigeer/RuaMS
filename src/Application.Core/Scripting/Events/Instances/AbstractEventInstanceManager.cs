@@ -569,17 +569,17 @@ public abstract class AbstractEventInstanceManager : IMessageBroadcaster<Player>
     /// </summary>
     /// <param name="mapid"></param>
     /// <returns></returns>
-    public async Task<IMap?> getInstanceMap(int mapid)
+    public IMap? getInstanceMap(int mapid)
     {
         if (InstanceStatus.Disposed == InstanceStatus)
         {
             return null;
         }
-        return await mapManager.getMap(mapid);
+        return mapManager.getMap(mapid);
     }
-    public async Task<IMap> getMapInstance(int mapId)
+    public IMap getMapInstance(int mapId)
     {
-        return await mapManager.getMap(mapId);
+        return mapManager.getMap(mapId);
     }
 
     public void setIntProperty(string key, int value)
@@ -645,7 +645,7 @@ public abstract class AbstractEventInstanceManager : IMessageBroadcaster<Player>
         IMap? map = null;
         if (towarp > 0)
         {
-            map = await this.getMapFactory().getMap(towarp);
+            map = this.getMapFactory().getMap(towarp);
         }
 
         var players = getPlayerList();
@@ -687,7 +687,7 @@ public abstract class AbstractEventInstanceManager : IMessageBroadcaster<Player>
 
     public async Task dispatchRaiseQuestMobCount(int mobid, int mapid)
     {
-        var map = await getInstanceMap(mapid);
+        var map = getInstanceMap(mapid);
         if (map == null)
             return;
         var mapChars = map.getMapPlayers() ?? [];
@@ -893,7 +893,7 @@ public abstract class AbstractEventInstanceManager : IMessageBroadcaster<Player>
 
     public async Task showWrongEffect(int mapId)
     {
-        IMap map = await getMapInstance(mapId);
+        IMap map = getMapInstance(mapId);
         await map.broadcastMessage(FieldEffectPacket.Screen("quest/party/wrong_kor"));
         await map.broadcastMessage(FieldEffectPacket.Sound("Party1/Failed"));
     }
@@ -929,7 +929,7 @@ public abstract class AbstractEventInstanceManager : IMessageBroadcaster<Player>
 
     public async Task showClearEffect(bool hasGate, int mapId, string mapObj, int newState)
     {
-        IMap map = await getMapInstance(mapId);
+        IMap map = getMapInstance(mapId);
         await map.broadcastMessage(FieldEffectPacket.Screen("quest/party/clear"));
         await map.broadcastMessage(FieldEffectPacket.Sound("Party1/Clear"));
         if (hasGate)
@@ -1036,7 +1036,7 @@ public abstract class AbstractEventInstanceManager : IMessageBroadcaster<Player>
 
     public async Task<bool> activatedAllReactorsOnMap(int mapId, int minReactorId, int maxReactorId)
     {
-        return activatedAllReactorsOnMap(await this.getMapInstance(mapId), minReactorId, maxReactorId);
+        return activatedAllReactorsOnMap(this.getMapInstance(mapId), minReactorId, maxReactorId);
     }
 
     public bool activatedAllReactorsOnMap(IMap map, int minReactorId, int maxReactorId)

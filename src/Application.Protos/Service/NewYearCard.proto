@@ -4,7 +4,15 @@ import "Model/NewYearCard.proto";
 
 package ProtoService;
 
-
+// 新年卡：channel → master 的一元调用。
+// 这三个方法都有带 Code 的 Response，原本却是「发消息 → master 处理 → 流推回频道」。
+// 成功时确实需要通知「对方」（寄件人/收件人可能不在同一频道），那部分保留推送；
+// 但「操作是否成功」这个结果只对发起者有意义，改成一元直接返回。
+service NewYearCardService {
+	rpc SendNewYearCard (SendNewYearCardRequest) returns(SendNewYearCardResponse);
+	rpc ReceiveNewYearCard (ReceiveNewYearCardRequest) returns(ReceiveNewYearCardResponse);
+	rpc DiscardNewYearCard (DiscardNewYearCardRequest) returns(DiscardNewYearCardResponse);
+}
 
 message SendNewYearCardRequest {
 	int32 fromId = 1;

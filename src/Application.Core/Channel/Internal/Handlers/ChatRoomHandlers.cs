@@ -5,6 +5,14 @@ using tools;
 
 namespace Application.Core.Channel.Internal.Handlers
 {
+    /// <summary>
+    /// 聊天室（信使）的**成员广播**。
+    /// <para>
+    /// 发起者（建房 / 入房 / 离房的人）现在通过一元 RPC 直接拿到结果，并在
+    /// <c>ChatRoomService</c> 里就地刷新自己的界面。这里只负责通知**房间里的其他人**——
+    /// 他们可能在别的频道，发起者的 RPC 通道发不到。
+    /// </para>
+    /// </summary>
     internal class ChatRoomHandlers
     {
         public class OnJoinChatRoom : InternalSessionChannelHandler<ProtoService.JoinChatRoomResponse>
@@ -17,33 +25,28 @@ namespace Application.Core.Channel.Internal.Handlers
 
             protected override async Task HandleMessage(ProtoService.JoinChatRoomResponse data)
             {
-                var code = (JoinChatRoomResult)data.Code;
-                if (code == JoinChatRoomResult.Success)
+                if ((JoinChatRoomResult)data.Code != JoinChatRoomResult.Success)
                 {
-                    var newComer = data.Room.Members[data.NewComerPosition];
-                    var allMembers = data.Room.Members.Where(x => x.PlayerInfo != null).Select(x => x.PlayerInfo.Character.Id);
-                    await _server.SendToPlayersAsync(allMembers, async chr =>
-                    {
-                        chr.ChatRoomId = data.Room.RoomId;
-                        if (chr.Id != newComer.PlayerInfo.Character.Id)
-                        {
-                            await chr.SendPacket(ChatRoomPacket.addMessengerPlayer(newComer.PlayerInfo.Character.Name, newComer.PlayerInfo, data.NewComerPosition));
-                        }
-                        else
-                        {
-                            foreach (var member in data.Room.Members)
-                            {
-                                if (member.PlayerInfo == null)
-                                    continue;
-
-                                if (chr.Id != member.PlayerInfo.Character.Id)
-                                    await chr.SendPacket(ChatRoomPacket.addMessengerPlayer(member.PlayerInfo.Character.Name, member.PlayerInfo, member.Position));
-                                else
-                                    await chr.SendPacket(ChatRoomPacket.joinMessenger(member.Position));
-                            }
-                        }
-                    });
+                    // 失败只对发起者有意义，已由一元返回处理
+                    return;
                 }
+
+                var newComer = data.Room.Members[data.NewComerPosition];
+                if (newComer.PlayerInfo == null)
+                {
+                    return;
+                }
+
+                // 排除新加入者本人（他自己那份由 ChatRoomService.JoinChatRoom 处理）
+                var others = data.Room.Members
+                    .Where(x => x.PlayerInfo != null && x.PlayerInfo.Character.Id != newComer.PlayerInfo.Character.Id)
+                    .Select(x => x.PlayerInfo.Character.Id);
+
+                await _server.SendToPlayersAsync(others, async chr =>
+                {
+                    chr.ChatRoomId = data.Room.RoomId;
+                    await chr.SendPacket(ChatRoomPacket.addMessengerPlayer(newComer.PlayerInfo.Character.Name, newComer.PlayerInfo, data.NewComerPosition));
+                });
             }
 
             protected override ProtoService.JoinChatRoomResponse Parse(ByteString data) => ProtoService.JoinChatRoomResponse.Parser.ParseFrom(data);
@@ -59,17 +62,14 @@ namespace Application.Core.Channel.Internal.Handlers
 
             protected override async Task HandleMessage(ProtoService.LeaveChatRoomResponse data)
             {
-                var allMembers = data.Room.Members.Where(x => x.PlayerInfo != null).Select(x => x.PlayerInfo.Character.Id);
-                await _server.SendToPlayersAsync([data.LeftPlayerID, .. allMembers], async chr =>
+                // 只通知房间剩余成员；离开者自己的状态由一元返回后处理
+                var others = data.Room.Members
+                    .Where(x => x.PlayerInfo != null && x.PlayerInfo.Character.Id != data.LeftPlayerID)
+                    .Select(x => x.PlayerInfo.Character.Id);
+
+                await _server.SendToPlayersAsync(others, chr =>
                 {
-                    if (data.LeftPlayerID == chr.Id)
-                    {
-                        chr.ChatRoomId = 0;
-                    }
-                    else
-                    {
-                        await chr.SendPacket(PacketCreator.removeMessengerPlayer(data.LeftPosition));
-                    }
+                    return chr.SendPacket(PacketCreator.removeMessengerPlayer(data.LeftPosition));
                 });
             }
 

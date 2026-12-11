@@ -117,6 +117,16 @@ public class ItemInformationProvider : DataBootstrap, IStaticService
     public AbstractTemplate? GetTemplate(int itemId) => GetItemTemplate(itemId);
     public AbstractItemTemplate? GetItemTemplate(int itemId) => GetProvider(itemId).GetItem(itemId);
     public EquipTemplate? GetEquipTemplate(int equipId) => _equipProvider.GetRequiredItem<EquipTemplate>(equipId);
+
+    /// <summary>
+    /// 按物品名称模糊匹配，返回匹配的物品id
+    /// </summary>
+    public IEnumerable<int> SearchItemIdsByName(string keyword)
+    {
+        return _equipProvider.LoadAll().Select(x => x.TemplateId)
+            .Concat(_itemProvider.LoadAll().Select(x => x.TemplateId))
+            .Where(id => getName(id)?.Contains(keyword, StringComparison.OrdinalIgnoreCase) == true);
+    }
     public bool noCancelMouse(int itemId)
     {
         return GetProvider(itemId).GetRequiredItem<ConsumeItemTemplate>(itemId)?.NoCancelMouse ?? false;
@@ -1255,11 +1265,11 @@ public class ItemInformationProvider : DataBootstrap, IStaticService
             equip.wear(false);
             var itemName = chr.Client.CurrentCulture.GetItemName(equip.getItemId());
 
-            await chr.Client.CurrentServer.NodeActor
-                .Send(s =>
-                {
-                    s.SendDropMessage(-1, "[Warning]: " + chr.getName() + " tried to equip " + itemName + " into slot " + dst + ".", true);
-                });
+            // 地图/频道 → 节点 是向上调用：只投递，不能 await
+            chr.Client.CurrentServer.NodeActor.Post(s =>
+            {
+                s.SendDropMessage(-1, "[Warning]: " + chr.getName() + " tried to equip " + itemName + " into slot " + dst + ".", true);
+            });
             _autoBanDataManager.Alert(AutobanFactory.PACKET_EDIT, chr, chr.getName() + " tried to forcibly equip an item.");
             _logger.LogWarning("Chr {CharacterName} tried to equip {ItemName} into slot {Slot}", chr.getName(), itemName, dst);
             return false;

@@ -23,6 +23,13 @@ namespace Application.Core.Login.Modules
                 app.MapGrpcService<CashGrcpService>();
                 app.MapGrpcService<DataGrpcService>();
                 app.MapGrpcService<DueyGrpcService>();
+                app.MapGrpcService<BuddyGrpcService>();
+                app.MapGrpcService<NewYearCardGrpcService>();
+                app.MapGrpcService<ChatRoomGrpcService>();
+                app.MapGrpcService<AdminGrpcService>();
+                app.MapGrpcService<ReportGrpcService>();
+                app.MapGrpcService<JailGrpcService>();
+                app.MapGrpcService<MTSGrpcService>();
             }
         }
     }

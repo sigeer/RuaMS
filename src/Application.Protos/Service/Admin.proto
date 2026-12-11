@@ -1,10 +1,30 @@
 syntax = "proto3";
 
 import "Model/Admin.proto";
+import "Service/MonitorConfig.proto";
+import "Service/AutoBanConfig.proto";
 
 package ProtoService;
 
-
+// GM 管理操作：结果码只对执行命令的操作者有意义。
+// 原本是「频道发消息 → master 执行 → 双向流把 Response 推回频道」，
+// 而且 Ban/SetGmLevel 等还会把操作者也列进推送目标，导致操作者收到一份自己调用的结果。
+// 改成一元后：操作者拿返回值；只有「被处理的目标玩家」需要额外推送（断线提示 / 权限变更）。
+service AdminService {
+	rpc Ban (BanRequest) returns(BanResponse);
+	rpc Unban (UnbanRequest) returns(UnbanResponse);
+	rpc SetGmLevel (SetGmLevelRequest) returns(SetGmLevelResponse);
+	// 把目标玩家传送到操作者所在频道：结果与目标频道号只对操作者有意义。
+	rpc WarpPlayer (WrapPlayerByNameRequest) returns(WrapPlayerByNameResponse);
+	// 召唤目标玩家：结果码回操作者；被召唤者的传送仍由 master 推送。
+	rpc SummonPlayer (SummonPlayerByNameRequest) returns(SummonPlayerByNameResponse);
+	// 断开目标玩家：结果码回操作者；目标玩家的断线由 master 推送。
+	rpc DisconnectPlayer (DisconnectPlayerByNameRequest) returns(DisconnectPlayerByNameResponse);
+	// 开关玩家监视：结果只回操作者。
+	rpc ToggleMonitor (ToggleMonitorPlayerRequest) returns(ToggleMonitorPlayerResponse);
+	// 开关自动封号忽略：结果只回操作者。
+	rpc ToggleAutoBanIgnore (ToggleAutoBanIgnoreRequest) returns(ToggleAutoBanIgnoreResponse);
+}
 
 message BanRequest {
 	int32 operatorId = 1;

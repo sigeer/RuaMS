@@ -138,7 +138,7 @@ public class Mount : ILoopTickable, IDisposable
             return;
         }
 
-        if (Status == TickableStatus.Active && Next >= now)
+        if (Status == TickableStatus.Active && now >= Next)
         {
             if (step % YamlConfig.config.server.MOUNT_EXHAUST_COUNT == 0)
             {

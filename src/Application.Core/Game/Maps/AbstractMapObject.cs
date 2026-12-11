@@ -82,11 +82,27 @@ public abstract class AbstractMapObject : IMapObject
     }
 
 
-    public virtual async Task OnMounted(IMap map)
+    /// <summary>
+    /// 进入地图时触发
+    /// </summary>
+    public virtual void Mount(IMap map)
     {
         MapModel = map;
+    }
 
-        await map.ChannelServer.NodeService.PluginManager.OnMapObjectEnterField(map, this);
+    public virtual async Task OnMapObjectEnterFieldBroadcast(Func<IChannelClient, Task>? packetbakery)
+    {
+        foreach (Player chr in MapModel.getAllPlayers())
+        {
+            var (_, newVision) = MapModel.RegisterPlayerVisibleObject(chr, this);
+            if (newVision >= LifeScopeLevel)
+            {
+                if (packetbakery != null)
+                {
+                    await packetbakery.Invoke(chr.Client);
+                }
+            }
+        }
     }
 
     public virtual async Task OnUnmounted()
@@ -125,6 +141,9 @@ public abstract class AbstractMapObject : IMapObject
     public async Task BroadcastMap(Packet packet, int exceptCId = -1, VisionType? visionTypeLevel = null)
     {
         var level = visionTypeLevel ?? MessageScopeLevel;
+
+        // 收件人必须在同步循环里算完：可见性缓存在普通 Dictionary 上，不能放进并发任务里读
+        List<Task> sends = new();
         foreach (var mapChr in MapModel.getAllPlayers())
         {
             if (mapChr.Id == exceptCId)
@@ -132,11 +151,12 @@ public abstract class AbstractMapObject : IMapObject
                 continue;
             }
 
-
             if (MapModel.GetVisionTypeForPlayerCached(mapChr, this) >= level)
             {
-                await mapChr.SendPacket(packet);
+                sends.Add(mapChr.SendPacket(packet));
             }
         }
+
+        await Task.WhenAll(sends);
     }
 }

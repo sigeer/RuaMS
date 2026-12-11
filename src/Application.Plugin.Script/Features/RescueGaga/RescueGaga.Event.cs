@@ -82,7 +82,7 @@ namespace Application.Plugin.Script.Features.RescueGaga
 
         static async Task SpawnGrandpaBunny(AbstractEventInstanceManager eim)
         {
-            var map = await eim.getInstanceMap(GOAL_MAP);
+            var map = eim.getInstanceMap(GOAL_MAP);
             if (map != null)
             {
                 await map.SpawnNpc(GRANDPA_BUNNY, new System.Drawing.Point(175, -20));

@@ -57,11 +57,11 @@ public class ChangeMapHandler : ChannelHandlerBase
         bool enteringMapFromCashShop = p.available() == 0;
         if (enteringMapFromCashShop)
         {
-            await c.LeaveCashShop();
+            await c.LeaveTradeServer();
             return;
         }
 
-        if (chr.getCashShop().isOpened())
+        if (chr.IsInExtraServer())
         {
             await c.Disconnect(false, false);
             return;

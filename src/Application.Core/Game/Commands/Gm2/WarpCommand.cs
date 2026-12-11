@@ -41,7 +41,7 @@ public class WarpCommand : ParamsCommandBase
                         var mapItem = findResult.MatchedItems[idx];
                         if (await ctx.AskYesNo($"你确定要前往地图 {mapItem.Id} - {mapItem.StreetName} - {mapItem.Name}？"))
                         {
-                            var target = await mapFactory.getMap(mapItem.Id);
+                            var target = mapFactory.getMap(mapItem.Id);
                             if (target == null)
                             {
                                 await player.Yellow(ClientMessage.MapNotFound, mapId.ToString());
@@ -60,7 +60,7 @@ public class WarpCommand : ParamsCommandBase
             }
 
 
-            var target = await mapFactory.getMap(mapId);
+            var target = mapFactory.getMap(mapId);
             if (target == null)
             {
                 await player.Yellow(ClientMessage.MapNotFound, mapId.ToString());

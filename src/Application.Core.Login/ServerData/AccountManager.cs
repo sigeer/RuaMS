@@ -73,12 +73,13 @@ namespace Application.Core.Login.Datas
 
 
 
-        public AccountLoginStatus UpdateAccountState(int accId, sbyte newState)
+        public Task<AccountLoginStatus> UpdateAccountState(int accId, sbyte newState)
         {
             var d = GetAccountLoginStatus(accId);
             d.State = newState;
             d.ProcessTime = _server.GetCurrentTimeDateTimeOffset();
-            return d;
+
+            return Task.FromResult(d);
         }
 
         public void SetClientLanguage(int accId, int language)
@@ -159,15 +160,17 @@ namespace Application.Core.Login.Datas
             return Query(x => x.GMLevel > 1, x => x.IsGmAccount()).Select(x => x.Id).ToArray();
         }
 
-        public async Task SetGmLevel(ProtoService.SetGmLevelRequest request)
+        /// <summary>
+        /// 设置 GM 等级。结果码回给操作者（一元）；成功时通知**目标玩家**（他的 GM 权限已变）。
+        /// </summary>
+        public async Task<ProtoService.SetGmLevelResponse> SetGmLevel(ProtoService.SetGmLevelRequest request)
         {
             var res = new ProtoService.SetGmLevelResponse { Request = request };
             var targetChr = _server.CharacterManager.FindPlayerByName(request.TargetName);
             if (targetChr == null)
             {
                 res.Code = 1;
-                await _server.Transport.SendMessageN(ChannelRecvCode.InvokeSetGmLevel, res, [request.OperatorId]);
-                return;
+                return res;
             }
 
             var accountDto = GetAccount(targetChr.Character.AccountId)!;
@@ -175,7 +178,11 @@ namespace Application.Core.Login.Datas
             UpdateAccount(accountDto);
 
             res.TargetId = targetChr.Character.Id;
-            await _server.Transport.SendMessageN(ChannelRecvCode.InvokeSetGmLevel, res, [request.OperatorId, res.TargetId]);
+
+            // 只推给目标玩家：让他的客户端感知权限变更
+            await _server.Transport.SendMessageN(ChannelRecvCode.InvokeSetGmLevel, res, [res.TargetId]);
+
+            return res;
         }
 
         public bool GainCharacterSlot(int accId)

@@ -75,7 +75,7 @@ namespace Application.Plugin.Script.Features.HolidayPQ
             eim.setIntProperty("snowmanStep", 0);
             eim.setIntProperty("spawnedBoss", 0);
 
-            var map = await eim.getInstanceMap(EntryMap);
+            var map = eim.getInstanceMap(EntryMap);
             if (map != null)
             {
                 map.allowSummonState(false);
@@ -163,7 +163,7 @@ namespace Application.Plugin.Script.Features.HolidayPQ
                 return;
             }
 
-            var map = await eim.getInstanceMap(eim.EventManager.EntryMap);
+            var map = eim.getInstanceMap(eim.EventManager.EntryMap);
             var shell = map?.getMonsterById(9400316 + 5 * level + snowmanLevel);
             shell?.heal(200 + 200 * snowmanLevel, 0);
 
@@ -192,7 +192,7 @@ namespace Application.Plugin.Script.Features.HolidayPQ
         /// </summary>
         static async Task EvolveSnowman(AbstractEventInstanceManager eim, int difficulty, int curLevel)
         {
-            var map = await eim.getInstanceMap(eim.EventManager.EntryMap);
+            var map = eim.getInstanceMap(eim.EventManager.EntryMap);
             if (map == null)
                 return;
 

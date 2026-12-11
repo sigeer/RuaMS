@@ -159,7 +159,7 @@ namespace Application.Plugin.Script.Features.MagatiaPQ
                 return;
             }
 
-            var mapObj = await eim.getMapInstance(mapBase + 401);
+            var mapObj = eim.getMapInstance(mapBase + 401);
             var weak = passed == 0;
 
             if (weak)

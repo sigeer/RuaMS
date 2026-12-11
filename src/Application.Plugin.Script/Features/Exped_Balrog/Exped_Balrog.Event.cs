@@ -48,7 +48,8 @@ namespace Application.Plugin.Script.Features.Exped_Balrog
 
                 var leaderName = eim.getLeader()?.getName() ?? string.Empty;
                 var map = mob.getMap();
-                await eim.EventManager.ChannelServer.NodeActor.Send(s =>
+                // 地图 → 节点 是向上调用：只投递，不能 await
+                eim.EventManager.ChannelServer.NodeActor.Post(s =>
                 {
                     s.SendDropMessage(6, "[Victory] " + leaderName + "'s party has successfully defeated the Balrog! Praise to them, they finished with " + map.countAlivePlayers() + " players alive.", false);
                 });
@@ -57,7 +58,7 @@ namespace Application.Plugin.Script.Features.Exped_Balrog
             {
                 if (count == 1)
                 {
-                    var mapObj = await eim.getInstanceMap(EntryMap);
+                    var mapObj = eim.getInstanceMap(EntryMap);
                     if (mapObj != null)
                         await mapObj.makeMonsterReal(mapObj.getMonsterById(Exped_BalrogFeature.SealedBossId));
                 }
@@ -69,7 +70,7 @@ namespace Application.Plugin.Script.Features.Exped_Balrog
             {
                 eim.Schedule(async instance =>
                 {
-                    var mapObj = await instance.getInstanceMap(EntryMap);
+                    var mapObj = instance.getInstanceMap(EntryMap);
                     if (mapObj != null)
                         await mapObj.spawnMonsterOnGroundBelow(LifeFactory.Instance.GetMonsterTrust(Exped_BalrogFeature.BossMobId), new Point(412, 258));
                 }, 10_000);

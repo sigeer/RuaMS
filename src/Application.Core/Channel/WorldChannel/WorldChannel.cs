@@ -6,6 +6,7 @@ using Application.Core.Channel.Services;
 using Application.Core.Channel.Tasks;
 using Application.Core.Game.ContiMove;
 using Application.Core.Game.Relation;
+using Application.Core.Game.Trades;
 using Application.Core.Server.events.gm;
 using Application.Core.Server.life;
 using Application.Core.Server.maps;
@@ -22,6 +23,7 @@ using net.server.services.task.channel;
 using scripting.Event;
 using scripting.npc;
 using scripting.reactor;
+using System.Collections.Concurrent;
 using System.Net;
 using tools;
 
@@ -48,8 +50,11 @@ public partial class WorldChannel : ISocketServer, IMessageBroadcaster<Player>, 
     private Dictionary<int, int> storedVars = new();
     /// <summary>
     /// 处于现金商城
+    /// <para>
+    /// 同时被包处理线程（进商城）和命令循环线程（离开商城）读写，必须用并发容器。
+    /// </para>
     /// </summary>
-    public Dictionary<int, Player> PlayersAway { get; set; } = new();
+    public ConcurrentDictionary<int, IChannelClient> PlayersAway { get; set; } = new();
 
     private Dictionary<int, MiniDungeon> dungeons = new();
 
@@ -102,9 +107,8 @@ public partial class WorldChannel : ISocketServer, IMessageBroadcaster<Player>, 
     public OverallService OverallService { get; }
     #endregion
     public CommandLoop<WorldChannel> CommandLoop { get; }
+    readonly TickCoalescer _tickCoalescer = new();
     public EventRecallManager EventRecallManager { get; }
-
-    public ChannelClientStorage ClientStorage { get; }
     public ChannelService Service { get; }
     public IServerBase<IChannelServerTransport> Node { get; }
     public IActorInstance<WorldChannelServer> NodeActor { get; }
@@ -133,7 +137,6 @@ public partial class WorldChannel : ISocketServer, IMessageBroadcaster<Player>, 
         ChannelConfig = config;
         WorldServerMessage = "";
 
-        ClientStorage = new ChannelClientStorage(this);
         Service = ActivatorUtilities.CreateInstance<ChannelService>(LifeScope.ServiceProvider, this);
 
         this.world = 0;
@@ -159,7 +162,7 @@ public partial class WorldChannel : ISocketServer, IMessageBroadcaster<Player>, 
         ServerMessageManager = new ServerMessageManager(this);
         EventRecallManager = new EventRecallManager(this);
 
-        CommandLoop = new CommandLoop<WorldChannel>(this);
+        CommandLoop = new CommandLoop<WorldChannel>(this, ownerLevel: 1, enforceDirection: true);
         InviteChannelHandlerRegistry = new();
 
         ContiMoves = new List<ContiMoveBase> { new AirPlane(this), new Boat(this), new Cabin(this), new Elevator(this), new Genie(this), new Subway(this), new Train(this) }
@@ -355,8 +358,8 @@ public partial class WorldChannel : ISocketServer, IMessageBroadcaster<Player>, 
 
     public async Task addPlayer(Player chr)
     {
-        if (PlayersAway.Remove(chr.Id))
-            GameMetrics.OnlinePlayerCount.Add(-1);
+        if (PlayersAway.TryRemove(chr.Id, out _))
+            GameMetrics.OnlinePlayerCount.Add(-1, new KeyValuePair<string, object?>("Channel", InstanceName));
 
         Players.AddPlayer(chr);
         GameMetrics.OnlinePlayerCount.Add(1, new KeyValuePair<string, object?>("Channel", InstanceName));
@@ -465,20 +468,6 @@ public partial class WorldChannel : ISocketServer, IMessageBroadcaster<Player>, 
         }
     }
 
-    public async Task<bool> RemovePlayer(int chrId)
-    {
-        var chr = Players.RemovePlayer(chrId);
-        if (chr != null)
-        {
-            await chr.getMap().removePlayer(chr);
-
-            GameMetrics.OnlinePlayerCount.Add(-1, new KeyValuePair<string, object?>("Channel", InstanceName));
-            return true;
-        }
-
-        return false;
-    }
-
     public int getChannelCapacity()
     {
         return (int)(Math.Ceiling(((float)Players.getAllCharacters().Count / ChannelConfig.MaxSize) * 800));
@@ -517,33 +506,6 @@ public partial class WorldChannel : ISocketServer, IMessageBroadcaster<Player>, 
         return EventScriptManager;
     }
 
-    public async Task broadcastGMPacket(Packet packet)
-    {
-        foreach (var chr in Players.getAllCharacters())
-        {
-            if (chr.isGM())
-            {
-                await chr.SendPacket(packet);
-            }
-        }
-    }
-    public async Task EnterExtralWorld(Player chr)
-    {
-        // either they in CS or MTS
-        if (PlayersAway.TryAdd(chr.Id, chr))
-            GameMetrics.OnlinePlayerCount.Add(1);
-
-        await RemovePlayer(chr.Id);
-    }
-
-    public async Task RemovePlayerDeep(Player chr)
-    {
-        if (PlayersAway.Remove(chr.Id))
-            GameMetrics.OnlinePlayerCount.Add(-1);
-
-        await RemovePlayer(chr.Id);
-    }
-
     public bool IsAwayFromWorld(int id) => PlayersAway.ContainsKey(id);
 
     public bool canUninstall()
@@ -553,12 +515,9 @@ public partial class WorldChannel : ISocketServer, IMessageBroadcaster<Player>, 
 
     private async Task disconnectAwayPlayers()
     {
-        foreach (var chr in PlayersAway.Values)
+        foreach (var client in PlayersAway.Values)
         {
-            if (chr != null && chr.isLoggedinWorld())
-            {
-                await chr.getClient().ForceDisconnect();
-            }
+            await client.ForceDisconnect();
         }
     }
 
@@ -587,7 +546,7 @@ public partial class WorldChannel : ISocketServer, IMessageBroadcaster<Player>, 
         }
 
         MiniDungeonInfo mmdi = MiniDungeonInfo.getDungeon(dungeonid);
-        var dungeonMap = await this.getMapFactory().getMap(mmdi.getDungeonId());
+        var dungeonMap = this.getMapFactory().getMap(mmdi.getDungeonId());
         MiniDungeon mmd = new MiniDungeon(this, mmdi.getBase(), dungeonMap.getTimeLimit());   // thanks Conrad for noticing hardcoded time limit for minidungeons
         await mmd.Initialize();
         dungeons.Add(dungeonid, mmd);
@@ -684,18 +643,54 @@ public partial class WorldChannel : ISocketServer, IMessageBroadcaster<Player>, 
     }
 
     public Task Send(ICommand command) => CommandLoop.Register(command);
-    public async Task OnTick(long now)
-    {
-        await Send(new ChannelTickCommand(async c =>
-         {
-             await this.ProcessSubTickables(now);
-         }));
 
+    public Task OnTick(long now)
+    {
+        PostTick(now);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// 向本频道投递一次 tick，不等待。同一时刻最多保留一条 tick 命令：
+    /// 期间到达的 tick 合并到下一轮（下一次定时 tick），避免堆积。
+    /// </summary>
+    public void PostTick(long now)
+    {
+        if (_tickCoalescer.Request(now))
+            PostTickCommand();
+        else
+            GameMetrics.TickCoalesced(InstanceName);
+    }
+
+    private void PostTickCommand()
+    {
+        Post(new ChannelTickCommand(_ => RunTick()));
+    }
+
+    private async Task RunTick()
+    {
+        try
+        {
+            var now = _tickCoalescer.Take();
+            if (now != TickCoalescer.NoPending)
+                await this.ProcessSubTickables(now);
+        }
+        finally
+        {
+            // 解除「已有命令」标记；执行期间到达的 tick 不补投，由下一次定时 tick 覆盖
+            _tickCoalescer.Complete();
+        }
     }
 
     public Task Send(Func<WorldChannel, Task> action) => Send(new AsyncChannelDelegateCommand(action));
 
     public Task Send(Action<WorldChannel> action) => Send(new ChannelDelegateCommand(action));
+
+    public void Post(ICommand command) => CommandLoop.Post(command);
+
+    public void Post(Func<WorldChannel, Task> action) => CommandLoop.Post(new AsyncChannelDelegateCommand(action));
+
+    public void Post(Action<WorldChannel> action) => CommandLoop.Post(new ChannelDelegateCommand(action));
 
     Dictionary<int, ScriptableNpc> _channelScriptNpc = new();
     public IEnumerable<ScriptableNpc> GetAllScriptableNpcs() => _channelScriptNpc.Values;

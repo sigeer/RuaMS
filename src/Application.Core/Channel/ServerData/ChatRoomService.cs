@@ -1,6 +1,8 @@
+using Application.Core.Channel.Net.Packets;
 using Application.Core.ServerTransports;
 using Application.Shared.Invitations;
 using Microsoft.Extensions.Logging;
+using tools;
 
 namespace Application.Core.Channel.ServerData
 {
@@ -19,21 +21,62 @@ namespace Application.Core.Channel.ServerData
             _server = server;
         }
 
+        /// <summary>
+        /// 创建聊天室。内部会顺带完成「创建者入房」，入房结果由 master 推送给房间成员。
+        /// </summary>
         public Task CreateChatRoom(Player chr)
         {
             return _transport.SendCreateChatRoom(new ProtoService.CreateChatRoomRequest { MasterId = chr.Id });
         }
 
-
-        public Task JoinChatRoom(Player chr, int roomId)
+        /// <summary>
+        /// 加入聊天室。一元拿到房间快照后就地为**自己**刷新界面；
+        /// 其他成员由 master 的推送另行处理。
+        /// </summary>
+        public async Task JoinChatRoom(Player chr, int roomId)
         {
-            return _transport.SendPlayerJoinChatRoom(new ProtoService.JoinChatRoomRequest { MasterId = chr.Id, RoomId = roomId });
+            var res = await _transport.SendPlayerJoinChatRoom(new ProtoService.JoinChatRoomRequest
+            {
+                MasterId = chr.Id,
+                RoomId = roomId,
+            });
+
+            if ((JoinChatRoomResult)res.Code != JoinChatRoomResult.Success)
+            {
+                return;
+            }
+
+            chr.ChatRoomId = res.Room.RoomId;
+
+            foreach (var member in res.Room.Members)
+            {
+                if (member.PlayerInfo == null)
+                {
+                    continue;
+                }
+
+                if (chr.Id != member.PlayerInfo.Character.Id)
+                {
+                    await chr.SendPacket(ChatRoomPacket.addMessengerPlayer(member.PlayerInfo.Character.Name, member.PlayerInfo, member.Position));
+                }
+                else
+                {
+                    await chr.SendPacket(ChatRoomPacket.joinMessenger(member.Position));
+                }
+            }
         }
 
-
-        public Task LeftChatRoom(Player chr)
+        /// <summary>
+        /// 离开聊天室。一元拿到结果后就地清理自己的状态；
+        /// 房间剩余成员由 master 的推送通知。
+        /// </summary>
+        public async Task LeftChatRoom(Player chr)
         {
-            return _transport.SendPlayerLeaveChatRoom(new ProtoService.LeaveChatRoomRequest { MasterId = chr.Id });
+            var res = await _transport.SendPlayerLeaveChatRoom(new ProtoService.LeaveChatRoomRequest { MasterId = chr.Id });
+            if (res.Code == 0)
+            {
+                chr.ChatRoomId = 0;
+            }
         }
 
         public Task SendMessage(Player chr, string text)

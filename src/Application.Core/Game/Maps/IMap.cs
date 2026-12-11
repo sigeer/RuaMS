@@ -54,7 +54,7 @@ namespace Application.Core.Game.Maps
         void allowSummonState(bool b);
         Point calcDropPos(Point initial, Point fallback);
         float getRecovery();
-        Task<IMap> getReturnMap();
+        IMap getReturnMap();
         int getReturnMapId();
         int getSeats();
         IDictionary<string, int> getEnvironment();
@@ -62,7 +62,7 @@ namespace Application.Core.Game.Maps
         bool getEverlast();
         int getFieldLimit();
         int getForcedReturnId();
-        Task<IMap> getForcedReturnMap();
+        IMap getForcedReturnMap();
         int FindFh(Point pos);
         Point getGroundBelow(Point pos);
         int getHPDec();
@@ -81,9 +81,13 @@ namespace Application.Core.Game.Maps
         Task setReactorState();
         Task addMonsterSpawn(int mobId, Point pos, int cy, int f, int fh, int rx0, int rx1, int mobTime, bool hide, int team);
         Task addMonsterSpawn(int mobId, Point pos, int mobTime, int team);
+        /// <summary>同步注册刷新点并生成初始怪物（地图加载期间使用）</summary>
+        SpawnPoint AddMonsterSpawnCore(int mobId, Point pos, int cy, int f, int fh, int rx0, int rx1, int mobTime, bool hide, int team);
         #endregion
 
         #region MapObjects
+        /// <summary>同步挂载：分配 oid、入表并完成对象自身的同步初始化（不发包、不通知插件）。</summary>
+        bool AddMapObjectCore(IMapObject mapobject, bool allocateMabObjectId = true);
         Task<bool> AddMapObject(IMapObject mapobject, Func<IChannelClient, Task>? packetbakery, bool allocateMabObjectId = true);
         Task ProcessMapObject(Func<IMapObject, bool> codition, Func<IMapObject, Task> action);
         IMapObject? getMapObject(int oid);
@@ -122,6 +126,7 @@ namespace Application.Core.Game.Maps
         /// <param name="mapObject"></param>
         Task MoveMapObject(AbstractAnimatedMapObject mapObject);
         VisionType GetVisionTypeForPlayerCached(Player player, IMapObject mapObj);
+        (VisionType OldVision, VisionType NewVision) RegisterPlayerVisibleObject(Player chr, IMapObject mapObj);
         Task ResetPlayerVisibleObject(Player chr, IMapObject mapObj);
         Task removePlayer(Player chr);
         Task addPlayer(Player chr);
@@ -308,7 +313,7 @@ namespace Application.Core.Game.Maps
         /// <param name="exceptId"></param>
         Task BroadcastAll(Func<Player, Task> effectPlayer, int exceptId = -1);
         Task Broadcast(int exceptChrId, double rangeSq, Point? rangedFrom, Func<Player, Task> effectPlayer);
-        Task SetupAreaBoss(string name, int bossId, int mobTime, List<RandomPoint> points, string messageCategory, string spawnMessage);
+        void SetupAreaBoss(string name, int bossId, int mobTime, List<RandomPoint> points, string messageCategory, string spawnMessage);
         void ClearAreaBoss(string names);
 
         #region Reactors

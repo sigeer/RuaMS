@@ -108,7 +108,7 @@ namespace Application.Core.Channel.Services
                             return;
                         }
 
-                        ProtoService.CommitRetrievedResponse commitRes = _server.Transport.CommitRetrievedFromFredrick(new ProtoService.CommitRetrievedRequest
+                        ProtoService.CommitRetrievedResponse commitRes = await _server.Transport.CommitRetrievedFromFredrick(new ProtoService.CommitRetrievedRequest
                         {
                             OwnerId = chr.Id,
                         });

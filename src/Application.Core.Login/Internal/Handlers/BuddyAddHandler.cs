@@ -5,53 +5,8 @@ namespace Application.Core.Login.Internal.Handlers
 {
     internal class BuddyHandlers
     {
-        internal class BuddyAddHandler : InternalSessionMasterHandler<ProtoService.AddBuddyRequest>
-        {
-            public BuddyAddHandler(MasterServer server) : base(server)
-            {
-            }
-
-            public override int MessageId => (int)ChannelSendCode.AddBuddy;
-
-            protected override Task HandleMessage(ProtoService.AddBuddyRequest message)
-            {
-                return _server.BuddyManager.AddBuddyByName(message);
-            }
-
-            protected override ProtoService.AddBuddyRequest Parse(ByteString content) => ProtoService.AddBuddyRequest.Parser.ParseFrom(content);
-        }
-
-        internal class BuddyAddByIdHandler : InternalSessionMasterHandler<ProtoService.AddBuddyByIdRequest>
-        {
-            public BuddyAddByIdHandler(MasterServer server) : base(server)
-            {
-            }
-
-            public override int MessageId => (int)ChannelSendCode.AddBuddyById;
-
-            protected override Task HandleMessage(ProtoService.AddBuddyByIdRequest message)
-            {
-                return _server.BuddyManager.AddBuddyById(message);
-            }
-
-            protected override ProtoService.AddBuddyByIdRequest Parse(ByteString content) => ProtoService.AddBuddyByIdRequest.Parser.ParseFrom(content);
-        }
-
-        internal class BuddyRemoveHandler : InternalSessionMasterHandler<ProtoService.DeleteBuddyRequest>
-        {
-            public BuddyRemoveHandler(MasterServer server) : base(server)
-            {
-            }
-
-            public override int MessageId => (int)ChannelSendCode.RemoveBuddy;
-
-            protected override Task HandleMessage(ProtoService.DeleteBuddyRequest message)
-            {
-                return _server.BuddyManager.DeleteBuddy(message);
-            }
-
-            protected override ProtoService.DeleteBuddyRequest Parse(ByteString content) => ProtoService.DeleteBuddyRequest.Parser.ParseFrom(content);
-        }
+        // 注意：AddBuddy / AddBuddyById / RemoveBuddy / GetLocation 已迁移到
+        // BuddyService 的一元 gRPC（见 BuddyGrpcService），不再走「消息 + 双向流」。
 
         internal class BuddyNoticeHandler : InternalSessionMasterHandler<ProtoModel.SendBuddyNoticeMessageProto>
         {
@@ -67,22 +22,6 @@ namespace Application.Core.Login.Internal.Handlers
             }
 
             protected override ProtoModel.SendBuddyNoticeMessageProto Parse(ByteString content) => ProtoModel.SendBuddyNoticeMessageProto.Parser.ParseFrom(content);
-        }
-
-        internal class BuddyLocationHandler : InternalSessionMasterHandler<ProtoService.GetLocationRequest>
-        {
-            public BuddyLocationHandler(MasterServer server) : base(server)
-            {
-            }
-
-            public override int MessageId => (int)ChannelSendCode.GetLocation;
-
-            protected override Task HandleMessage(ProtoService.GetLocationRequest message)
-            {
-                return _server.BuddyManager.GetLocation(message);
-            }
-
-            protected override ProtoService.GetLocationRequest Parse(ByteString content) => ProtoService.GetLocationRequest.Parser.ParseFrom(content);
         }
 
         internal class WhisperHandler : InternalSessionMasterHandler<ProtoService.SendWhisperMessageRequest>

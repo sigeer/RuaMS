@@ -18,22 +18,5 @@ namespace Application.Core.Login.Internal.Handlers
         }
     }
 
-    internal class DisconnectOneHandler : InternalSessionMasterHandler<ProtoService.DisconnectPlayerByNameRequest>
-    {
-        public DisconnectOneHandler(MasterServer server) : base(server)
-        {
-        }
-
-        public override int MessageId => (int)ChannelSendCode.DisconnectOne;
-
-        protected override Task HandleMessage(ProtoService.DisconnectPlayerByNameRequest message)
-        {
-            return _server.CrossServerService.DisconnectPlayerByName(message);
-        }
-
-        protected override ProtoService.DisconnectPlayerByNameRequest Parse(ByteString data)
-        {
-            return ProtoService.DisconnectPlayerByNameRequest.Parser.ParseFrom(data);
-        }
-    }
+    // 注意：DisconnectOne 已迁移到 AdminService 的一元 gRPC（见 AdminGrpcService.DisconnectPlayer）。
 }

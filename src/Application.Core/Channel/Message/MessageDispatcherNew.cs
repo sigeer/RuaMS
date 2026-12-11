@@ -21,12 +21,14 @@ namespace Application.Core.Channel.Message
         {
             if (_handlers.TryGetValue(msgId, out var handler))
             {
-                return _server.Send(s =>
+                // drain 必须 await 到 handler 完成：否则 handler 在第一个 await 之后游离到
+                // 线程池，却仍带着频道 owner 标记，会让后续的 Send 误判成「同所有者」而内联执行。
+                return _server.Send(async s =>
                 {
                     using var activity = GameMetrics.ActivitySource.StartActivity("HandleMasterPacket");
                     activity?.SetTag("Handler", handler.GetType().Name);
 
-                    _ = handler.Handle(content);
+                    await handler.Handle(content);
                 });
             }
             else

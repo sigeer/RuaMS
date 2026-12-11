@@ -16,10 +16,12 @@ namespace Application.Core.Game.Maps
         Task sendDestroyData(IChannelClient client);
 
         /// <summary>
-        /// 添加到地图时
+        /// 同步挂载：设置所属地图并完成类型自身的同步初始化。
+        /// 不发包、不通知插件，可在无玩家的地图加载期间调用。
         /// </summary>
         /// <param name="map"></param>
-        Task OnMounted(IMap map);
+        void Mount(IMap map);
+        Task OnMapObjectEnterFieldBroadcast(Func<IChannelClient, Task>? packetbakery);
         /// <summary>
         /// 从地图移除后
         /// </summary>

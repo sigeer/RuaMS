@@ -2,7 +2,13 @@ syntax = "proto3";
 
 package ProtoService;
 
-
+// 监狱管理：结果码只对执行命令的操作者有意义。
+// 原本是「频道发消息 → master 执行 → 双向流把结果推回频道」；
+// 改成一元后操作者拿返回值，只有被关押/释放的目标玩家需要额外推送。
+service JailService {
+	rpc Jail (CreateJailRequest) returns(CreateJailResponse);
+	rpc Unjail (CreateUnjailRequest) returns(CreateUnjailResponse);
+}
 
 message CreateJailRequest {
   int32 masterId = 1;

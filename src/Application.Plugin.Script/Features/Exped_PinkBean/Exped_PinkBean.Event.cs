@@ -53,7 +53,7 @@ namespace Application.Plugin.Script.Features.Exped_PinkBean
             eim.setIntProperty("stage", 1);
             eim.setIntProperty("channel", eim.ChannelServer.getId());
 
-            var entry = await eim.getInstanceMap(ENTRY_MAP);
+            var entry = eim.getInstanceMap(ENTRY_MAP);
             if (entry != null)
             {
                 await entry.killAllMonsters();
@@ -95,7 +95,7 @@ namespace Application.Plugin.Script.Features.Exped_PinkBean
             if (stage >= 5)
             {
                 // 最后一波守卫倒下：在反应堆 2708000 处掉落通关道具，粉豆失去无敌
-                var bossMap = await eim.getInstanceMap(ENTRY_MAP);
+                var bossMap = eim.getInstanceMap(ENTRY_MAP);
                 var reactor = bossMap?.getReactorById(2708000);
                 var dropper = eim.getPlayers().FirstOrDefault();
                 if (bossMap != null && reactor != null && dropper != null)
@@ -120,7 +120,7 @@ namespace Application.Plugin.Script.Features.Exped_PinkBean
         /// </summary>
         public async Task StartWave(AbstractEventInstanceManager eim)
         {
-            var map = await eim.getInstanceMap(ENTRY_MAP);
+            var map = eim.getInstanceMap(ENTRY_MAP);
             if (map == null)
                 return;
 

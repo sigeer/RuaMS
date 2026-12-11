@@ -22,7 +22,7 @@ namespace Application.Plugin.Script.Features.MonsterCarnival
             {
                 returnMap = 102000000; // Just Incase there is no saved location.
             }
-            var target = await getPlayer().getClient().getChannelServer().getMapFactory().getMap(returnMap);
+            var target = getPlayer().getClient().getChannelServer().getMapFactory().getMap(returnMap);
             await getPlayer().changeMap(target);
             await playPortalSound();
             return true;

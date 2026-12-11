@@ -93,7 +93,7 @@ namespace Application.Plugin.Script.Features.LudiMazePQ
         public override async Task OnPlayerEntry(AbstractEventInstanceManager eim, Player chr)
         {
             // JS：随机在 entryMap + 0..14 中挑一张作为起点
-            var map = await eim.getMapInstance(MAZE_START + Random.Shared.Next(15));
+            var map = eim.getMapInstance(MAZE_START + Random.Shared.Next(15));
             if (map != null)
                 await chr.changeMap(map, 0);
 
@@ -107,7 +107,7 @@ namespace Application.Plugin.Script.Features.LudiMazePQ
 
             for (var mapId = MAZE_START; mapId <= MAZE_END; mapId++)
             {
-                var map = await eim.getInstanceMap(mapId);
+                var map = eim.getInstanceMap(mapId);
                 if (map == null)
                     continue;
 

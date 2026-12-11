@@ -110,12 +110,6 @@ namespace Application.Core.Scripting.Events
             return cserv;
         }
 
-        public async Task<IMap> GetMap(int mapId)
-        {
-            var map = await getChannelServer().getMapFactory().getMap(mapId);
-            return map;
-        }
-
         public string getName()
         {
             return Name;

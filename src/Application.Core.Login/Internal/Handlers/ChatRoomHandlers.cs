@@ -5,54 +5,9 @@ namespace Application.Core.Login.Internal.Handlers
 {
     internal class ChatRoomHandlers
     {
-
-        internal class ChatRoomCreatedHandler : InternalSessionMasterHandler<ProtoService.CreateChatRoomRequest>
-        {
-            public ChatRoomCreatedHandler(MasterServer server) : base(server)
-            {
-            }
-
-            public override int MessageId => (int)ChannelSendCode.CreateChatRoom;
-
-            protected override Task HandleMessage(ProtoService.CreateChatRoomRequest message)
-            {
-                return _server.ChatRoomManager.CreateChatRoom(message);
-            }
-
-            protected override ProtoService.CreateChatRoomRequest Parse(ByteString content) => ProtoService.CreateChatRoomRequest.Parser.ParseFrom(content);
-        }
-
-        internal class ChatRoomMemberJoinHandler : InternalSessionMasterHandler<ProtoService.JoinChatRoomRequest>
-        {
-            public ChatRoomMemberJoinHandler(MasterServer server) : base(server)
-            {
-            }
-
-            public override int MessageId => (int)ChannelSendCode.JoinChatRoom;
-
-            protected override Task HandleMessage(ProtoService.JoinChatRoomRequest message)
-            {
-                return _server.ChatRoomManager.JoinChatRoom(message);
-            }
-
-            protected override ProtoService.JoinChatRoomRequest Parse(ByteString content) => ProtoService.JoinChatRoomRequest.Parser.ParseFrom(content);
-        }
-
-        internal class ChatRoomMemberLeaveHandler : InternalSessionMasterHandler<ProtoService.LeaveChatRoomRequest>
-        {
-            public ChatRoomMemberLeaveHandler(MasterServer server) : base(server)
-            {
-            }
-
-            public override int MessageId => (int)ChannelSendCode.LeaveChatRoom;
-
-            protected override Task HandleMessage(ProtoService.LeaveChatRoomRequest message)
-            {
-                return _server.ChatRoomManager.LeaveChatRoom(message);
-            }
-
-            protected override ProtoService.LeaveChatRoomRequest Parse(ByteString content) => ProtoService.LeaveChatRoomRequest.Parser.ParseFrom(content);
-        }
+        // 注意：CreateChatRoom / JoinChatRoom / LeaveChatRoom 已迁移到
+        // ChatRoomService 的一元 gRPC（见 ChatRoomGrpcService），不再走「消息 + 双向流」。
+        // 只剩「发送聊天室消息」，它是真正的群发（房间成员可能分布在多个频道），保留推送。
 
         internal class ChatRoomMessageSentHandler : InternalSessionMasterHandler<ProtoService.SendChatRoomMessageRequest>
         {

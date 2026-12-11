@@ -2,6 +2,7 @@ using Application.Core.Models;
 using Application.Core.ServerTransports;
 using Application.Resources.Messages;
 using Application.Shared.Login;
+using tools;
 
 namespace Application.Core.Channel.Services
 {
@@ -23,9 +24,12 @@ namespace Application.Core.Channel.Services
             return Ban(ServerConstants.SystemCId, chr.Name, reason, reasonDesc, days, level);
         }
 
+        /// <summary>
+        /// 封号。一元拿回结果后给操作者反馈；被处理玩家的断线提示由 master 推送。
+        /// </summary>
         public async Task Ban(int operatorAccId, string victim, BanReason reason, string? reasonDesc, int days, BanLevel level = BanLevel.OnlyAccount)
         {
-            await _transport.Ban(new ProtoService.BanRequest
+            var res = await _transport.Ban(new ProtoService.BanRequest
             {
                 OperatorId = operatorAccId,
                 Victim = victim,
@@ -34,26 +38,55 @@ namespace Application.Core.Channel.Services
                 BanLevel = (int)level,
                 Days = days
             });
+
+            // 操作者反馈：失败提示，成功回 GM 特效
+            await _server.SendToPlayerAsync(operatorAccId, chr =>
+            {
+                return chr.SendPacket(res.Code != 0
+                    ? PacketCreator.getGMEffect(6, 1)
+                    : PacketCreator.getGMEffect(4, 0));
+            });
         }
 
-        public void Unban(Player chr, string victim)
+        /// <summary>
+        /// 解封。一元拿回结果后就地提示操作者。
+        /// </summary>
+        public async Task Unban(Player chr, string victim)
         {
-            _ = _transport.Unban(new ProtoService.UnbanRequest
+            var res = await _transport.Unban(new ProtoService.UnbanRequest
             {
                 OperatorId = chr.AccountId,
                 Victim = victim,
             });
+
+            if (res.Code == 0)
+            {
+                await chr.Pink("Unbanned " + victim);
+            }
         }
 
-        internal void SetGmLevel(Player chr, string victim, int newLevel)
+        /// <summary>
+        /// 设置 GM 等级。一元拿回结果后就地提示操作者。
+        /// </summary>
+        internal async Task SetGmLevel(Player chr, string victim, int newLevel)
         {
-            _ = _transport.SetGmLevel(new ProtoService.SetGmLevelRequest { OperatorId = chr.Id, Level = newLevel, TargetName = victim });
+            var res = await _transport.SetGmLevel(new ProtoService.SetGmLevelRequest
+            {
+                OperatorId = chr.Id,
+                Level = newLevel,
+                TargetName = victim,
+            });
+
+            if (res.Code != 0)
+            {
+                await chr.Pink($"SetGmLevel failed: {victim} not found");
+            }
         }
 
 
-        public void SetFly(Player chr, bool v)
+        public async Task SetFly(Player chr, bool v)
         {
-            var data = _transport.SendSetFly(new ProtoService.SetFlyRequest { CId = chr.Id, SetStatus = v });
+            var data = await _transport.SendSetFly(new ProtoService.SetFlyRequest { CId = chr.Id, SetStatus = v });
             if (data.Code == 0)
             {
                 string sendStr = "";
@@ -98,7 +131,17 @@ namespace Application.Core.Channel.Services
             }
             else
             {
-                await _transport.WarpPlayerByName(new ProtoService.WrapPlayerByNameRequest { MasterId = chr.Id, Victim = victim });
+                var res = await _transport.WarpPlayerByName(new ProtoService.WrapPlayerByNameRequest { MasterId = chr.Id, Victim = victim });
+
+                if (res.Code != 0)
+                {
+                    await chr.Yellow(ClientMessage.PlayerNotOnlined, victim);
+                }
+                else
+                {
+                    // 目标在别的频道：把自己切过去
+                    await chr.Client.ChangeChannel(res.TargetChannel);
+                }
             }
         }
 
@@ -119,7 +162,13 @@ namespace Application.Core.Channel.Services
             }
             else
             {
-                await _transport.SummonPlayerByName(new ProtoService.SummonPlayerByNameRequest { MasterId = chr.Id, Victim = victim });
+                var res = await _transport.SummonPlayerByName(new ProtoService.SummonPlayerByNameRequest { MasterId = chr.Id, Victim = victim });
+
+                if (res.Code != 0)
+                {
+                    await chr.Yellow(ClientMessage.PlayerNotOnlined, victim);
+                }
+                // 成功时被召唤者的传送由 master 推送给目标所在频道，这里不需要额外处理
             }
         }
 
@@ -132,7 +181,13 @@ namespace Application.Core.Channel.Services
             }
             else
             {
-                await _transport.DisconnectPlayerByName(new ProtoService.DisconnectPlayerByNameRequest { MasterId = chr.Id, Victim = victim });
+                var res = await _transport.DisconnectPlayerByName(new ProtoService.DisconnectPlayerByNameRequest { MasterId = chr.Id, Victim = victim });
+
+                if (res.Code != 0)
+                {
+                    await chr.Yellow(ClientMessage.PlayerNotOnlined, victim);
+                }
+                // 成功时被断开者的断线由 master 推送到其所在频道处理
             }
         }
 
@@ -263,14 +318,54 @@ namespace Application.Core.Channel.Services
             return _server.TimerManager.TaskScheduler.Keys.OrderBy(x => x).ToList();
         }
 
+        /// <summary>
+        /// 关监狱。一元拿回结果后就地提示操作者；被关押者的时间更新由 master 推送。
+        /// </summary>
         public async Task JailPlayer(int operatorId, string targetName, int minutes)
         {
-            await _transport.JailPlayer(new ProtoService.CreateJailRequest { MasterId = operatorId, TargetName = targetName, Minutes = minutes });
+            var res = await _transport.JailPlayer(new ProtoService.CreateJailRequest
+            {
+                MasterId = operatorId,
+                TargetName = targetName,
+                Minutes = minutes,
+            });
+
+            await _server.SendToPlayerAsync(operatorId, async chr =>
+            {
+                if (res.Code != 0)
+                {
+                    await chr.Pink(ClientMessage.PlayerNotFound);
+                }
+                else if (res.IsExtend)
+                {
+                    await chr.Pink(ClientMessage.Jail_ExtendResult, targetName, minutes.ToString());
+                }
+                else
+                {
+                    await chr.Pink(ClientMessage.Jail_Result, targetName, minutes.ToString());
+                }
+            });
         }
 
+        /// <summary>
+        /// 解除监狱。一元拿回结果后就地提示操作者；被释放者的通知由 master 推送。
+        /// </summary>
         public async Task UnjailPlayer(Player chr, string targetName)
         {
-            await _transport.UnjailPlayer(new ProtoService.CreateUnjailRequest { MasterId = chr.Id, TargetName = targetName });
+            var res = await _transport.UnjailPlayer(new ProtoService.CreateUnjailRequest { MasterId = chr.Id, TargetName = targetName });
+
+            if (res.Code == 0)
+            {
+                await chr.Yellow(ClientMessage.Command_Done, chr.getLastCommandMessage());
+            }
+            else if (res.Code == 1)
+            {
+                await chr.Pink(ClientMessage.PlayerNotFound);
+            }
+            else
+            {
+                await chr.Pink(ClientMessage.UnjailCommand_AlreadyFree);
+            }
         }
     }
 }

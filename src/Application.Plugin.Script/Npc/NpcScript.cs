@@ -1511,7 +1511,7 @@ namespace Application.Plugin.Script.Npc
             await SayNext(this.GetTalkMessage(ScriptMessage.Eleanor_WarpPrompt));
             if (await AskYesNo(this.GetTalkMessage(ScriptMessage.Eleanor_WarpPrompt)))
             {
-                var map = await getWarpMap(913030000);
+                var map = getWarpMap(913030000);
                 if (map.countPlayers() == 0)
                 {
                     await warp(map.Id, 0);
@@ -3866,7 +3866,7 @@ namespace Application.Plugin.Script.Npc
 
         private async Task SpawnBossIfAbsent(int mapId, int mobId, Point pos, string? notice = null)
         {
-            var map = await getWarpMap(mapId);
+            var map = getWarpMap(mapId);
             if (map.getMonsterById(mobId) != null)
                 return;
 

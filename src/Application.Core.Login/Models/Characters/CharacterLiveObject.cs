@@ -18,6 +18,15 @@ namespace Application.Core.Login.Models
         /// </summary>
         public int Channel { get; set; }
         /// <summary>
+        /// 仅中心服内存使用：是否已经走过一次登出。
+        /// <para>
+        /// 用来拒绝“登出之后才到达的旧快照”把角色写回在线；登录（CompleteLogin）会清除该标记。
+        /// 不能用 <see cref="Channel"/> == 0 判断——角色首次登录前也是 0。
+        /// </para>
+        /// </summary>
+        public bool LoggedOut { get; set; }
+
+        /// <summary>
         /// 玩家所在的频道服务器节点
         /// </summary>
         public AbstractChannelNodeServer? ChannelNode { get; set; }

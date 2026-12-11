@@ -35,7 +35,7 @@ namespace Application.Plugin.Script.Features.PapulatusBattle
 
         async Task UpdateGateState(AbstractEventInstanceManager eim, sbyte state)
         {
-            var map = await eim.EventManager.ChannelServer.getMapFactory().getMap(GateMapId);
+            var map = eim.EventManager.ChannelServer.getMapFactory().getMap(GateMapId);
             foreach (var id in GateReactorIds)
             {
                 var reactor = map.getReactorById(id);

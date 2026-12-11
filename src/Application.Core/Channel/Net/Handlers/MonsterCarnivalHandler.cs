@@ -165,7 +165,7 @@ public class MonsterCarnivalHandler : ChannelHandlerBase
                             return;
                         }
 
-                        var map = await eim.GetEventMap();
+                        var map = eim.GetEventMap();
                         if (!eim.CanGuardian(c.OnlinedCharacter, map))
                         {
                             await c.SendPacket(PacketCreator.CPQMessage(2));

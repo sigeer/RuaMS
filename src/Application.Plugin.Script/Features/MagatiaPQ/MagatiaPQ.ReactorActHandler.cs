@@ -23,7 +23,7 @@ namespace Application.Plugin.Script.Features.MagatiaPQ
             var eim = GetEventInstanceTrust();
             var isAlcadno = eim.getIntProperty("isAlcadno");
 
-            var map = await eim.getMapInstance(
+            var map = eim.getMapInstance(
                 (isAlcadno == 0 ? MagatiaPQFeature.ZenumistMapBase : MagatiaPQFeature.AlcadnoMapBase) + mapOffset);
             await map.getReactorByName(isAlcadno == 0 ? zenumistReactor : alcadnoReactor)!.hitReactor(getClient());
         }

@@ -5,10 +5,12 @@ namespace Application.Core.Login.Commands
 
     public class MasterDelegateCommand : ICommand<MasterServer>
     {
-        public string? Name => Func.Target?.ToString();
-        public MasterDelegateCommand(Action<MasterServer> func)
+        public string? Name { get; }
+
+        public MasterDelegateCommand(Action<MasterServer> func, string? name = null)
         {
             Func = func;
+            Name = name ?? func.Method.Name;
         }
 
         public Action<MasterServer> Func { get; }
@@ -20,10 +22,12 @@ namespace Application.Core.Login.Commands
 
     public class AsyncMasterDelegateCommand : IAsyncCommand<MasterServer>
     {
-        public string? Name => Func.Target?.ToString();
-        public AsyncMasterDelegateCommand(Func<MasterServer, Task> func)
+        public string? Name { get; }
+
+        public AsyncMasterDelegateCommand(Func<MasterServer, Task> func, string? name = null)
         {
             Func = func;
+            Name = name ?? func.Method.Name;
         }
 
         public Func<MasterServer, Task> Func { get; }

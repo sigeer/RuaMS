@@ -2,6 +2,7 @@ syntax = "proto3";
 
 import "Model/DueyPackage.proto";
 import "Service/CreatePackageRequest.proto";
+import "Service/RemovePackageRequest.proto";
 
 package ProtoService;
 
@@ -9,6 +10,17 @@ package ProtoService;
 
 service DueyService {
 	rpc CreateDueyPackage (CreatePackageRequest) returns(CreatePackageResponse);
+	// 拉取玩家包裹列表：请求/响应同一次一元调用完成。
+	// 之前是「channel 发送 Channel 消息 → master 处理 → 通过双向流推回 channel」，
+	// 一来一回占用两条链路，且调用方拿不到结果；一元调用直接返回，天然有序。
+	rpc GetPlayerDueyPackage (GetPlayerDueyPackageRequest) returns(GetPlayerDueyPackageResponse);
+	// 领取包裹：master 只负责校验并锁定，结果直接作为响应返回，
+	// 真正的发货由频道侧拿到响应后完成（见 DueyManager.TakeTalk）。
+	rpc TakeDueyPackage (TakeDueyPackageRequest) returns(TakeDueyPackageResponse);
+	// 移除/删除包裹：同一次往返里拿到结果码。
+	rpc RemovePackage (RemovePackageRequest) returns(RemovePackageResponse);
+	// 汇报发货结果。写操作，必须一元 + await 保证「先汇报成功、master 才真正删包」的顺序。
+	rpc TakeDueyPackageCommit (TakeDueyPackageCommitRequest) returns(TakeDueyPackageCommitResponse);
 }
 
 message GetPlayerDueyPackageRequest {
@@ -35,4 +47,7 @@ message TakeDueyPackageCommitRequest {
 	int32 masterId = 1;
 	int32 packageId = 2;
 	bool success = 3;
+}
+
+message TakeDueyPackageCommitResponse {
 }

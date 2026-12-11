@@ -36,7 +36,7 @@ namespace Application.Plugin.Script.Features.Pirate4thJobFeature
             eim.setIntProperty("boss", 0);
             eim.setIntProperty("canLeave", 0);
 
-            var map = await eim.getInstanceMap(ENTRY_MAP);
+            var map = eim.getInstanceMap(ENTRY_MAP);
             if (map != null)
             {
                 map.shuffleReactors();

@@ -47,14 +47,14 @@ namespace Application.Plugin.Script.Features.PQ_Henesys
             eim.setIntProperty("bunnyCake", 0);
             eim.setIntProperty("bunnyDamaged", 0);
 
-            var eventMap = await eim.getInstanceMap(EntryMap);
+            var eventMap = eim.getInstanceMap(EntryMap);
             if (eventMap != null)
             {
                 await eventMap.killAllMonsters();
                 eventMap.RespawnInterval = 15_000;
             }
 
-            var eventMap2 = await eim.getInstanceMap(910010200);
+            var eventMap2 = eim.getInstanceMap(910010200);
             if (eventMap2 != null)
                 eventMap2.RespawnInterval = 15_000;
         }
@@ -63,7 +63,7 @@ namespace Application.Plugin.Script.Features.PQ_Henesys
         {
             if (eim.GetStageStatus(EntryMap) == StageStatus.NotStarted)
             {
-                var map = await eim.getInstanceMap(EntryMap)!;
+                var map = eim.getInstanceMap(EntryMap)!;
 
                 var flowers = map.GetRequiredMapObjects<Reactor>(Shared.MapObjects.MapObjectType.REACTOR,
                     r => r.getName().StartsWith("moonflower") && r.getState() == 1);

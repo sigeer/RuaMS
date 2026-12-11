@@ -36,7 +36,7 @@ namespace Application.Plugin.Script.Features.Pirate4thJobFeature
             eim.Level = level;
             eim.setProperty("level", level);
 
-            var map = await eim.getInstanceMap(ENTRY_MAP);
+            var map = eim.getInstanceMap(ENTRY_MAP);
             if (map == null)
                 return;
 
@@ -46,7 +46,7 @@ namespace Application.Plugin.Script.Features.Pirate4thJobFeature
         public override async Task OnTimeOut(AbstractEventInstanceManager eim)
         {
             // JS scheduledTimeout：清场 → showClearEffect → clearPQ
-            var map = await eim.getInstanceMap(ENTRY_MAP);
+            var map = eim.getInstanceMap(ENTRY_MAP);
             if (map != null)
             {
                 await map.killAllMonstersNotFriendly();

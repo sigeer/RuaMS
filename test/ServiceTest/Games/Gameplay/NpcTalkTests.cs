@@ -9,7 +9,7 @@ namespace ServiceTest.Games.Gameplay
         public async Task Npc1012112Test()
         {
             var chr = await GameTestGlobal.TestServer.GetPlayer();
-            var map = await chr.getChannelServer().getMapFactory().getMap(100000200);
+            var map = chr.getChannelServer().getMapFactory().getMap(100000200);
             await chr.changeMap(map);
             chr.setMapTransitionComplete();
 

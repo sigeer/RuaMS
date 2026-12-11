@@ -86,19 +86,43 @@ namespace Application.Core.Login.Datas
         protected override void SetDirty(CharacterLiveObject model)
         {
             base.SetDirty(model);
-            _nameDataSource[model.Character.Name] = new StoreUnit<CharacterLiveObject>(StoreFlag.AddOrUpdate, model);
+            SetNameIndex(model, StoreFlag.AddOrUpdate);
         }
 
         protected override void SetCache(CharacterLiveObject model)
         {
             base.SetCache(model);
-            _nameDataSource[model.Character.Name] = new StoreUnit<CharacterLiveObject>(StoreFlag.Cached, model);
+            SetNameIndex(model, StoreFlag.Cached);
         }
 
         protected override void SetRemoved(CharacterLiveObject model)
         {
             base.SetRemoved(model);
-            _nameDataSource[model.Character.Name] = new StoreUnit<CharacterLiveObject>(StoreFlag.Remove, model);
+            SetNameIndex(model, StoreFlag.Remove);
+        }
+
+        /// <summary>
+        /// 维护「角色名 → 角色」索引。
+        /// <para>
+        /// 快照同步每次都走这里，但绝大多数情况索引项已经指向同一个 <see cref="CharacterLiveObject"/>、
+        /// 标记也没变（改的只是它内部的 <c>Character</c> 内容）。原来每次都 <c>new StoreUnit</c>，
+        /// 等于每条快照一次堆分配 + 三次加锁；这里只做一次快照比对，没变化就直接返回。
+        /// </para>
+        /// </summary>
+        private void SetNameIndex(CharacterLiveObject model, StoreFlag flag)
+        {
+            var name = model.Character.Name;
+            if (!_nameDataSource.TryGetValue(name, out var unit))
+            {
+                _nameDataSource[name] = new StoreUnit<CharacterLiveObject>(flag, model);
+                return;
+            }
+
+            var (data, currentFlag, _) = unit.Snapshot();
+            if (ReferenceEquals(data, model) && currentFlag == flag)
+                return;
+
+            unit.Set(model, flag);
         }
 
         public List<ProtoModel.CharacterProto> GetAllCachedPlayers()
@@ -126,11 +150,22 @@ namespace Application.Core.Login.Datas
             return FindPlayerById(id)?.Character?.Name ?? StringConstants.CharacterUnknown;
         }
 
-        public async Task Update(ProtoModel.PlayerSaveProto obj, SyncCharacterTrigger trigger = SyncCharacterTrigger.Unknown)
+        async Task Update(ProtoModel.PlayerSaveProto obj, SyncCharacterTrigger trigger = SyncCharacterTrigger.Unknown)
         {
             var origin = FindPlayerById(obj.Character.Id);
             if (origin != null)
             {
+                // 已登出的角色不能被一条迟到的快照写回在线：
+                // 上线只允许走 CompleteLogin，否则登出会和旧同步/批刷新互相覆盖。
+                if (IsStaleOfflineSync(origin.LoggedOut, obj.Channel))
+                {
+                    _logger.LogWarning("丢弃迟到的角色同步：{PlayerName}({CharacterId}) 已离线，快照频道={Channel}，触发={Trigger}",
+                        obj.Character.Name, obj.Character.Id, obj.Channel, trigger);
+                    return;
+                }
+
+                origin.LoggedOut = obj.Channel == 0;
+
                 var oldMap = origin.Character.Map;
                 var oldLevel = origin.Character.Level;
                 var oldJob = origin.Character.JobId;
@@ -139,27 +174,22 @@ namespace Application.Core.Login.Datas
 
                 _masterServer.AccountGameManager.UpdateAccountGame(obj.AccountGame);
 
-                _logger.LogDebug("玩家{PlayerName}已缓存, 操作:{TriggerDetail}",
-                    obj.Character.Name, GetTriggerDetail(trigger, origin.Channel, obj.Channel));
-                if (trigger == SyncCharacterTrigger.Logoff)
+                if (_logger.IsEnabled(LogLevel.Debug))
                 {
-                    _masterServer.AccountManager.UpdateAccountState(obj.Character.AccountId, LoginStage.LOGIN_NOTLOGGEDIN);
+                    // GetTriggerDetail 会构造字符串：不加这层判断，参数求值在快照同步热路径上照常发生
+                    _logger.LogDebug("玩家{PlayerName}已缓存, 操作:{TriggerDetail}",
+                        obj.Character.Name, GetTriggerDetail(trigger, origin.Channel, obj.Channel));
                 }
-                else if (trigger == SyncCharacterTrigger.PreEnterChannel)
-                {
-                    _masterServer.AccountManager.UpdateAccountState(obj.Character.AccountId, LoginStage.PlayerServerTransition);
-                    if (YamlConfig.config.server.USE_IP_VALIDATION)
-                    {
-                        var accInfo = _masterServer.AccountManager.GetAccountDto(obj.Character.AccountId)!;
-                        _masterServer.SetCharacteridInTransition(accInfo.GetSessionRemoteHost(), obj.Character.Id);
-                    }
-                }
+
                 SetState(origin);
+
+                // 模块列表只取一次：下面最多四个通知分支，热路径上没必要反复读属性
+                var modules = _masterServer.Modules;
 
                 if (oldLevel != origin.Character.Level)
                 {
                     // 等级变化通知
-                    foreach (var module in _masterServer.Modules)
+                    foreach (var module in modules)
                     {
                         await module.OnPlayerLevelChanged(origin);
                     }
@@ -168,7 +198,7 @@ namespace Application.Core.Login.Datas
                 if (oldJob != origin.Character.JobId)
                 {
                     // 转职通知
-                    foreach (var module in _masterServer.Modules)
+                    foreach (var module in modules)
                     {
                         await module.OnPlayerJobChanged(origin);
                     }
@@ -178,7 +208,7 @@ namespace Application.Core.Login.Datas
                 if (oldMap != origin.Character.Map)
                 {
                     // 地图切换
-                    foreach (var module in _masterServer.Modules)
+                    foreach (var module in modules)
                     {
                         await module.OnPlayerMapChanged(origin);
                     }
@@ -189,7 +219,7 @@ namespace Application.Core.Login.Datas
                 {
                     var lastChannel = origin.Channel;
                     origin.Channel = obj.Channel;
-                    foreach (var module in _masterServer.Modules)
+                    foreach (var module in modules)
                     {
                         await module.OnPlayerServerChanged(origin, lastChannel);
                     }
@@ -199,16 +229,47 @@ namespace Application.Core.Login.Datas
             }
         }
 
+        /// <summary>
+        /// 已登出（走过一次登出）的角色只允许通过 <see cref="CompleteLogin"/> 重新上线，
+        /// 任何频道快照都不能把它写回在线。
+        /// </summary>
+        internal static bool IsStaleOfflineSync(bool loggedOut, int incomingChannel)
+        {
+            return loggedOut && incomingChannel != 0;
+        }
+
+        /// <summary>
+        /// 账号登出兜底：把该账号名下所有在线角色置为离线（频道 0），
+        /// 并走一次 <see cref="AbstractMasterModule.OnPlayerServerChanged"/>，让公会/队伍等离线逻辑执行。
+        /// <para>
+        /// 玩家在商城 / 拍卖行里直接断线时，频道侧已经没有角色可以同步，
+        /// 中心服缓存的 <see cref="CharacterLiveObject.Channel"/> 会一直停在非 0 值
+        /// （在线列表、<c>GetOnlinedPlayerCount</c> 都会认为他还在线），只能由这里兜底清理。
+        /// </para>
+        /// </summary>
+        public async Task LogoffAccountCharacters(int accountId)
+        {
+            var characters = QueryLocal(x => x.Character.AccountId == accountId && x.Channel != 0);
+            foreach (var chr in characters)
+            {
+                var lastChannel = chr.Channel;
+                chr.Channel = 0;
+                chr.LoggedOut = true;
+                SetState(chr);
+
+                foreach (var module in _masterServer.Modules)
+                {
+                    await module.OnPlayerServerChanged(chr, lastChannel);
+                }
+            }
+        }
+
         static string GetTriggerDetail(SyncCharacterTrigger trigger, int oldChannel, int newChannel)
         {
             switch (trigger)
             {
-                case SyncCharacterTrigger.Logoff:
-                    return "离线";
-                case SyncCharacterTrigger.EnterCashShop:
-                    return $"进入商城（从频道{oldChannel}）";
-                case SyncCharacterTrigger.PreEnterChannel:
-                    return $"正在进入频道";
+                case SyncCharacterTrigger.LeaveChannel:
+                    return "离开频道";
                 case SyncCharacterTrigger.LevelChanged:
                     return "等级变化";
                 case SyncCharacterTrigger.JobChanged:
@@ -222,20 +283,22 @@ namespace Application.Core.Login.Datas
             }
         }
 
-        async Task BatchUpdateCore(List<ProtoModel.PlayerSaveProto> list)
+        async Task BatchUpdateCore(IReadOnlyList<ProtoModel.PlayerSaveProto> list)
         {
-            foreach (var item in list)
+            for (int i = 0; i < list.Count; i++)
             {
-                await Update(item, SyncCharacterTrigger.System);
+                await Update(list[i], SyncCharacterTrigger.System);
             }
         }
 
-        public async Task BatchUpdateOrSave(List<ProtoModel.PlayerSaveProto> list, bool saveDB)
+        public async Task BatchUpdateOrSave(IReadOnlyList<ProtoModel.PlayerSaveProto> list, bool saveDB)
         {
             await BatchUpdateCore(list);
             if (saveDB)
             {
-                await _masterServer.Send(new CommitDBCommand());
+                // 直接登记提交，不能再 Send：本方法经常已经在命令循环内部执行（gRPC 入口都进了 Send），
+                // 命令循环内再 Send 会触发重入检测并抛异常。
+                _masterServer.ServerManager.RequestCommit();
             }
         }
 
@@ -244,7 +307,7 @@ namespace Application.Core.Login.Datas
             await Update(data, trigger);
             if (saveDB)
             {
-                await _masterServer.Send(new CommitDBCommand());
+                _masterServer.ServerManager.RequestCommit();
             }
         }
 
@@ -276,6 +339,7 @@ namespace Application.Core.Login.Datas
             {
                 var lastChannel = d.Channel;
                 d.Channel = channel;
+                d.LoggedOut = false;
                 d.ChannelNode = _masterServer.GetChannelServer(channel);
 
                 if (lastChannel == 0)
@@ -305,32 +369,37 @@ namespace Application.Core.Login.Datas
             }
         }
 
-        public async Task UpdateMap(int characterId, int mapId)
+        async Task UpdateMap(int characterId, int mapId)
         {
             var chr = FindPlayerById(characterId);
-            if (chr != null)
-            {
-                chr.Character.Map = mapId;
+            if (chr == null)
+                return;
 
-                foreach (var module in _masterServer.Modules)
-                {
-                    await module.OnPlayerMapChanged(chr);
-                }
+            // Update() 在快照携带新地图时也会触发 OnPlayerMapChanged。
+            // 换图时「地图同步」和「角色快照」往往都在路上，先判一次可以避免同一次换图通知两遍。
+            if (chr.Character.Map == mapId)
+                return;
+
+            chr.Character.Map = mapId;
+
+            foreach (var module in _masterServer.Modules)
+            {
+                await module.OnPlayerMapChanged(chr);
             }
         }
 
-        public async Task BatchUpdateMap(List<ProtoModel.MapSyncProto> data)
+        public async Task BatchUpdateMap(IReadOnlyList<ProtoModel.MapSyncProto> data)
         {
-            foreach (var item in data)
+            for (int i = 0; i < data.Count; i++)
             {
-                await UpdateMap(item.MasterId, item.MapId);
+                await UpdateMap(data[i].MasterId, data[i].MapId);
             }
         }
 
         public void Dispose()
         {
             _nameDataSource.Clear();
-
+            _localData.Clear();
         }
 
 
@@ -424,15 +493,18 @@ namespace Application.Core.Login.Datas
             return new ProtoService.NameChangeResponse();
         }
 
-        public async Task JailPlayer(ProtoService.CreateJailRequest request)
+        /// <summary>
+        /// 关监狱。结果码回给操作者（一元）；成功时**目标玩家**需要延长监狱时间，
+        /// 他可能在别的频道，那部分由 master 推送。
+        /// </summary>
+        public async Task<ProtoService.CreateJailResponse> JailPlayer(ProtoService.CreateJailRequest request)
         {
             var res = new ProtoService.CreateJailResponse { Request = request };
             var targetChr = FindPlayerByName(request.TargetName);
             if (targetChr == null)
             {
                 res.Code = 1;
-                await _masterServer.Transport.SendMessageN(Application.Shared.Message.ChannelRecvCode.Jail, res, [request.MasterId]);
-                return;
+                return res;
             }
 
             if (targetChr.Character.Jailexpire < _masterServer.getCurrentTime())
@@ -447,31 +519,40 @@ namespace Application.Core.Login.Datas
             SetState(targetChr);
 
             res.TargetId = targetChr.Character.Id;
-            await _masterServer.Transport.SendMessageN(Application.Shared.Message.ChannelRecvCode.Jail, res, [request.MasterId, res.TargetId]);
+
+            // 只推给被关押者：他要更新监狱到期时间
+            await _masterServer.Transport.SendMessageN(Application.Shared.Message.ChannelRecvCode.Jail, res, [res.TargetId]);
+
+            return res;
         }
 
-        public async Task UnjailPlayer(ProtoService.CreateUnjailRequest request)
+        /// <summary>
+        /// 解除监狱。结果码回给操作者（一元）；成功时通知目标玩家。
+        /// </summary>
+        public async Task<ProtoService.CreateUnjailResponse> UnjailPlayer(ProtoService.CreateUnjailRequest request)
         {
             var res = new ProtoService.CreateUnjailResponse { Request = request };
             var targetChr = FindPlayerByName(request.TargetName);
             if (targetChr == null)
             {
                 res.Code = 1;
-                await _masterServer.Transport.SendMessageN(Application.Shared.Message.ChannelRecvCode.Unjail, res, [request.MasterId]);
-                return;
+                return res;
             }
 
             if (targetChr.Character.Jailexpire < _masterServer.getCurrentTime())
             {
                 res.Code = 2;
-                await _masterServer.Transport.SendMessageN(Application.Shared.Message.ChannelRecvCode.Unjail, res, [request.MasterId]);
-                return;
+                return res;
             }
             targetChr.Character.Jailexpire = 0;
             SetState(targetChr);
 
             res.TargetId = targetChr.Character.Id;
-            await _masterServer.Transport.SendMessageN(Application.Shared.Message.ChannelRecvCode.Unjail, res, [request.MasterId, res.TargetId]);
+
+            // 只推给被释放者
+            await _masterServer.Transport.SendMessageN(Application.Shared.Message.ChannelRecvCode.Unjail, res, [res.TargetId]);
+
+            return res;
         }
 
         protected override void CommitRemove(DBContext dbContext, CharacterEntity? dbModel, CharacterLiveObject localModel)

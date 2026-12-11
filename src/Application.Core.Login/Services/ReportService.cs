@@ -23,15 +23,17 @@ namespace Application.Core.Login.Services
             _server = server;
         }
 
-        public async Task AddReport(ProtoService.SendReportRequest request)
+        /// <summary>
+        /// 提交举报。结果码直接回给举报者（一元），不再推送到频道。
+        /// </summary>
+        public async Task<ProtoService.SendReportResponse> AddReport(ProtoService.SendReportRequest request)
         {
             var res = new ProtoService.SendReportResponse() { MasterId = request.MasterId };
             var target = _server.CharacterManager.FindPlayerByName(request.Victim);
             if (target == null)
             {
                 res.Code = 1;
-                await _server.Transport.SendMessageN(ChannelRecvCode.HandleReportReceived, res, [res.MasterId]);
-                return;
+                return res;
             }
 
             using var dbContext = _dbContextFactory.CreateDbContext();
@@ -47,7 +49,8 @@ namespace Application.Core.Login.Services
             dbContext.SaveChanges();
 
             await _server.DropWorldMessage(6, $"{request.Victim} 被举报：{request.Text}", true);
-            await _server.Transport.SendMessageN(ChannelRecvCode.HandleReportReceived, res, [res.MasterId]);
+
+            return res;
         }
 
         public (List<ReportResponseDto> Data, int Total) GetReportPagedData(int filterProcessed, int pageIndex, int pageSize)

@@ -1,6 +1,7 @@
 using Application.Core.Channel;
 using Application.Core.Client;
 using Application.Core.Game.Players;
+using Application.Core.Game.Trades;
 using Application.Shared.MapObjects.Players;
 using Application.Shared.Models;
 using Application.Shared.Net;
@@ -20,6 +21,10 @@ namespace Application.Plugin.FakeCharacter
         public Player? Character { get; private set; }
 
         public Player OnlinedCharacter => Character!;
+
+        public int CharacterId => Character?.Id ?? 0;
+
+        public ITradeServer? TradeServer { get; set; }
 
         public IClientCulture CurrentCulture { get; set; } = ClientCulture.SystemCulture;
         public NPCConversationManager? NPCConversationManager { get; set; }
@@ -98,9 +103,9 @@ namespace Application.Plugin.FakeCharacter
             return Task.CompletedTask;
         }
 
-        public bool GainCharacterSlot()
+        public Task<bool> GainCharacterSlot()
         {
-            return true;
+            return Task.FromResult(true);
         }
 
         public int getChannel()
@@ -115,9 +120,14 @@ namespace Application.Plugin.FakeCharacter
             return "0.0.0.0";
         }
 
-        public Task LeaveCashShop()
+        public Task LeaveTradeServer()
         {
             return Task.CompletedTask;
+        }
+
+        public Task<bool> EnterTradeServer(ITradeServer tradeServer)
+        {
+            return Task.FromResult(false);
         }
 
         public void PongReceived()
@@ -146,8 +156,9 @@ namespace Application.Plugin.FakeCharacter
             AccountEntity = accountEntity;
         }
 
-        public void SetCharacterOnSessionTransitionState(int cid)
+        public Task SetCharacterOnSessionTransitionState(int cid)
         {
+            return Task.CompletedTask;
         }
 
         public void SetPlayer(Player? player)
@@ -156,6 +167,11 @@ namespace Application.Plugin.FakeCharacter
         }
 
         public Task tryacquireClient()
+        {
+            return Task.CompletedTask;
+        }
+
+        public Task LeaveWorld(bool saveBuff = true)
         {
             return Task.CompletedTask;
         }

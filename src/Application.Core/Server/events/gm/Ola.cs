@@ -47,7 +47,7 @@ public class Ola
     {
         if (MapId.isOlaOla(chr.getMapId()))
         {
-            await chr.changeMap(await chr.getMap().getReturnMap());
+            await chr.changeMap(chr.getMap().getReturnMap());
         }
         resetTimes();
     }

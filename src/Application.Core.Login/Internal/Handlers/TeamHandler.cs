@@ -1,25 +1,10 @@
-using Application.Shared.Message;
-using Application.Shared.Team;
-using Google.Protobuf;
-
 namespace Application.Core.Login.Internal.Handlers
 {
+    /// <summary>
+    /// 注意：CreateTeam / UpdateTeam 已迁移到 <c>TeamService</c> 的一元 gRPC（见 TeamGrpcService），
+    /// 不再走「消息 + 双向流」。队伍成员的广播仍由 master 主动推送，但那是通知他人，不是本次请求的响应。
+    /// </summary>
     internal class TeamHandler
     {
-        internal class UpdateHandler : InternalSessionMasterHandler<ProtoService.UpdateTeamRequest>
-        {
-            public UpdateHandler(MasterServer server) : base(server)
-            {
-            }
-
-            public override int MessageId => (int)ChannelSendCode.UpdateTeam;
-
-            protected override Task HandleMessage(ProtoService.UpdateTeamRequest message)
-            {
-                return _server.TeamManager.UpdateParty(message.TeamId, (PartyOperation)message.Operation, message.FromId, message.TargetId);
-            }
-
-            protected override ProtoService.UpdateTeamRequest Parse(ByteString content) => ProtoService.UpdateTeamRequest.Parser.ParseFrom(content);
-        }
     }
 }

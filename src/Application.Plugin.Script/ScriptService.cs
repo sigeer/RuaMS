@@ -62,17 +62,16 @@ namespace Application.Plugin.Script
         /// </summary>
         public override PluginPriority Priority => PluginPriority.Low;
 
-        public async Task OnMapLoad(IMap map)
+        public void OnMapLoad(IMap map)
         {
             if (_mapBoss.TryGetValue(map.Id, out var item))
             {
-                await map.SetupAreaBoss(item.Name, item.BossId, item.Period, item.Point, ScriptMessageCategories.ScriptMessage, item.Message);
+                map.SetupAreaBoss(item.Name, item.BossId, item.Period, item.Point, ScriptMessageCategories.ScriptMessage, item.Message);
             }
         }
 
-        public Task OnMapUnload(IMap map)
+        public void OnMapUnload(IMap map)
         {
-            return Task.CompletedTask;
         }
 
         public override Task OnMounted()

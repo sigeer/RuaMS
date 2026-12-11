@@ -31,6 +31,7 @@ using Application.Core.Server.partyquest;
 using Application.Templates.Map;
 using Application.Templates.Reader;
 using Microsoft.Extensions.DependencyInjection;
+using System.Numerics;
 using System.Text;
 using tools;
 
@@ -98,7 +99,7 @@ public class MapFactory : IStaticService
         return myLife;
     }
 
-    private async Task loadLifeFromWz(IMap map, MapTemplate mapData)
+    private void loadLifeFromWz(IMap map, MapTemplate mapData)
     {
         foreach (var life in mapData.Life)
         {
@@ -115,40 +116,39 @@ public class MapFactory : IStaticService
                 }
             }
 
-            await loadLifeRaw(map, life.Id, life.Type, life.CY, life.F, life.Foothold, life.RX0, life.RX1, life.X, life.Y, life.Hide, life.MobTime, team);
+            loadLifeRaw(map, life.Id, life.Type, life.CY, life.F, life.Foothold, life.RX0, life.RX1, life.X, life.Y, life.Hide, life.MobTime, team);
         }
     }
 
-    private async Task loadLifeFromDb(IMap map)
+    private void loadLifeFromDb(IMap map)
     {
         var dataList = map.ChannelServer.NodeService.DataService.LoadPLife(map.Id);
 
         foreach (var rs in dataList)
         {
-            await loadLifeRaw(map, rs.LifeId, rs.Type, rs.Cy, rs.F, rs.Fh, rs.Rx0, rs.Rx1, rs.X, rs.Y, rs.Hide == 1, rs.Mobtime, rs.Team);
+            loadLifeRaw(map, rs.LifeId, rs.Type, rs.Cy, rs.F, rs.Fh, rs.Rx0, rs.Rx1, rs.X, rs.Y, rs.Hide == 1, rs.Mobtime, rs.Team);
         }
     }
 
-    private async Task loadLifeRaw(IMap map, int id, string type, int cy, int f, int fh, int rx0, int rx1, int x, int y, bool hide, int mobTime, int team)
+    private void loadLifeRaw(IMap map, int id, string type, int cy, int f, int fh, int rx0, int rx1, int x, int y, bool hide, int mobTime, int team)
     {
         if (type == LifeType.Monster)
         {
-            await map.addMonsterSpawn(id, new Point(x, y), cy, f, fh, rx0, rx1, mobTime, hide, team);
+            map.AddMonsterSpawnCore(id, new Point(x, y), cy, f, fh, rx0, rx1, mobTime, hide, team);
         }
         else
         {
             var mapObj = loadLife(map, id, type, cy, f, fh, rx0, rx1, x, y, hide);
             if (mapObj != null)
             {
-                // 初始化时无玩家
-                await map.AddMapObject(mapObj, null);
+                map.AddMapObjectCore(mapObj);
             }
         }
     }
 
     public MapTemplate GetMapTemplate(int mapId) => mapSource.GetItem(mapId) ?? throw new BusinessResException($"Map {mapId} not existed");
 
-    public async Task<IMap> loadMapFromWz(int mapid, WorldChannel worldChannel, AbstractEventInstanceManager? evt)
+    public IMap loadMapFromWz(int mapid, WorldChannel worldChannel, AbstractEventInstanceManager? evt)
     {
         IMap? map = null;
 
@@ -240,14 +240,14 @@ public class MapFactory : IStaticService
             map.ChannelServer.NodeService.PlayerNPCService.LoadPlayerNpc(map);
         }
 
-        await loadLifeFromWz(map, mapData);
-        await loadLifeFromDb(map);
+        loadLifeFromWz(map, mapData);
+        loadLifeFromDb(map);
 
 
         foreach (var item in mapData.Reactors)
         {
-            Reactor newReactor = await loadReactor(map, item);
-            await map.spawnReactor(newReactor);
+            Reactor newReactor = loadReactor(map, item);
+            map.AddMapObjectCore(newReactor);
         }
 
         if (mapData.ReactorShuffle)
@@ -261,13 +261,12 @@ public class MapFactory : IStaticService
         return map;
     }
 
-    private async Task<Reactor> loadReactor(IMap map, MapReactorTemplate mapReactor)
+    private Reactor loadReactor(IMap map, MapReactorTemplate mapReactor)
     {
         Reactor myReactor = new Reactor(map, new Point(mapReactor.X, mapReactor.Y), ReactorFactory.getReactor(mapReactor.Id), mapReactor.Id);
         myReactor.setFacingDirection((sbyte)mapReactor.F);
         myReactor.setDelay(mapReactor.ReactorTime * 1000);
         myReactor.setName(mapReactor.Name ?? "");
-        await myReactor.resetReactorActions(0);
         return myReactor;
     }
 

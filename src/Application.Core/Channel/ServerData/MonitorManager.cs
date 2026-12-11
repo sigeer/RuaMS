@@ -79,9 +79,25 @@ namespace Application.Core.Channel.ServerData
             _logger.LogInformation("{AccountId}.{CharacterName} {PacketId}-{Packet}", c.AccountEntity!.Id, chr.getName(), packetId, packet);
         }
 
-        public void ToggleMonitor(Player chr, string name)
+        /// <summary>
+        /// 开关玩家监视。一元拿回结果后就地提示操作者。
+        /// </summary>
+        public async Task ToggleMonitor(Player chr, string name)
         {
-            _ = _transport.SetMonitor(new ProtoService.ToggleMonitorPlayerRequest { TargetName = name });
+            var res = await _transport.SetMonitor(new ProtoService.ToggleMonitorPlayerRequest
+            {
+                MasterId = chr.Id,
+                TargetName = name,
+            });
+
+            if (res.Code == 0)
+            {
+                await chr.Yellow(name + " is " + (res.IsMonitored ? "now being monitored." : "no longer being monitored."));
+            }
+            else
+            {
+                await chr.Pink($"未找到玩家：{name}");
+            }
         }
     }
 }

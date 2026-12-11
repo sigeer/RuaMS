@@ -13,16 +13,16 @@
 	<ItemGroup>
 		<Protobuf Include="Service\AccountCtrl.proto" GrpcServices="None" />
 		<Protobuf Include="Service\AddCashItemBoughtRequest.proto" GrpcServices="None" />
-		<Protobuf Include="Service\Admin.proto" GrpcServices="None" />
+		<Protobuf Include="Service\Admin.proto" GrpcServices="Both" />
 		<Protobuf Include="Service\Alliance.proto" GrpcServices="None" />
 		<Protobuf Include="Service\AllianceService.proto" GrpcServices="Both" />
 		<Protobuf Include="Service\AnswerInvite.proto" GrpcServices="None" />
 		<Protobuf Include="Service\AutoBanConfig.proto" GrpcServices="None" />
-		<Protobuf Include="Service\Buddy.proto" GrpcServices="None" />
+		<Protobuf Include="Service\Buddy.proto" GrpcServices="Both" />
 		<Protobuf Include="Service\CDK.proto" GrpcServices="None" />
 		<Protobuf Include="Service\Cash.proto" GrpcServices="None" />
 		<Protobuf Include="Service\CashService.proto" GrpcServices="Both" />
-		<Protobuf Include="Service\ChatRoom.proto" GrpcServices="None" />
+		<Protobuf Include="Service\ChatRoom.proto" GrpcServices="Both" />
 		<Protobuf Include="Service\Client.proto" GrpcServices="None" />
 		<Protobuf Include="Service\CreateInvite.proto" GrpcServices="None" />
 		<Protobuf Include="Service\CreatePackageRequest.proto" GrpcServices="None" />
@@ -46,12 +46,12 @@
 		<Protobuf Include="Service\ItemMegaphone.proto" GrpcServices="None" />
 		<Protobuf Include="Service\ItemService.proto" GrpcServices="Both" />
 		<Protobuf Include="Service\ItemStorage.proto" GrpcServices="None" />
-		<Protobuf Include="Service\Jail.proto" GrpcServices="None" />
-		<Protobuf Include="Service\MTSOperation.proto" GrpcServices="None" />
+		<Protobuf Include="Service\Jail.proto" GrpcServices="Both" />
+		<Protobuf Include="Service\MTSOperation.proto" GrpcServices="Both" />
 		<Protobuf Include="Service\MonitorConfig.proto" GrpcServices="None" />
 		<Protobuf Include="Service\MonsterCardData.proto" GrpcServices="None" />
 		<Protobuf Include="Service\NameChange.proto" GrpcServices="None" />
-		<Protobuf Include="Service\NewYearCard.proto" GrpcServices="None" />
+		<Protobuf Include="Service\NewYearCard.proto" GrpcServices="Both" />
 		<Protobuf Include="Service\Note.proto" GrpcServices="None" />
 		<Protobuf Include="Service\OwlSearch.proto" GrpcServices="None" />
 		<Protobuf Include="Service\Packet.proto" GrpcServices="None" />
@@ -64,7 +64,7 @@
 		<Protobuf Include="Service\RegisterServer.proto" GrpcServices="None" />
 		<Protobuf Include="Service\ReloadEvents.proto" GrpcServices="None" />
 		<Protobuf Include="Service\RemovePackageRequest.proto" GrpcServices="None" />
-		<Protobuf Include="Service\Report.proto" GrpcServices="None" />
+		<Protobuf Include="Service\Report.proto" GrpcServices="Both" />
 		<Protobuf Include="Service\Shop.proto" GrpcServices="None" />
 		<Protobuf Include="Service\Shutdown.proto" GrpcServices="None" />
 		<Protobuf Include="Service\SyncService.proto" GrpcServices="Both" />
@@ -113,6 +113,7 @@
 		<Protobuf Include="Model\Item.proto" GrpcServices="None" />
 		<Protobuf Include="Model\ItemMegaphone.proto" GrpcServices="None" />
 		<Protobuf Include="Model\ItemQuantity.proto" GrpcServices="None" />
+		<Protobuf Include="Model\ItemTransfer.proto" GrpcServices="None" />
 		<Protobuf Include="Model\KeyMap.proto" GrpcServices="None" />
 		<Protobuf Include="Model\MTS.proto" GrpcServices="None" />
 		<Protobuf Include="Model\Map.proto" GrpcServices="None" />

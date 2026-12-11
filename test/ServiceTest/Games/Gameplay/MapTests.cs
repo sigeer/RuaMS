@@ -12,7 +12,26 @@ namespace ServiceTest.Games.Gameplay
         {
             var chr = await GameTestGlobal.TestServer.GetPlayer()!;
             var channel1 = chr.getChannelServer();
-            return await MapFactory.Instance.loadMapFromWz(mapId, channel1, null);
+            return MapFactory.Instance.loadMapFromWz(mapId, channel1, null);
+        }
+
+        [Test]
+        public async Task GetMap_Concurrent_LoadsOnlyOnce()
+        {
+            var chr = await GameTestGlobal.TestServer.GetPlayer()!;
+            var manager = new MapManager(null, chr.getChannelServer());
+            try
+            {
+                var results = await Task.WhenAll(Enumerable.Range(0, 8)
+                    .Select(_ => Task.Run(() => manager.getMap(10000))));
+
+                Assert.That(results.All(r => ReferenceEquals(r, results[0])), Is.True);
+                Assert.That(manager.getMaps().Count, Is.EqualTo(1));
+            }
+            finally
+            {
+                await manager.DisposeAsync();
+            }
         }
 
         [Test]
@@ -108,8 +127,8 @@ namespace ServiceTest.Games.Gameplay
             var chr = await GameTestGlobal.TestServer.GetPlayer();
             var mapManager = chr.getChannelServer().getMapFactory();
 
-            var curMap = await mapManager.getMap(curMapId);
-            var nextMap = await mapManager.getMap(nextMapId);
+            var curMap = mapManager.getMap(curMapId);
+            var nextMap = mapManager.getMap(nextMapId);
 
             await chr.changeMap(curMap);
             await chr.changeMap(nextMap);
@@ -124,7 +143,8 @@ namespace ServiceTest.Games.Gameplay
             var mapId = 103000201;
 
             var chr = await GameTestGlobal.TestServer.GetPlayer()!;
-            var map = await LoadMap(mapId);
+            // 怪物由 MapleMap.OnTick → respawn() 生成，必须使用被 MapManager 管理的实例
+            var map = chr.getChannelServer().getMapFactory().getMap(mapId);
 
             await chr.changeMap(map, map.getPortal(0));
             chr.setMapTransitionComplete();

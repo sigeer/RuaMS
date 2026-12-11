@@ -67,7 +67,7 @@ public class WarpMapCommand : CommandBase
     private async Task WarpMapById(IChannelClient c, int mapId)
     {
         var player = c.OnlinedCharacter;
-        var target = await c.getChannelServer().getMapFactory().getMap(mapId);
+        var target = c.getChannelServer().getMapFactory().getMap(mapId);
         if (target == null)
         {
             await player.Yellow(ClientMessage.MapNotFound, mapId.ToString());

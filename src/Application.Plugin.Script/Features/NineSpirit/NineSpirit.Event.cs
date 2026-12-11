@@ -36,7 +36,7 @@ namespace Application.Plugin.Script.Features.NineSpirit
 
         public override async Task OnPlayerEntry(AbstractEventInstanceManager eim, Player chr)
         {
-            var map = await eim.getInstanceMap(EVENT_MAP);
+            var map = eim.getInstanceMap(EVENT_MAP);
             if (map == null)
                 return;
 

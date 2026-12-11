@@ -1,6 +1,7 @@
 syntax = "proto3";
 
 import "Service/Team.proto";
+import "Service/TeamOperation.proto";
 
 package ProtoService;
 
@@ -8,4 +9,13 @@ package ProtoService;
 
 service TeamService {
 	rpc GetTeamModel(GetTeamRequest) returns (GetTeamResponse);
+
+	// 建队：结果回给发起者（LeaderId）。
+	// 旧实现是「频道发消息 → master 建队 → 流推 OnTeamCreated 回频道」，
+	// 响应里只带 Request.LeaderId，却要整条推送链路，改成一元直接返回。
+	rpc CreateTeam(CreateTeamRequest) returns (CreateTeamResponse);
+
+	// 队伍变更（加入/离开/踢出/转让等）：结果回给发起者。
+	// 真正需要通知其他成员的广播仍由 master 主动推送（见 TeamManager.UpdateParty 的 SendMessageN）。
+	rpc UpdateTeam(UpdateTeamRequest) returns (UpdateTeamResponse);
 }

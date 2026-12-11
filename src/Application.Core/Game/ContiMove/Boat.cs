@@ -31,8 +31,8 @@ namespace Application.Core.Game.ContiMove
         protected override async Task OnMapLoad()
         {
             await base.OnMapLoad();
-            CabinAMap = await ChannelServer.getMapFactory().getMap(200090001);
-            CabinBMap = await ChannelServer.getMapFactory().getMap(200090011);
+            CabinAMap = ChannelServer.getMapFactory().getMap(200090001);
+            CabinBMap = ChannelServer.getMapFactory().getMap(200090011);
         }
 
         public override void NewTask()

@@ -137,10 +137,10 @@ namespace Application.Plugin.Script.Features.MagatiaPQ
             eim.setIntProperty("statusStg7", 0);
 
 
-            await eim.spawnNpc(YuleteOfficeNpc, new Point(252, 243), await eim.getMapInstance(MapBase + OfficeOffset));
-            await eim.spawnNpc(YuleteOfficeNpc, new Point(200, 100), await eim.getMapInstance(MapBase + 401));
-            await eim.spawnNpc(YuleteDeadNpc, new Point(200, 100), await eim.getMapInstance(MapBase + 500));
-            await eim.spawnNpc(RewardNpc, new Point(200, 100), await eim.getMapInstance(MapBase + 600));
+            await eim.spawnNpc(YuleteOfficeNpc, new Point(252, 243), eim.getMapInstance(MapBase + OfficeOffset));
+            await eim.spawnNpc(YuleteOfficeNpc, new Point(200, 100), eim.getMapInstance(MapBase + 401));
+            await eim.spawnNpc(YuleteDeadNpc, new Point(200, 100), eim.getMapInstance(MapBase + 500));
+            await eim.spawnNpc(RewardNpc, new Point(200, 100), eim.getMapInstance(MapBase + 600));
 
             await base.OnSetup(eim, level, lobbyId);
         }
@@ -184,7 +184,7 @@ namespace Application.Plugin.Script.Features.MagatiaPQ
             }
             eim.setIntProperty("yuleteTalked", -1);
 
-            var map = await eim.getMapInstance(MapBase + OfficeOffset);
+            var map = eim.getMapInstance(MapBase + OfficeOffset);
             await map.destroyNPC(YuleteOfficeNpc);
 
             foreach (var x in new[] { -455, 0, 360 })

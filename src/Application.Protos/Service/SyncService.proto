@@ -7,6 +7,7 @@ import "Service/AccountCtrl.proto";
 import "Service/Client.proto";
 import "Service/HiredMerchant.proto";
 import "Service/PlayerBuff.proto";
+import "Service/PlayerSetter.proto";
 import "Service/Login.proto";
 
 
@@ -24,6 +25,9 @@ service SyncService {
 	rpc GetPlayerBuffers(GetPlayerBufferRequest) returns(ProtoModel.PlayerBuffProto);
 	rpc SyncPlayerShop(SyncPlayerShopRequest) returns(google.protobuf.Empty);
 	rpc BatchSyncPlayerShop(BatchSyncPlayerShopRequest) returns(google.protobuf.Empty);
+	rpc SyncPlayer(SyncPlayerRequest) returns(google.protobuf.Empty);
+	rpc BatchSyncPlayer(BatchSyncPlayerRequest) returns(google.protobuf.Empty);
+	rpc CompleteLogin(CompleteLoginRequest) returns(google.protobuf.Empty);
 }
 
 

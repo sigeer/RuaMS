@@ -22,9 +22,24 @@ namespace Application.Core.Game.Players
             newyears.TryRemove(id, out _);
         }
 
+        /// <summary>
+        /// 丢弃新年卡。内部走一元 RPC，失败只记日志（调用方不关心结果，界面由响应刷新）。
+        /// </summary>
         public void DiscardNewYearRecord(bool isSender)
         {
-            Client.CurrentServer.NodeService.NewYearCardService.DiscardNewYearCard(this, isSender);
+            _ = DiscardNewYearRecordAsync(isSender);
+        }
+
+        async Task DiscardNewYearRecordAsync(bool isSender)
+        {
+            try
+            {
+                await Client.CurrentServer.NodeService.NewYearCardService.DiscardNewYearCard(this, isSender);
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "丢弃新年卡失败 ChrId={CharacterId} IsSender={IsSender}", Id, isSender);
+            }
         }
     }
 }

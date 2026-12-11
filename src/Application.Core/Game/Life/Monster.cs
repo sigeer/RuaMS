@@ -160,10 +160,11 @@ public class Monster : AbstractLifeObject, ICombatantObject, ILoopTickable
         HasSaid = new();
     }
 
-    public override async Task OnMounted(IMap map)
+    public override void Mount(IMap map)
     {
-        await base.OnMounted(map);
+        base.Mount(map);
 
+        // 这些是纯同步状态初始化，地图加载期间也必须完成；异步的插件 enter-field 通知走 OnMounted
         DispatchMonsterSpawned();
         map.ChannelServer.NodeService.PluginManager.OnMobSpawned(this);
         _recoverMPNext = map.ChannelServer.Node.getCurrentTime() + _recoverMPPeriod;

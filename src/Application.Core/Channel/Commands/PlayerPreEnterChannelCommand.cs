@@ -1,3 +1,4 @@
+using Application.Utility.Performance;
 using System.Net;
 using tools;
 
@@ -19,16 +20,26 @@ namespace Application.Core.Channel.Commands
 
         public async Task Execute(WorldChannel w)
         {
-            var chr = fromChannel
-                ? w.getPlayerStorage().getCharacterById(_chrId)
-                : w.PlayersAway.GetValueOrDefault(_chrId);
-            if (chr != null)
+            if (fromChannel)
             {
-                if (fromChannel)
-                    chr.Client.CurrentServer.NodeService.DataService.SaveBuff(chr);
-
-                chr.Client.SetCharacterOnSessionTransitionState(_chrId);
+                var chr = w.getPlayerStorage().getCharacterById(_chrId);
+                if (chr == null)
+                {
+                    return;
+                }
+                await chr.Client.SetCharacterOnSessionTransitionState(_chrId);
+                await chr.Client.LeaveWorld(true);
                 await chr.SendPacket(PacketCreator.getChannelChange(_channelSocket));
+            }
+            else
+            {
+                if (w.PlayersAway.TryRemove(_chrId, out var client))
+                {
+                    GameMetrics.OnlinePlayerCount.Add(-1, new KeyValuePair<string, object?>("Channel", w.InstanceName));
+
+                    await client.SetCharacterOnSessionTransitionState(_chrId);
+                    await client.SendPacket(PacketCreator.getChannelChange(_channelSocket));
+                }
             }
         }
     }

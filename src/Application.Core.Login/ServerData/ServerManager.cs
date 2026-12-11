@@ -17,6 +17,13 @@ namespace Application.Core.Login.Datas
         readonly MasterServer _masterServer;
         private readonly SemaphoreSlim _semaphore = new(1, 1);
 
+        /// <summary>提交请求的合并信号：容量 1，多次请求自然合并成一次提交</summary>
+        private readonly SemaphoreSlim _commitSignal = new(0, 1);
+        private readonly CancellationTokenSource _commitCts = new();
+        private readonly object _commitStateLock = new();
+        private Task? _commitLoopTask;
+        private volatile bool _commitLoopStopped;
+
 #if DEBUG
         static TimeSpan Period = TimeSpan.FromHours(1);
 #else
@@ -126,9 +133,119 @@ namespace Application.Core.Login.Datas
 
         #region Write
 
-        protected override async Task HandleRun()
+        protected override Task HandleRun()
         {
-            await CommitAllImmediately();
+            // 周期存档也走同一条提交路径：不直接跑事务，避免与后台循环争用信号量
+            RequestCommit();
+            return Task.CompletedTask;
+        }
+
+        /// <summary>
+        /// 启动后台提交循环。提交会落 DB、耗时可观，绝不能占用中心服的命令循环。
+        /// </summary>
+        public void StartCommitLoop()
+        {
+            lock (_commitStateLock)
+            {
+                if (_commitLoopTask != null)
+                    return;
+
+                _commitLoopStopped = false;
+                _commitLoopTask = Task.Run(CommitLoopAsync);
+            }
+        }
+
+        /// <summary>
+        /// 请求一次提交，**不等待落库**。多次请求会被合并成一次提交。
+        /// <para>
+        /// 需要「落库后才继续」的场景不要用这个再自己等 —— 那会把等待带回调用方线程；
+        /// 关服走 <see cref="StopCommitLoopAsync"/> + <see cref="CommitAllImmediately"/>。
+        /// </para>
+        /// </summary>
+        public void RequestCommit()
+        {
+            if (_commitLoopStopped)
+                return;
+
+            try
+            {
+                _commitSignal.Release();
+            }
+            catch (SemaphoreFullException)
+            {
+                // 已经有一个待处理的提交请求，合并掉即可
+            }
+            catch (ObjectDisposedException)
+            {
+                // 正在停止
+            }
+        }
+
+        private async Task CommitLoopAsync()
+        {
+            var token = _commitCts.Token;
+            while (!token.IsCancellationRequested)
+            {
+                try
+                {
+                    await _commitSignal.WaitAsync(token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
+
+                // 合并期间进来的请求：信号量容量为 1，这里主动清空多余计数
+                while (_commitSignal.CurrentCount > 0)
+                {
+                    try
+                    {
+                        await _commitSignal.WaitAsync(0, token).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        break;
+                    }
+                }
+
+                try
+                {
+                    await CommitAllImmediately().ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "后台提交失败");
+                }
+            }
+        }
+
+        /// <summary>停止后台提交循环，并等待在途提交完成</summary>
+        public async Task StopCommitLoopAsync()
+        {
+            Task? loopTask;
+            lock (_commitStateLock)
+            {
+                _commitLoopStopped = true;
+                loopTask = _commitLoopTask;
+            }
+
+            if (loopTask == null)
+                return;
+
+            _commitCts.Cancel();
+
+            try
+            {
+                await loopTask.ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                // 正常取消
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "停止后台提交循环时出错");
+            }
         }
 
         public async Task CommitAllImmediately()

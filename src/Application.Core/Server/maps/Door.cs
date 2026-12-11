@@ -58,7 +58,7 @@ public class Door
 
     public static async Task<(int State, Door? Door)> TryCreateDoor(Player chr, Point areaPos)
     {
-        var townMap = await chr.MapModel.getReturnMap();
+        var townMap = chr.MapModel.getReturnMap();
         if (!CanDeployDoor(chr.MapModel, areaPos))
         {
             return (-2, null);
@@ -123,7 +123,7 @@ public class Door
         //}
     }
 
-    public static async Task attemptRemoveDoor(Player owner)
+    public static Task attemptRemoveDoor(Player owner)
     {
         var destroyDoor = owner.getPlayerDoor();
         if (destroyDoor != null)
@@ -137,13 +137,16 @@ public class Door
             }
             else
             {
-                await owner.Client.CurrentServer.Send(new InvokeRemoveDoorCommand(owner.Id));
+                // 地图 → 频道是向上调用：只投递，不能等待
+                owner.Client.CurrentServer.Post(new InvokeRemoveDoorCommand(owner.Id));
             }
         }
         else
         {
-            await owner.Client.CurrentServer.Send(new RequestRemoveDoorCommand(owner.Id));
+            owner.Client.CurrentServer.Post(new RequestRemoveDoorCommand(owner.Id));
         }
+
+        return Task.CompletedTask;
     }
 
     private IPortal? getTownDoorPortal(int doorid)

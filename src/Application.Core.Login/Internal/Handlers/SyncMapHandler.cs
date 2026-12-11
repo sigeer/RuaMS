@@ -13,7 +13,8 @@ namespace Application.Core.Login.Internal.Handlers
 
         protected override Task HandleMessage(ProtoModel.MapBatchSyncProto message)
         {
-            return _server.CharacterManager.BatchUpdateMap(message.List.ToList());
+            // 不再 ToList：直接传 RepeatedField（IReadOnlyList），省掉每批一次列表拷贝
+            return _server.CharacterManager.BatchUpdateMap(message.List);
         }
 
         protected override ProtoModel.MapBatchSyncProto Parse(ByteString content) => ProtoModel.MapBatchSyncProto.Parser.ParseFrom(content);

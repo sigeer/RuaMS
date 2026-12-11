@@ -65,7 +65,18 @@ namespace Application.Core.Login.ServerData
                 return _dataSource.TryRemove(teamId, out _);
             return false;
         }
-        public async Task UpdateParty(int partyid, PartyOperation operation, int fromId, int toId, int reason = 0)
+        /// <summary>
+        /// 队伍变更（加入/离开/踢出/转让/解散等）。
+        /// <para>
+        /// 结果码回给**发起者**（一元响应）；成功时仍然把最新队伍状态推给**全体成员**，
+        /// 因为其他成员可能分布在别的频道，发起者的 RPC 通道发不到他们。
+        /// </para>
+        /// <para>
+        /// 旧实现把成功结果也一并推给 `party.GetMembers() + [fromId, toId]`，
+        /// 于是发起者会收到两份（推送一份 + 自己那次调用没有任何返回）；现在发起者直接用返回值。
+        /// </para>
+        /// </summary>
+        public async Task<ProtoService.UpdateTeamResponse> UpdateParty(int partyid, PartyOperation operation, int fromId, int toId, int reason = 0)
         {
             var response = new ProtoService.UpdateTeamResponse()
             {
@@ -83,11 +94,8 @@ namespace Application.Core.Login.ServerData
             var party = GetTeamModel(partyid);
             if (party == null)
             {
-                errorCode = UpdateTeamCheckResult.TeamNotExsited;
-                response.Code = (int)errorCode;
-
-                await SendError(response);
-                return;
+                response.Code = (int)UpdateTeamCheckResult.TeamNotExsited;
+                return response;
             }
 
             var chrFrom = fromId > 0 ? _server.CharacterManager.FindPlayerById(fromId) : null;
@@ -135,17 +143,13 @@ namespace Application.Core.Login.ServerData
             {
                 response.Team = MapTeamDto(party);
                 response.TargetName = chrTo!.Character.Name;
+
+                // 成功才广播给全体成员（他们可能在别的频道，必须走推送）
                 await _server.Transport.SendMessageN(ChannelRecvCode.OnTeamUpdate, response, party.GetMembers().Concat([fromId, toId]));
             }
-            else
-                await SendError(response);
-        }
 
-        async Task SendError(ProtoService.UpdateTeamResponse response)
-        {
-            var operation = (PartyOperation)response.Request.Operation;
-            if (operation != PartyOperation.SILENT_UPDATE && operation != PartyOperation.LOG_ONOFF)
-                await _server.Transport.SendMessageN(ChannelRecvCode.OnTeamUpdate, response, [response.Request.FromId]);
+            // 无论成败都返回给发起者；错误分支不再额外推一份（见 SendError 已删除）
+            return response;
         }
 
         public async Task SendTeamChatAsync(string nameFrom, string chatText)

@@ -43,45 +43,45 @@ namespace Application.Core.Login.ServerData
                 x => x.CreateTime > dayBefore30_l && x.ClaimTime == null && x.ReceiverId == receiverId);
         }
 
-        public async Task TakeDueyPackage(ProtoService.TakeDueyPackageRequest request)
+        /// <summary>
+        /// 领取包裹：校验 + 锁定，把结果直接返回给调用方。
+        /// <para>
+        /// 旧实现每个分支都 <c>SendMessageN</c> 推回频道，频道侧的推送 handler 再反向调用
+        /// <c>TakeDueyPackageCommit</c>，等于一次操作要三跳。改成一元后：
+        /// master 返回结果 → 频道就地发货 → 再一元汇报 commit。
+        /// </para>
+        /// </summary>
+        public Task<ProtoService.TakeDueyPackageResponse> TakeDueyPackage(ProtoService.TakeDueyPackageRequest request)
         {
             var res = new ProtoService.TakeDueyPackageResponse { Request = request };
             var package = FindById(request.PackageId);
             if (package == null)
             {
                 res.Code = 1;
-
-                await _server.Transport.SendMessageN(ChannelRecvCode.TakeDueyPackage, res, [request.MasterId]);
-                return;
+                return Task.FromResult(res);
             }
 
             if (package.ReceiverId != request.MasterId)
             {
                 res.Code = 2;
-
-                await _server.Transport.SendMessageN(ChannelRecvCode.TakeDueyPackage, res, [request.MasterId]);
-                return;
+                return Task.FromResult(res);
             }
 
             if (package.CreateTime.ToDateTimeOffset().AddDays(1).ToUnixTimeMilliseconds() > _server.getCurrentTime())
             {
                 res.Code = 3;
-
-                await _server.Transport.SendMessageN(ChannelRecvCode.TakeDueyPackage, res, [request.MasterId]);
-                return;
+                return Task.FromResult(res);
             }
 
             if (_lockDic.Contains(package.PackageId))
             {
                 res.Code = 1;
-
-                await _server.Transport.SendMessageN(ChannelRecvCode.TakeDueyPackage, res, [request.MasterId]);
-                return;
+                return Task.FromResult(res);
             }
 
             _lockDic.Add(package.PackageId);
             res.Package = MapToDto(package);
-            await _server.Transport.SendMessageN(ChannelRecvCode.TakeDueyPackage, res, [request.MasterId]);
+            return Task.FromResult(res);
         }
 
         ProtoModel.DueyPackageProto MapToDto(ProtoModel.DueyPackageProto dto)
@@ -104,6 +104,7 @@ namespace Application.Core.Login.ServerData
         {
             if (request.Success)
             {
+                // 结果码在这里不重要：调用方已经决定发不发货了
                 await RemovePackage(new ProtoService.RemovePackageRequest { MasterId = request.MasterId, PackageId = request.PackageId, ByReceived = true });
             }
             else
@@ -145,7 +146,7 @@ namespace Application.Core.Login.ServerData
         ProtoModel.DueyPackageProto CreateDueyPackageModel(int senderId, int reciverId, ProtoModel.ItemProto? item, int meso, bool quick, string? message)
         {
             // Q.为什么特快是提前一天？而不是让普通包裹推迟一天？
-            var time = DateTimeOffset.FromUnixTimeMilliseconds(_server.getCurrentTime());
+            var time = _server.GetCurrentTimeDateTimeOffset();
             if (quick)
                 time = time.AddDays(-1);
 
@@ -175,29 +176,40 @@ namespace Application.Core.Login.ServerData
             await _server.Transport.SendMessageN(ChannelRecvCode.CreateDueyPackage, data, [model.ReceiverId]);
         }
 
-        public async Task RemovePackage(ProtoService.RemovePackageRequest request)
+        /// <summary>
+        /// 移除/删除包裹，结果码直接返回。
+        /// 旧实现推 <c>DeleteDueyPackage</c> 给频道，改成一元后调用方直接拿 <c>Code</c> 决定是否刷新界面。
+        /// </summary>
+        public Task<ProtoService.RemovePackageResponse> RemovePackage(ProtoService.RemovePackageRequest request)
         {
             var res = new ProtoService.RemovePackageResponse { Code = 0, Request = request };
             var package = FindById(request.PackageId);
             if (package == null || package.ReceiverId != request.MasterId)
             {
                 res.Code = 1;
-                return;
+                return Task.FromResult(res);
             }
 
             package.ClaimTime = _server.GetCurrentTimeDateTimeOffset().ToTimestamp();
             SetDirty(package);
 
-            await _server.Transport.SendMessageN(ChannelRecvCode.DeleteDueyPackage, res, [request.MasterId]);
+            return Task.FromResult(res);
         }
 
-        public async Task GetPlayerDueyPackages(ProtoService.GetPlayerDueyPackageRequest request)
+        /// <summary>
+        /// 查询玩家包裹列表。
+        /// <para>
+        /// 直接返回结果给调用方（gRPC 一元响应），不再主动推送到频道。
+        /// 推送版本需要「频道发消息 → master 处理 → 流推回频道」，多一次跳转且调用方拿不到返回值。
+        /// </para>
+        /// </summary>
+        public Task<ProtoService.GetPlayerDueyPackageResponse> GetPlayerDueyPackages(ProtoService.GetPlayerDueyPackageRequest request)
         {
             var res = new ProtoService.GetPlayerDueyPackageResponse();
             res.List.AddRange(QueryByReceiver(request.ReceiverId));
             res.ReceiverId = request.ReceiverId;
 
-            await _server.Transport.SendMessageN(ChannelRecvCode.LoadDueyPackage, res, [request.ReceiverId]);
+            return Task.FromResult(res);
         }
 
         internal async Task SendDueyNotifyOnLogin(int id)

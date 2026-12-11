@@ -48,7 +48,7 @@ namespace Application.Plugin.Script.Features.PQ_WuGong
 
         public override async Task OnSetup(AbstractEventInstanceManager eim, int level, int lobbyId)
         {
-            var map = await eim.getMapInstance(EntryMap);
+            var map = eim.getMapInstance(EntryMap);
             await map.killAllMonsters();
 
             // 按难度缩放后召唤，坐标与 JS 一致

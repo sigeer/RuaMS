@@ -60,6 +60,7 @@ public class Reactor : AbstractMapObject
         this.stats = stats;
         this.rid = rid;
         this.alive = true;
+        this.shouldCollect = true;
     }
 
     public void setShouldCollect(bool collect)
@@ -524,5 +525,12 @@ public class Reactor : AbstractMapObject
         }
 
         return base.GetVisionTypeForPlayer(chr);
+    }
+
+    public override void Mount(IMap map)
+    {
+        base.Mount(map);
+
+        _ = resetReactorActions(0);
     }
 }

@@ -20,6 +20,6 @@ public class IgnoreCommand : CommandBase
             return;
         }
 
-        _autoBanManager.ToggleIgnore(c.OnlinedCharacter, paramsValue[0]);
+        await _autoBanManager.ToggleIgnore(c.OnlinedCharacter, paramsValue[0]);
     }
 }

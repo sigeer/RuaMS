@@ -66,6 +66,8 @@ namespace Application.Core.Channel
 
         readonly Lazy<DataService> _dataService;
         public DataService DataService => _dataService.Value;
+        readonly Lazy<CashShopManager> _cashShopManager;
+        public CashShopManager CashShopManager => _cashShopManager.Value;
         readonly Lazy<IPlayerNPCService> _playerNPCService;
         public IPlayerNPCService PlayerNPCService => _playerNPCService.Value;
         readonly Lazy<IMarriageService> _marriageService;
@@ -73,6 +75,8 @@ namespace Application.Core.Channel
 
         readonly Lazy<ItemService> _itemService;
         public ItemService ItemService => _itemService.Value;
+        readonly Lazy<MTSManager> _mtsManager;
+        public MTSManager MTSManager => _mtsManager.Value;
         readonly Lazy<PlayerShopService> _playerShopService;
         public PlayerShopService PlayerShopService => _playerShopService.Value;
         readonly Lazy<MonitorManager> _monitorManager;
@@ -169,8 +173,10 @@ namespace Application.Core.Channel
             _chatRoomService = new Lazy<ChatRoomService>(() => ServiceProvider.GetRequiredService<ChatRoomService>());
             _newYearService = new(() => ServiceProvider.GetRequiredService<NewYearCardService>());
             _dataService = new(() => ServiceProvider.GetRequiredService<DataService>());
+            _cashShopManager = new(() => ServiceProvider.GetRequiredService<CashShopManager>());
             _playerNPCService = new(() => ServiceProvider.GetRequiredService<IPlayerNPCService>());
             _itemService = new(() => ServiceProvider.GetRequiredService<ItemService>());
+            _mtsManager = new(() => ServiceProvider.GetRequiredService<MTSManager>());
             _playerShopService = new(() => ServiceProvider.GetRequiredService<PlayerShopService>());
             _remoteCallService = new(() => ServiceProvider.GetRequiredService<CrossServerCallbackService>());
             _itemDistributeService = new(() => ServiceProvider.GetRequiredService<IItemDistributeService>());
@@ -182,7 +188,7 @@ namespace Application.Core.Channel
             PluginManager = new(this);
 
             _messageDispatcher = new(() => new(this));
-            CommandLoop = new(this);
+            CommandLoop = new(this, ownerLevel: 0, enforceDirection: true);
         }
 
         #region 时间
@@ -259,6 +265,12 @@ namespace Application.Core.Channel
                 {
                     await server.Shutdown(delaySeconds);
                 }
+
+                // 停止前排空批量同步队列：刷出现在是可等待的，不排空会把最后一批
+                // 角色 / 地图快照直接丢掉（transport 此时仍然可用，CompleteChannelShutdown 还没发）
+                await BatchSyncPlayerManager.DisposeAsync();
+                await BatchSynMapManager.DisposeAsync();
+
                 await PluginManager.DisposeAsync();
 
                 await TimerManager.Stop();
@@ -455,9 +467,9 @@ namespace Application.Core.Channel
         }
 
 
-        public AccountLoginStatus UpdateAccountState(int accId, sbyte state)
+        public async Task<AccountLoginStatus> UpdateAccountState(int accId, sbyte state)
         {
-            return Transport.UpdateAccountState(accId, state);
+            return await Transport.UpdateAccountState(accId, state);
         }
 
         public void SetCharacteridInTransition(string v, int cid)
@@ -568,13 +580,20 @@ namespace Application.Core.Channel
 
         public Task Send(Action<WorldChannelServer> action) => Send(new NodeDelegateCommand(action));
 
+        public void Post(ICommand command) => CommandLoop.Post(command);
+
+        public void Post(Func<WorldChannelServer, Task> action) => CommandLoop.Post(new AsyncNodeDelegateCommand(action));
+
+        public void Post(Action<WorldChannelServer> action) => CommandLoop.Post(new NodeDelegateCommand(action));
+
         public async Task OnTick(long now)
         {
             await Send(new NodeTickCommand(w =>
             {
                 foreach (var item in w.Servers.Values)
                 {
-                    item.OnTick(now);
+                    // 只投递，不等待：慢频道/慢地图不拖住 node 循环
+                    item.PostTick(now);
                 }
             }));
 

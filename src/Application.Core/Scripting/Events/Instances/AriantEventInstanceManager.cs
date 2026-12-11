@@ -104,7 +104,7 @@ namespace Application.Core.scripting.Events.Instances
             }
 
             runnerups.Remove(firstTop);
-            if (isUnfairMatch(firstTop, secondTop, ((await getInstanceMap(EventManager.EntryMap))?.getDroppedItemsCountById(ItemId.ARPQ_SPIRIT_JEWEL) ?? 0) + lostShards, runnerups))
+            if (isUnfairMatch(firstTop, secondTop, (getInstanceMap(EventManager.EntryMap)?.getDroppedItemsCountById(ItemId.ARPQ_SPIRIT_JEWEL) ?? 0) + lostShards, runnerups))
             {
                 rewardTier.AddOrUpdate(winner!, 1);
             }

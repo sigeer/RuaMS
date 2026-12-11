@@ -117,7 +117,7 @@ namespace Application.Plugin.Script.Features.CWKPQ
             eim.setIntProperty("glpq_s", 0);
 
 
-            var map400 = await eim.getInstanceMap(610030400);
+            var map400 = eim.getInstanceMap(610030400);
             if (map400 != null)
             {
                 GenerateMapReactors(map400);
@@ -129,7 +129,7 @@ namespace Application.Plugin.Script.Features.CWKPQ
             // 弓手房 610030540 的 5 只守卫者（JS 坐标见下）
             int[] posX = [944, 401, 28, -332, -855];
             int[] posY = [-204, -384, -504, -384, -204];
-            var archerMap = await eim.getInstanceMap(610030540);
+            var archerMap = eim.getInstanceMap(610030540);
             if (archerMap != null)
             {
                 for (var z = 0; z < posX.Length; z++)
@@ -216,7 +216,7 @@ namespace Application.Plugin.Script.Features.CWKPQ
 
         static async Task SpawnGuardians(AbstractEventInstanceManager eim)
         {
-            var map = await eim.getInstanceMap(ENTRY_MAP);
+            var map = eim.getInstanceMap(ENTRY_MAP);
             if (map == null || map.countPlayers() <= 0)
                 return;
 
@@ -233,7 +233,7 @@ namespace Application.Plugin.Script.Features.CWKPQ
         {
             await eim.Pink(ClientMessage.Expedition_EnterMap, chr.Name);
 
-            var map = await eim.getInstanceMap(ENTRY_MAP + eim.getIntProperty("current_instance") * 100);
+            var map = eim.getInstanceMap(ENTRY_MAP + eim.getIntProperty("current_instance") * 100);
             if (map == null)
                 return;
 

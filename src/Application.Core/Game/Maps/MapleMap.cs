@@ -177,7 +177,7 @@ public class MapleMap : IMap, INamedInstance
         IsLargeMap = mapArea.Width >= ChannelServer.NodeService.NodeConfig.SystemConfig.ClientWidth * 2
             || mapArea.Height >= ChannelServer.NodeService.NodeConfig.SystemConfig.ClientHeight * 2;
 
-        CommandLoop = new CommandLoop<IMap>(this);
+        CommandLoop = new CommandLoop<IMap>(this, ownerLevel: 2, enforceDirection: true);
         CommandLoop.Start();
     }
 
@@ -214,19 +214,19 @@ public class MapleMap : IMap, INamedInstance
         return ChannelServer;
     }
 
-    public async Task<IMap> getReturnMap()
+    public IMap getReturnMap()
     {
         if (SourceTemplate.ReturnMap == MapId.NONE)
         {
             return this;
         }
-        return await getChannelServer().getMapFactory().getMap(SourceTemplate.ReturnMap);
+        return getChannelServer().getMapFactory().getMap(SourceTemplate.ReturnMap);
     }
 
     public int getReturnMapId() => SourceTemplate.ReturnMap;
-    public async Task<IMap> getForcedReturnMap()
+    public IMap getForcedReturnMap()
     {
-        return await getChannelServer().getMapFactory().getMap(SourceTemplate.ForcedReturn);
+        return getChannelServer().getMapFactory().getMap(SourceTemplate.ForcedReturn);
     }
 
     public int getForcedReturnId() => SourceTemplate.ForcedReturn;
@@ -237,7 +237,11 @@ public class MapleMap : IMap, INamedInstance
     }
 
 
-    async Task<bool> addMapObject(IMapObject mapobject, bool allocateMabObjectId = true)
+    /// <summary>
+    /// 同步挂载：分配 oid、入表并完成对象自身的同步初始化。
+    /// 不发包、不通知插件，可在无玩家的地图加载期间调用。
+    /// </summary>
+    public bool AddMapObjectCore(IMapObject mapobject, bool allocateMabObjectId = true)
     {
         if (allocateMabObjectId)
         {
@@ -263,7 +267,7 @@ public class MapleMap : IMap, INamedInstance
                 spawnedMonstersOnMap.incrementAndGet();
             }
 
-            await mapobject.OnMounted(this);
+            mapobject.Mount(this);
 
             return true;
         }
@@ -272,31 +276,10 @@ public class MapleMap : IMap, INamedInstance
 
     public async Task<bool> AddMapObject(IMapObject mapobject, Func<IChannelClient, Task>? packetbakery, bool allocateMabObjectId = true)
     {
-        if (await addMapObject(mapobject, allocateMabObjectId))
+        if (AddMapObjectCore(mapobject, allocateMabObjectId))
         {
-            int exceptPlayerId = -1;
-            if (mapobject is Player p)
-            {
-                exceptPlayerId = p.Id;
-            }
-
-            // 向地图中的玩家渲染新增的地图对象
-            foreach (Player chr in getAllPlayers())
-            {
-                if (chr.Id == exceptPlayerId)
-                {
-                    continue;
-                }
-
-                var (_, newVision) = RegisterPlayerVisibleObject(chr, mapobject);
-                if (newVision >= mapobject.LifeScopeLevel)
-                {
-                    if (packetbakery != null)
-                    {
-                        await packetbakery.Invoke(chr.Client);
-                    }
-                }
-            }
+            await mapobject.OnMapObjectEnterFieldBroadcast(packetbakery);
+            await ChannelServer.NodeService.PluginManager.OnMapObjectEnterField(this, mapobject);
             return true;
         }
 
@@ -500,20 +483,26 @@ public class MapleMap : IMap, INamedInstance
 
     public Task broadcastHorntailVictory()
     {
-        return ChannelServer.NodeActor.Send(s =>
+        // 地图 → node 是向上调用：只投递
+        ChannelServer.NodeActor.Post(s =>
         {
             s.SendDropMessage(6, "[Victory] To the crew that have finally conquered Horned Tail after numerous attempts, I salute thee! You are the true heroes of Leafre!!", false);
         });
+
+        return Task.CompletedTask;
     }
 
 
     public Task broadcastPinkBeanVictory(int channel)
     {
-        return ChannelServer.NodeActor.Send(s =>
+        // 地图 → node 是向上调用：只投递
+        ChannelServer.NodeActor.Post(s =>
         {
             s.SendDropMessage(6,
                 "[Victory] In a swift stroke of sorts, the crew that has attempted Pink Bean at channel " + channel + " has ultimately defeated it. The Temple of Time shines radiantly once again, the day finally coming back, as the crew that managed to finally conquer it returns victoriously from the battlefield!!", false);
         });
+
+        return Task.CompletedTask;
     }
 
     async Task<bool> TryRemoveMapMonsterObject(Monster monster, Packet p)
@@ -995,20 +984,11 @@ public class MapleMap : IMap, INamedInstance
     /// <param name="rawList">候选刷新点</param>
     /// <param name="messageCategory">刷新公告所在的文案类别</param>
     /// <param name="spawnMessage">刷新公告的文案键</param>
-    public async Task SetupAreaBoss(string name, int bossId, int mobTime, List<RandomPoint> rawList, string messageCategory, string spawnMessage)
+    public void SetupAreaBoss(string name, int bossId, int mobTime, List<RandomPoint> rawList, string messageCategory, string spawnMessage)
     {
-        if (_bossSp.TryGetValue(name, out var sp))
-        {
-            if (sp.shouldForceSpawn())
-            {
-                await sp.SpawnMonster();
-            }
-            return;
-        }
-
-        sp = new AreaBossSpawnPoint(name, this, bossId, rawList, mobTime, SourceTemplate.CreateMobInterval, messageCategory, spawnMessage);
-        _bossSp[name] = sp;
-        await sp.SpawnMonster();
+        _bossSp.TryAdd(name, 
+            new AreaBossSpawnPoint(name, this, bossId, rawList, mobTime, SourceTemplate.CreateMobInterval, messageCategory, spawnMessage)
+        );
     }
 
     public void ClearAreaBoss(string name)
@@ -1144,12 +1124,14 @@ public class MapleMap : IMap, INamedInstance
         monster.changeDifficulty(difficulty, isPq);
         await AddMapObject(monster, c => c.SendPacket(PacketCreator.spawnMonster(monster, true)));
 
-        EventInstanceManager?.registerMonster(monster);
+        if (EventInstanceManager != null)
+        {
+            EventInstanceManager.registerMonster(monster);
+            await EventInstanceManager.EventManager.Template.OnMobSpawned(EventInstanceManager, monster);
+        }
 
         await monster.aggroUpdateController();
         await updateBossSpawn(monster);
-
-        await SetMonsterInfo(monster);
 
         XiGuai?.ApplyMonster(monster);
 
@@ -1744,6 +1726,16 @@ public class MapleMap : IMap, INamedInstance
         return aggroMonitor;
     }
 
+
+    public SpawnPoint AddMonsterSpawnCore(int mobId, Point pos, int cy, int f, int fh, int rx0, int rx1, int mobTime, bool hide, int team)
+    {
+        Point newpos = calcPointBelow(pos)!.Value;
+        newpos.Y -= 1;
+        SpawnPoint sp = new SpawnPoint(this, mobId, pos, cy, f, fh, rx0, rx1, hide, team, mobTime, SourceTemplate.CreateMobInterval);
+        monsterSpawn.Add(sp);
+        return sp;
+    }
+
     /**
      * it's threadsafe, gtfo :D
      *
@@ -1752,10 +1744,7 @@ public class MapleMap : IMap, INamedInstance
      */
     public async Task addMonsterSpawn(int mobId, Point pos, int cy, int f, int fh, int rx0, int rx1, int mobTime, bool hide, int team)
     {
-        Point newpos = calcPointBelow(pos)!.Value;
-        newpos.Y -= 1;
-        SpawnPoint sp = new SpawnPoint(this, mobId, pos, cy, f, fh, rx0, rx1, hide, team, mobTime, SourceTemplate.CreateMobInterval);
-        monsterSpawn.Add(sp);
+        SpawnPoint sp = AddMonsterSpawnCore(mobId, pos, cy, f, fh, rx0, rx1, mobTime, hide, team);
 
         if (sp.shouldSpawn() || sp.CanInitialSpawn)
         {
@@ -2099,55 +2088,84 @@ public class MapleMap : IMap, INamedInstance
 
     public long RespawnInterval { get; set; } = YamlConfig.config.server.RESPAWN_INTERVAL;
     long RespawnNext;
+    readonly TickCoalescer _tickCoalescer = new();
 
-    public async Task OnTick(long now)
+    public Task OnTick(long now)
     {
-        if (this.IsAvailable())
+        if (!this.IsAvailable())
+            return Task.CompletedTask;
+
+        if (_tickCoalescer.Request(now))
+            PostTickCommand();
+        else
+            GameMetrics.TickCoalesced(InstanceName);
+
+        return Task.CompletedTask;
+    }
+
+    void PostTickCommand()
+    {
+        Post(new MapTickCommand(_ => RunTick()));
+    }
+
+    async Task RunTick()
+    {
+        try
         {
-            await Send(new MapTickCommand(async m =>
-            {
-                if (RespawnNext <= now)
-                {
-                    await respawn();
-
-                    RespawnNext = now + RespawnInterval;
-                }
-
-                foreach (var item in getMapObjects())
-                {
-                    if (item is ITickable tickable)
-                    {
-                        await tickable.OnTick(now);
-
-                        if (tickable.Status == TickableStatus.Remove)
-                        {
-                            if (item is Kite || item is Mist)
-                            {
-                                await RemoveMapObject(item, chr => item.sendDestroyData(chr.Client));
-                            }
-
-                            else if (item is MapItem mapItem)
-                            {
-                                await makeDisappearItemFromMap(mapItem);
-                            }
-                        }
-                    }
-                }
-
-                if (MapEffect != null)
-                {
-                    await MapEffect.OnTick(now);
-
-                    if (MapEffect.Status == TickableStatus.Remove)
-                    {
-                        await BroadcastAll(chr => chr.SendPacket(MapEffect.makeDestroyData()));
-                        MapEffect = null;
-                    }
-                }
-
-                await aggroMonitor.OnTick(now);
-            }));
+            // 用执行时收到的最新时间，避免慢 tick 拿着投递时刻的旧时间去跑
+            var now = _tickCoalescer.Take();
+            if (now != TickCoalescer.NoPending)
+                await TickCore(now);
         }
+        finally
+        {
+            // 解除「已有命令」标记；执行期间到达的 tick 不补投，由下一次定时 tick 覆盖
+            _tickCoalescer.Complete();
+        }
+    }
+
+    private async Task TickCore(long now)
+    {
+        if (RespawnNext <= now)
+        {
+            await respawn();
+
+            RespawnNext = now + RespawnInterval;
+        }
+
+        foreach (var item in getMapObjects())
+        {
+            if (item is ITickable tickable)
+            {
+                await tickable.OnTick(now);
+
+                if (tickable.Status == TickableStatus.Remove)
+                {
+                    if (item is Kite || item is Mist)
+                    {
+                        await RemoveMapObject(item, chr => item.sendDestroyData(chr.Client));
+                    }
+
+                    else if (item is MapItem mapItem)
+                    {
+                        await makeDisappearItemFromMap(mapItem);
+                    }
+                }
+            }
+        }
+
+        if (MapEffect != null)
+        {
+            await MapEffect.OnTick(now);
+
+            if (MapEffect.Status == TickableStatus.Remove)
+            {
+                await BroadcastAll(chr => chr.SendPacket(MapEffect.makeDestroyData()));
+                MapEffect = null;
+            }
+        }
+
+        await aggroMonitor.OnTick(now);
     }
 
     public int getHPDec() => SourceTemplate.DecHP;
@@ -2400,11 +2418,6 @@ public class MapleMap : IMap, INamedInstance
                 await this.Pink(ClientMessage.Map_Ownership_Free);
             }
         }
-    }
-
-    protected virtual Task SetMonsterInfo(Monster monster)
-    {
-        return Task.CompletedTask;
     }
 
     public bool isCPQMap()
@@ -2788,7 +2801,7 @@ public class MapleMap : IMap, INamedInstance
         return _chrVisibleMapObjects.GetValueOrDefault(player)?.GetValueOrDefault(mapObj) ?? VisionType.OutofVision;
     }
 
-    (VisionType OldVision, VisionType NewVision) RegisterPlayerVisibleObject(Player chr, IMapObject mapObj)
+    public (VisionType OldVision, VisionType NewVision) RegisterPlayerVisibleObject(Player chr, IMapObject mapObj)
     {
         var newVision = mapObj.GetVisionTypeForPlayer(chr);
         var oldVision = VisionType.Invisible;
@@ -2985,12 +2998,18 @@ public class MapleMap : IMap, INamedInstance
 
     public Task Send(Func<IMap, Task> action) => Send(new AsyncMapDelegateCommand(action));
 
+    public void Post(ICommand command) => CommandLoop.Post(command);
+
+    public void Post(Action<IMap> action) => CommandLoop.Post(new MapDelegateCommand(action));
+
+    public void Post(Func<IMap, Task> action) => CommandLoop.Post(new AsyncMapDelegateCommand(action));
+
     public async Task Reload(Point? pos = null)
     {
         var mapManager = EventInstanceManager?.getMapFactory() ?? ChannelServer.getMapFactory();
         var characters = getAllPlayers();
 
-        var newMap = await mapManager.LoadMapAsync(Id);
+        var newMap = mapManager.LoadMap(Id);
         foreach (var chr in characters)
         {
             var toPos = pos.HasValue ? pos.Value : chr.getPosition();
@@ -3001,7 +3020,7 @@ public class MapleMap : IMap, INamedInstance
                 await chr.Notice(ClientMessage.ReloadMapCommand_Message1);
             }
         }
-        await mapManager.RegisterMap(newMap);
+        mapManager.RegisterMap(newMap);
         await newMap.respawn();
     }
 }

@@ -66,7 +66,7 @@ namespace Application.Plugin.Script.Features.Quest
             if (await AskYesNo(this.GetTalkMessage(ScriptMessage.Puppet_AheadAwaits)))
             {
                 // 925020010？
-                if ((await getMap(910510202)).getAllPlayers().Count > 0)
+                if (getMap(910510202).getAllPlayers().Count > 0)
                 {
                     await SayOK(this.GetTalkMessage(ScriptMessage.Puppet_SomeoneAlready));
                 }

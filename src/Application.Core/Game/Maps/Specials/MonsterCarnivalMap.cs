@@ -271,32 +271,6 @@ namespace Application.Core.Game.Maps.Specials
             return mobsToSpawn;
         }
 
-        protected override async Task SetMonsterInfo(Monster monster)
-        {
-            if ((monster.getTeam() == 1 || monster.getTeam() == 0) && (isCPQMap() || isCPQMap2()))
-            {
-                List<MCSkill>? teamS = null;
-                if (monster.getTeam() == 0)
-                {
-                    teamS = redTeamBuffs;
-                }
-                else if (monster.getTeam() == 1)
-                {
-                    teamS = blueTeamBuffs;
-                }
-                if (teamS != null)
-                {
-                    foreach (MCSkill skil in teamS)
-                    {
-                        if (skil != null)
-                        {
-                            await skil.getSkill()!.applyEffect(null, monster, false, null);
-                        }
-                    }
-                }
-            }
-        }
-
         public int GetInitPortal(sbyte team)
         {
             if (isPurpleCPQMap())

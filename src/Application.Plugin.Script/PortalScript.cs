@@ -319,7 +319,7 @@ namespace Application.Plugin.Script
                 return true;
             }
 
-            var map = await getClient().getChannelServer().getMapFactory().getMap(108010600 + (10 * jobtype));
+            var map = getClient().getChannelServer().getMapFactory().getMap(108010600 + (10 * jobtype));
             if (map.countPlayers() > 0)
             {
                 await this.Pink(this.GetTalkMessage(ScriptMessage.PortalScript_SomeoneElse));
@@ -386,7 +386,7 @@ namespace Application.Plugin.Script
 
             if (isQuestStarted(20611) || isQuestStarted(20612) || isQuestStarted(20613) || isQuestStarted(20614) || isQuestStarted(20615))
             {
-                var map = await getMap(913020300);
+                var map = getMap(913020300);
                 if (map.getAllPlayers().Count == 0)
                 {
                     await map.killAllMonsters();
@@ -469,7 +469,7 @@ namespace Application.Plugin.Script
                 }
                 else
                 {
-                    var map = await getWarpMap(108010702);
+                    var map = getWarpMap(108010702);
                     await map.spawnMonsterOnGroundBelow(9001013, -210, 454);
 
                     await playPortalSound();
@@ -540,7 +540,7 @@ namespace Application.Plugin.Script
             }
             if (isQuestStarted(20601) || isQuestStarted(20602) || isQuestStarted(20603) || isQuestStarted(20604) || isQuestStarted(20605))
             {
-                var map = await getMap(913010200);
+                var map = getMap(913010200);
                 if (map.getAllPlayers().Count == 0)
                 {
                     await map.killAllMonsters();
@@ -1045,7 +1045,7 @@ namespace Application.Plugin.Script
             {
                 var toMap = getPlayer().getSavedLocation("FREE_MARKET");
                 await playPortalSound();
-                await warp(toMap, await getMarketPortalId(toMap));
+                await warp(toMap, getMarketPortalId(toMap));
             }
             catch (Exception)
             {

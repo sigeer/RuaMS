@@ -38,10 +38,10 @@ namespace Application.Plugin.Script.Features.Horntail
 
             // 左右头在两张地图上，WZ 的 life 里没有，必须由事件刷出；
             // 否则 defeatedHead 恒为 0，hontale_BR 封印门永远打不开
-            var leftMap = await eim.getInstanceMap(240060000);
+            var leftMap = eim.getInstanceMap(240060000);
             await leftMap.spawnMonsterOnGroundBelow(LifeFactory.Instance.GetMonsterTrust(8810000), new System.Drawing.Point(960, 120));
 
-            var rightMap = await eim.getInstanceMap(240060100);
+            var rightMap = eim.getInstanceMap(240060100);
             await rightMap.spawnMonsterOnGroundBelow(LifeFactory.Instance.GetMonsterTrust(8810001), new System.Drawing.Point(-420, 120));
 
             await base.OnSetup(eim, level, lobbyId);
@@ -56,7 +56,8 @@ namespace Application.Plugin.Script.Features.Horntail
                 await eim.clearPQ();
 
                 await eim.dispatchRaiseQuestMobCount(8810018, 240060200);
-                await eim.EventManager.ChannelServer.NodeActor.Send(s =>
+                // 地图 → 节点 是向上调用：只投递，不能 await
+                eim.EventManager.ChannelServer.NodeActor.Post(s =>
                 {
                     s.SendDropMessage(6,
                         "[Victory] To the crew that have finally conquered Horned Tail after numerous attempts, I salute thee! You are the true heroes of Leafre!!", false);

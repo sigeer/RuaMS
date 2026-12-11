@@ -2,7 +2,11 @@ syntax = "proto3";
 
 package ProtoService;
 
-
+// 举报：结果码只回给举报者。
+// 原本是「频道发消息 → master 写库 → 双向流把 Response 推回频道」，改成一元直接返回。
+service ReportService {
+	rpc SendReport (SendReportRequest) returns(SendReportResponse);
+}
 
 message SendReportRequest {
 	int32 masterId = 1;

@@ -1,5 +1,6 @@
 using Application.Core.Channel;
 using Application.Core.Game.Life;
+using Application.Core.Game.Trades;
 using Application.Core.Scripting.Events;
 using Application.Shared.MapObjects.Players;
 using Application.Shared.Servers;
@@ -10,6 +11,7 @@ namespace Application.Core.Game
 {
     public class OfflineClient : IChannelClient
     {
+        public static OfflineClient Default = new OfflineClient();
         public WorldChannel CurrentServer => throw new BusinessCharacterOfflineException();
         public WorldChannelServer CurrentServerContainer => throw new BusinessCharacterOfflineException();
         public ISocketServer CurrentServerBase => throw new BusinessCharacterOfflineException();
@@ -21,6 +23,8 @@ namespace Application.Core.Game
         public Player? Character => null;
 
         public Player OnlinedCharacter => throw new BusinessCharacterOfflineException();
+        public int CharacterId => 0;
+        public ITradeServer? TradeServer { get; set; }
 
         public bool IsServerTransition => throw new BusinessCharacterOfflineException();
 
@@ -135,7 +139,7 @@ namespace Application.Core.Game
             throw new BusinessCharacterOfflineException();
         }
 
-        public bool GainCharacterSlot()
+        public Task<bool> GainCharacterSlot()
         {
             throw new BusinessCharacterOfflineException();
         }
@@ -167,7 +171,12 @@ namespace Application.Core.Game
             throw new BusinessCharacterOfflineException();
         }
 
-        public Task LeaveCashShop()
+        public Task LeaveTradeServer()
+        {
+            throw new NotImplementedException();
+        }
+
+        public Task<bool> EnterTradeServer(ITradeServer tradeServer)
         {
             throw new NotImplementedException();
         }
@@ -206,7 +215,7 @@ namespace Application.Core.Game
             throw new BusinessCharacterOfflineException();
         }
 
-        public void SetCharacterOnSessionTransitionState(int cid)
+        public Task SetCharacterOnSessionTransitionState(int cid)
         {
             throw new BusinessCharacterOfflineException();
         }
@@ -261,7 +270,7 @@ namespace Application.Core.Game
 
 
 
-        bool IChannelClient.GainCharacterSlot()
+        Task<bool> IChannelClient.GainCharacterSlot()
         {
             throw new NotImplementedException();
         }
@@ -301,11 +310,6 @@ namespace Application.Core.Game
 
         public Task SendPacket(Packet p) => throw new NotImplementedException();
 
-        void IClientBase.SetCharacterOnSessionTransitionState(int cid)
-        {
-            throw new NotImplementedException();
-        }
-
 
 
         void IChannelClient.SetPlayer(Player? player)
@@ -320,6 +324,11 @@ namespace Application.Core.Game
 
 
         public Task ProcessPacket(InPacket packet)
+        {
+            throw new NotImplementedException();
+        }
+
+        public Task LeaveWorld(bool saveBuff = true)
         {
             throw new NotImplementedException();
         }

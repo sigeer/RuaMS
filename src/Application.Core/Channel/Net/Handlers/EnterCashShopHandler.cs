@@ -21,6 +21,7 @@
 
 
 
+using Application.Core.Game.Trades;
 using Application.Resources.Messages;
 using tools;
 
@@ -62,32 +63,30 @@ public class EnterCashShopHandler : ChannelHandlerBase
                 return;
             }
 
-            if (mc.getCashShop().isOpened())
+            if (mc.IsInExtraServer())
             {
                 return;
             }
 
-            await mc.SyncCharAsync(trigger: Shared.Events.SyncCharacterTrigger.EnterCashShop);
+            if (!await c.EnterTradeServer(new CashShopServer()))
+            {
+                // 没能脱离世界就别把商城界面打开，否则玩家卡在「界面已开、人还在图里」的状态
+                await c.SendPacket(PacketCreator.enableActions());
+                return;
+            }
 
-            await mc.closePlayerInteractions();
-            mc.closePartySearchInteractions();
+            // 余额、现金仓、格数、愿望单都在中心服，进商城先整体查一次
+            var cashShopManager = c.CurrentServer.NodeService.CashShopManager;
+            var cashState = cashShopManager.GetState(c);
 
-            await mc.unregisterChairBuff();
-            mc.Client.CurrentServer.NodeService.DataService.SaveBuff(mc);
-
-            await mc.Client.CurrentServer.EnterExtralWorld(mc);
-
-            await mc.CancelAllBuffs();
-            mc.cancelAllDebuffs();
-            await mc.forfeitExpirableQuests();
-
-            await mc.SendPacket(PacketCreator.openCashShop(mc.Client, false));
-            await mc.SendPacket(PacketCreator.showCashInventory(mc.Client));
-            await mc.SendPacket(PacketCreator.showGifts(mc.Client.CurrentServer.NodeService.ItemService.LoadPlayerGifts(mc)));
-            await mc.SendPacket(PacketCreator.showWishList(mc, false));
-            await mc.SendPacket(PacketCreator.showCash(mc));
-
-            mc.getCashShop().open(true);
+            await c.SendPacket(PacketCreator.openCashShop(c, false));
+            await c.SendPacket(PacketCreator.showCashInventory(c.AccountId, cashState));
+            await c.SendPacket(PacketCreator.showGifts(await cashShopManager.LoadPlayerGifts(c)));
+            await c.SendPacket(PacketCreator.showWishList(cashState.WishList, false));
+            await c.SendPacket(PacketCreator.showCash(
+                cashState.Cash?.NxCredit ?? 0,
+                cashState.Cash?.MaplePoint ?? 0,
+                cashState.Cash?.NxPrepaid ?? 0));
         });
     }
 }

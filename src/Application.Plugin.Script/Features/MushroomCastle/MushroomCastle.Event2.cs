@@ -33,7 +33,7 @@ namespace Application.Plugin.Script.Features.MushroomCastle
             eim.Level = level;
             eim.setProperty("level", level);
 
-            var map = await eim.getInstanceMap(106021601);
+            var map = eim.getInstanceMap(106021601);
             if (map != null)
             {
                 var mob = Application.Core.Server.life.LifeFactory.Instance.GetMonsterTrust(PrimeMinisterMobId);

@@ -81,14 +81,14 @@ namespace Application.Plugin.Script.Features.AmoriaPQ
 
             foreach (var mapId in new[] { 670010200, 670010300, 670010301, 670010302 })
             {
-                (await eim.getInstanceMap(mapId))?.toggleDrops();
+                eim.getInstanceMap(mapId)?.toggleDrops();
             }
 
-            (await eim.getInstanceMap(670010750))?.shuffleReactors();
-            (await eim.getInstanceMap(670010800))?.shuffleReactors();
+            eim.getInstanceMap(670010750)?.shuffleReactors();
+            eim.getInstanceMap(670010800)?.shuffleReactors();
 
             // 婚礼蛋糕 Boss
-            var map700 = await eim.getInstanceMap(670010700);
+            var map700 = eim.getInstanceMap(670010700);
             if (map700 != null)
             {
                 var mob = LifeFactory.Instance.GetMonsterTrust(9400536);

@@ -35,7 +35,7 @@ namespace Application.Plugin.Script.Features.Quest
                 await warp(normalMap);
             }
 
-            var mapObj = await getWarpMap(questMap);
+            var mapObj = getWarpMap(questMap);
             // mob已击杀，但是未对话2
             if (getQuestProgressInt(Q21733.QuestIdValue, 9300345) > 0)
             {

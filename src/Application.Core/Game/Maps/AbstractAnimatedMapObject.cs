@@ -73,8 +73,10 @@ public abstract class AbstractAnimatedMapObject : AbstractMapObject, IAnimatedMa
     /// </summary>
     /// <param name="packet"></param>
     /// <param name="exceptCId"></param>
-    public virtual async Task BroadcastMovement(Packet packet, Point pos)
+    public async Task BroadcastMovement(Packet packet, Point pos)
     {
+        // 收件人必须在同步循环里算完：可见性缓存在普通 Dictionary 上，不能放进并发任务里读
+        List<Task> sends = new();
         foreach (var mapChr in MapModel.getAllPlayers())
         {
             // 移动数据包由controller 发给服务端，再由服务端广播给其他人，所以controller不需要再发一次
@@ -85,8 +87,10 @@ public abstract class AbstractAnimatedMapObject : AbstractMapObject, IAnimatedMa
 
             if (IsVisibleForPlayer(mapChr))
             {
-                await mapChr.SendPacket(packet);
+                sends.Add(mapChr.SendPacket(packet));
             }
         }
+
+        await Task.WhenAll(sends);
     }
 }

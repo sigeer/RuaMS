@@ -60,12 +60,12 @@ namespace Application.Plugin.Script.Features.DavyJohn
             eim.setIntProperty(DavyJohnFeature.OpenedBoxesProperty, 0);
 
             // 第2关 又分3个阶段，每个阶段只刷一种怪，所以不能用自带的刷新
-            var map = await eim.getInstanceMap(DavyJohnFeature.Stage2Map);
+            var map = eim.getInstanceMap(DavyJohnFeature.Stage2Map);
             await map.killAllMonsters();
 
             // 风花房（过道）：每轮 4 只，5 轮
-            await SpawnWindflowers(await eim.getInstanceMap(DavyJohnFeature.Stage3Map));
-            await SpawnWindflowers(await eim.getInstanceMap(DavyJohnFeature.Stage4Map));
+            await SpawnWindflowers(eim.getInstanceMap(DavyJohnFeature.Stage3Map));
+            await SpawnWindflowers(eim.getInstanceMap(DavyJohnFeature.Stage4Map));
 
             await base.OnSetup(eim, level, lobbyId);
         }
@@ -92,7 +92,7 @@ namespace Application.Plugin.Script.Features.DavyJohn
             var stg = eim.getIntProperty(DavyJohnFeature.Stage2Property);
             if (stg < 3)
             {
-                var map = await eim.getInstanceMap(DavyJohnFeature.Stage2Map);
+                var map = eim.getInstanceMap(DavyJohnFeature.Stage2Map);
                 if (map != null)
                     await map.spawnAllMonsterIdFromMapSpawnList(9300114 + stg, eim.Level, true);
             }
