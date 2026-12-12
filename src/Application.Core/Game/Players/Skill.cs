@@ -65,7 +65,9 @@ namespace Application.Core.Game.Players
         /// <returns></returns>
         public StatEffect? GetPlayerSkillEffect(int skillId, bool checkJob = true)
         {
-            var skillObj = SkillFactory.GetSkillTrust(skillId);
+            var skillObj = SkillFactory.getSkill(skillId);
+            if (skillObj == null)
+                return null;
 
             if (!checkJob || JobModel.CheckSkill(skillId))
             {
