@@ -207,6 +207,7 @@ docker run -itd \
 -p 8484:8484 \
 -p 7575-7600:7575-7600 \
 -v ./logs:/app/logs \
+-v ./data:/app/data \
 --name ruams-standalone \
 sigeer/ruams-standalone
 

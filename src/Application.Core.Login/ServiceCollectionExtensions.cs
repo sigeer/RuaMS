@@ -16,6 +16,7 @@ using Application.Protos;
 using Application.Shared.Servers;
 using Application.Utility;
 using Google.Protobuf.Collections;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -168,6 +169,11 @@ namespace Application.Core.Login
 
         public static IServiceCollection AddLoginServerDI(this IServiceCollection services, string dbType, string connectString)
         {
+            if (dbType == AppSettingKeys.ConnectStr_Sqlite)
+            {
+                EnsureSqliteDirectoryExists(connectString);
+            }
+
             services.AddDbContextFactory<DBContext>(o =>
             {
                 switch (dbType)
@@ -211,6 +217,26 @@ namespace Application.Core.Login
             services.AddSingleton<IServerBootstrap, DefaultMasterBootstrap>();
             services.AddSingleton<MasterServer>();
             return services;
+        }
+
+        /// <summary>
+        /// SQLite 不会自动创建库文件所在目录，目录缺失时首次迁移会以
+        /// "SQLite Error 14: 'unable to open database file'" 失败。
+        /// 这里在注册 DbContext 前先补上目录，保证空目录/空数据卷也能直接启动。
+        /// </summary>
+        private static void EnsureSqliteDirectoryExists(string connectString)
+        {
+            var dataSource = new SqliteConnectionStringBuilder(connectString).DataSource;
+            if (string.IsNullOrWhiteSpace(dataSource) || dataSource.Equals(":memory:", StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            var directory = Path.GetDirectoryName(Path.GetFullPath(dataSource));
+            if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
         }
     }
 }

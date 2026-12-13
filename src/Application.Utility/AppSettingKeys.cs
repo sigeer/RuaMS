@@ -9,6 +9,7 @@ namespace Application.Utility
 
         public const string Database = "Database";
         public const string ConnectStr_PostgreSql = "PostgreSQL";
+        public const string ConnectStr_Sqlite = "Sqlite";
 
         public const string GrpcEndpoint = "Kestrel:Endpoints:grpc";
         public const string OpenApiEndpoint = "Kestrel:Endpoints:openapi";

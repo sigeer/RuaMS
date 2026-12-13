@@ -366,3 +366,4 @@ healthchecksdb
 
 # GitHub App credentials
 gha-creds-*.json
+/src/Application.Host/data
