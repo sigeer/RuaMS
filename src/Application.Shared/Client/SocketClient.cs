@@ -57,6 +57,13 @@ namespace Application.Shared.Client
 
         public async Task SendPacket(Packet p)
         {
+            // 连接已经关闭时绝不能再往里写：DotNetty 会把失败写放进返回的 Task，
+            // await 时抛 ClosedChannelException，并顺着调用栈冒上去
+            // （例如登出流程 releaseControlledMonsters → SendPacket），这是正常的「发不出去」，不是错误。
+            // 用 IsActive + NettyChannel.Active 双重判断，IsActive 为 false 但 channel 还活着的窗口期也能覆盖到。
+            if (!IsActive || !NettyChannel.Active)
+                return;
+
             await NettyChannel.WriteAndFlushAsync(p);
         }
         public override void ChannelActive(IChannelHandlerContext ctx)
@@ -74,8 +81,10 @@ namespace Application.Shared.Client
 
         public override void ChannelInactive(IChannelHandlerContext ctx)
         {
-            CloseSession();
+            // 先复位再 CloseSession：close 会触发登出清理，其中可能有 SendPacket，
+            // 提前置 false 才能保证那一刻不会再往死连接写包。
             IsActive = false;
+            CloseSession();
         }
 
         public abstract Task ProcessPacket(InPacket packet);

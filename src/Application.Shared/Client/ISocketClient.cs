@@ -15,6 +15,10 @@ namespace Application.Shared.Client
         string RemoteAddress { get; }
 
         DateTimeOffset LastPacket { get; }
+        /// <summary>
+        /// Netty 连接是否仍可用。<see cref="SendPacket"/> 在它为 false 时直接丢弃包，不会抛异常。
+        /// </summary>
+        bool IsActive { get; }
         void PongReceived();
         Task ProcessPacket(InPacket packet);
         Task SendPacket(Packet p);
