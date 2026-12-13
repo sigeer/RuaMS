@@ -150,6 +150,39 @@ public Task<T> Send<T>(Func<MasterServer, Task<T>> action, string? name = null)
 **判断口诀**：`NodeActor` / 祖先方向的调用一律 `Post`；需要返回值或顺序保证的，说明层级判断错了，
 应该在**祖先**侧发起向下 `Send`，而不是让后代等祖先。
 
+### 4.2 会等待玩家回包的逻辑必须脱离命令循环
+
+玩家上行包由 `ChannelClient.ChannelRead0` 投递到**所在地图的命令循环**（`MapModel.Post`），
+因此「脚本对话等待玩家点下一步」是**在循环里等一个也排在该循环里的命令**，直接 `await` 必然自锁：
+
+```
+地图循环 ──await──▶ 脚本 SayNext ──await──▶ 玩家回包(NPC_TALK_MORE) ──Post──▶ 地图循环  ← 永远轮不到
+```
+
+症状是对话第一步之后整张地图卡死（连地图 tick、怪物都停）。所有「发起后要等玩家回包」的入口
+都必须用 `ActorDetach`（`Application.Utility.Pipeline`）脱离循环执行，而不是 `await`：
+
+- NPC 对话：`NPCTalkHandler` → `StartNpcConversation`
+- 任务对话：`QuestActionHandler`（case 4/5）→ `ProcessQuestConversation`
+- 道具脚本：`ScriptedItemHandler` / 拾取 `runOnPickup` → `PluginManager.ItemScript`
+- 传送门脚本：`GenericPortal.enterPortal` → `PluginManager.EnterPortal`（脚本可能弹对话）
+- 临时对话：`TempConversation.CreateScope`（GM 命令菜单、`Player.Dialog`）
+- 回包本身：`NPCMoreTalkHandler` → `MoreNpcConversation`（`Response` 写入容量 1 的通道，阻塞会堵死循环）
+
+`ActorDetach.Start` 与裸 `_ =` 的区别：
+
+1. **同步前缀仍在调用线程上跑**到第一个未完成的 `await`，所以「占锁 / 判重」
+   （如 `c.NPCConversationManager = talk`）依旧由循环串行保护，不会两个对话同时通过检查；
+2. 启动前把 `ActorContext` 置空，脱离出去的续体不再被判定为「循环内」——
+   否则它对同一所有者的 `Send` 会就地执行，绕过串行化；
+3. 异常不外抛，只记日志。
+
+因此被脱离的方法**不应把「对话已结束」当作返回值语义**：需要结果的操作写在脚本/委托内部；
+`PluginManager.EnterPortal` 因无法同步得知是否传送，返回 `false` 让调用方立即 `enableActions`。
+
+> 回归：`test/ServiceTest/Infrastructure/Pipeline/ActorDetachTests.cs` 锁住「同步前缀在调用线程、
+> 续体不再看到循环帧、对话不阻塞循环、异常不外抛」四条行为。
+
 ---
 
 ## 5. 登出链路的完整顺序保证
@@ -349,6 +382,7 @@ await ctx.Node.Transport.BatchSyncPlayer(list, _saveDB);
 - [ ] 这个 `Task` 有没有被 `Action` / `_ =` 丢掉？（§6.2 就是这么产生竞态的）
 - [ ] 是否在命令循环内部调用了 `Send`？（会抛重入异常）
 - [ ] 是否从后代（地图 L2 / 频道 L1）`await Send` 了祖先（频道 / 节点 L0）？（§4.1，必须改 `Post`）
+- [ ] 新增的「等待玩家回包」的入口（对话/脚本/弹窗）是否用了 `ActorDetach` 而不是 `await`？（§4.2）
 - [ ] 是否新增了 `Send(xxx, name)` 重载而没补非泛型版？（§3 规则 2）
 - [ ] 单进程模式是否也走同一条路径？（§6.1）
 - [ ] 这条写操作会与命令循环并发吗？会 → 需要自己的线程安全保证（§4 表格）

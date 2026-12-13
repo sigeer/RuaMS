@@ -20,6 +20,8 @@
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+using Application.Utility.Pipeline;
+
 namespace Application.Core.Channel.Net.Handlers;
 
 /**
@@ -38,12 +40,20 @@ public class NPCMoreTalkHandler : ChannelHandlerBase
                 string returnText = p.readString();
                 if (c.NPCConversationManager != null)
                 {
-                    await c.CurrentServer.NodeService.PluginManager.MoreNpcConversation(c, action, lastMsg, -1, returnText);
+                    // Response 写入的是容量为 1 的通道；若脚本尚未读走上一条，
+                    // 在这里 await 会把整条地图命令循环堵死。投递后立即返回。
+                    ActorDetach.Forget(
+                        () => c.CurrentServer.NodeService.PluginManager.MoreNpcConversation(c, action, lastMsg, -1, returnText),
+                        "MoreNpcConversation");
                 }
             }
             else
             {
-                c.NPCConversationManager?.DisposeAsync();
+                // 关闭对话只发包/刷任务更新，不等待玩家输入，直接在当前循环内完成即可。
+                if (c.NPCConversationManager != null)
+                {
+                    await c.NPCConversationManager.DisposeAsync();
+                }
             }
         }
         else
@@ -65,7 +75,9 @@ public class NPCMoreTalkHandler : ChannelHandlerBase
             if (c.NPCConversationManager != null)
             {
                 // c.CurrentServer.NPCScriptManager.action(c, action, lastMsg, selection);
-                await c.CurrentServer.NodeService.PluginManager.MoreNpcConversation(c, action, lastMsg, selection);
+                ActorDetach.Forget(
+                    () => c.CurrentServer.NodeService.PluginManager.MoreNpcConversation(c, action, lastMsg, selection),
+                    "MoreNpcConversation");
             }
         }
     }

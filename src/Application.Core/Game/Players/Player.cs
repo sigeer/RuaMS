@@ -8,6 +8,7 @@ using Application.Core.Server.events;
 using Application.Shared.Battle.Skills;
 using Application.Shared.Objects;
 using Application.Utility.Performance;
+using Application.Utility.Pipeline;
 using Application.Utility.Tickables;
 using client;
 using client.autoban;
@@ -159,14 +160,21 @@ namespace Application.Core.Game.Players
             }
         }
 
-        public async Task OpenNpc(int npcId, string? customeScript = null)
+        public Task OpenNpc(int npcId, string? customeScript = null)
         {
             var script = customeScript ?? Client.CurrentServer.GetNpcScript(npcId);
             if (script != null)
             {
                 var npcObj = MapModel.getNPCById(npcId);
-                _ = Client.CurrentServer.NodeService.PluginManager.StartNpcConversation(Client, npcId, npcObj, script);
+
+                // 对话会 await 玩家回包；调用方（脚本/命令）通常在命令循环里，
+                // 必须脱离循环，否则回包命令永远排不上队。
+                ActorDetach.Forget(
+                    () => Client.CurrentServer.NodeService.PluginManager.StartNpcConversation(Client, npcId, npcObj, script),
+                    "StartNpcConversation");
             }
+
+            return Task.CompletedTask;
         }
     }
 }

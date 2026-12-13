@@ -673,7 +673,14 @@ public abstract class NPCConversationManager : AbstractPlayerInteraction, IAsync
 
     public async Task Response(sbyte mode, sbyte type, long selection, string? inputText = null)
     {
-        await _talkChannel.Writer.WriteAsync(new TalkMoreAction(mode, type, selection, inputText));
+        try
+        {
+            await _talkChannel.Writer.WriteAsync(new TalkMoreAction(mode, type, selection, inputText));
+        }
+        catch (ChannelClosedException)
+        {
+            // 对话已结束（DisposeAsync 完成通道），迟到的回包直接丢弃
+        }
     }
 
     async Task<bool> WaitingForAnswer()

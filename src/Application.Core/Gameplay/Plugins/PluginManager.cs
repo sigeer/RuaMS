@@ -10,12 +10,14 @@ using Application.Core.scripting.npc;
 using Application.Core.scripting.quest;
 using Application.Core.Server.maps;
 using Application.Core.Server.quest;
+using Application.Utility.Pipeline;
 using client.inventory;
 using scripting.map;
 using scripting.portal;
 using scripting.reactor;
 using System.Collections.Concurrent;
 using System.Reflection;
+using System.Threading.Channels;
 
 namespace Application.Core.Gameplay.Plugins
 {
@@ -554,6 +556,11 @@ namespace Application.Core.Gameplay.Plugins
                 // 结束对话
                 return true;
             }
+            catch (ChannelClosedException)
+            {
+                // 玩家直接关闭对话：通道在 DisposeAsync 里被完成，属于正常结束
+                return true;
+            }
             catch (ConversationDiffInstanceException)
             {
                 await client.OnlinedCharacter.Pink("你是怎么到这里来的？让我带你离开这里。");
@@ -621,6 +628,11 @@ namespace Application.Core.Gameplay.Plugins
             }
             catch (ConversationInterruptException)
             {
+                return true;
+            }
+            catch (ChannelClosedException)
+            {
+                // 玩家直接关闭对话，正常结束
                 return true;
             }
             catch (ConversationDiffInstanceException)
@@ -708,6 +720,11 @@ namespace Application.Core.Gameplay.Plugins
             {
                 return true;
             }
+            catch (ChannelClosedException)
+            {
+                // 玩家直接关闭对话，正常结束
+                return true;
+            }
             catch (ConversationDiffInstanceException)
             {
                 if (await talk.AskYesNo("你是怎么到这里来的？让我带你离开这里。"))
@@ -754,15 +771,22 @@ namespace Application.Core.Gameplay.Plugins
             return await ExecuteScript(script, interaction, name!, c);
         }
 
-        public async Task ItemScript(IChannelClient c, Item item, int npcId, string scriptName)
+        public Task ItemScript(IChannelClient c, Item item, int npcId, string scriptName)
         {
             var script = FindScript(ScriptKind.Item, scriptName);
             if (script == null)
-                return;
+                return Task.CompletedTask;
 
-            await using var talk = (ItemScriptBase)DynamicObjectFactory.Create(script.HandlerType, c, item, npcId);
-            c.NPCConversationManager = talk;
-            await ExecuteScript(script, talk, scriptName, c);
+            // 道具脚本可能弹对话（等待玩家回包），调用方（拾取 / 使用道具）在命令循环里，
+            // 因此脱离循环执行；同步前缀（占锁）仍在当前线程完成。
+            ActorDetach.Forget(async () =>
+            {
+                await using var talk = (ItemScriptBase)DynamicObjectFactory.Create(script.HandlerType, c, item, npcId);
+                c.NPCConversationManager = talk;
+                await ExecuteScript(script, talk, scriptName, c);
+            }, scriptName);
+
+            return Task.CompletedTask;
         }
 
         public Task MapEnterScript(IChannelClient c, IMap map)

@@ -22,6 +22,7 @@
 
 
 using Application.Core.Game.Life;
+using Application.Utility.Pipeline;
 using Microsoft.Extensions.Logging;
 using tools;
 
@@ -101,11 +102,17 @@ public class NPCTalkHandler : ChannelHandlerBase
                 await c.OnlinedCharacter.Pink($"Talking to NPC {npc.getId()}, 可触发脚本: {npcScript}");
             }
 
-            _ = c.CurrentServer.NodeService.PluginManager.StartNpcConversation(c, npc.getId(), npc, npcScript);
+            // 对话脚本会 await 玩家回包（NPC_TALK_MORE 同样经由本地图命令循环），
+            // 必须脱离循环执行，否则循环被占住、回包永远轮不到。
+            ActorDetach.Forget(
+                () => c.CurrentServer.NodeService.PluginManager.StartNpcConversation(c, npc.getId(), npc, npcScript),
+                "StartNpcConversation");
         }
         else if (obj is PlayerNpc playerNpc)
         {
-            _ = c.CurrentServer.NodeService.PluginManager.StartNpcConversation(c, playerNpc.GetSourceId(), null, "rank_user");
+            ActorDetach.Forget(
+                () => c.CurrentServer.NodeService.PluginManager.StartNpcConversation(c, playerNpc.GetSourceId(), null, "rank_user"),
+                "StartNpcConversation");
         }
     }
 }

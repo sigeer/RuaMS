@@ -22,6 +22,7 @@
 
 
 using Application.Core.Server.quest;
+using Application.Utility.Pipeline;
 using tools;
 
 namespace Application.Core.Channel.Net.Handlers;
@@ -130,7 +131,11 @@ public class QuestActionHandler : ChannelHandlerBase
                     }
                     if (await quest.canStart(player, npc))
                     {
-                        await c.CurrentServer.NodeService.PluginManager.ProcessQuestConversation(c, quest, npc, true);
+                        // 任务对话要等玩家回包（NPC_TALK_MORE 也走本地图命令循环），
+                        // 在循环里 await 会自锁；对话内部再通过 Post 回到地图循环。
+                        ActorDetach.Forget(
+                            () => c.CurrentServer.NodeService.PluginManager.ProcessQuestConversation(c, quest, npc, true),
+                            "ProcessQuestConversation");
                         // c.CurrentServer.QuestScriptManager.start(c, questid, npc);
                     }
                     break;
@@ -144,7 +149,10 @@ public class QuestActionHandler : ChannelHandlerBase
                     }
                     if (await quest.canComplete(player, npc))
                     {
-                        await c.CurrentServer.NodeService.PluginManager.ProcessQuestConversation(c, quest, npc, false);
+                        // 同 case 4：脚本对话会阻塞等待玩家回包，必须脱离地图命令循环。
+                        ActorDetach.Forget(
+                            () => c.CurrentServer.NodeService.PluginManager.ProcessQuestConversation(c, quest, npc, false),
+                            "ProcessQuestConversation");
                         // c.CurrentServer.QuestScriptManager.end(c, questid, npc);
                     }
                     break;
