@@ -132,7 +132,7 @@ namespace Application.Core.Channel.Net.Packets
             p.writeInt(party.LeaderId);
             foreach (var partychar in members)
             {
-                p.writeInt(partychar.ChannelPlayer?.Map ?? 0);
+                p.writeInt(partychar.ChannelPlayer?.getMapId() ?? 0);
             }
 
             foreach (var partychar in members)

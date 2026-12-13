@@ -37,8 +37,6 @@ namespace Application.Core.Game.Players
 
         public int Ap { get; set; }
 
-        public int Map { get; set; }
-
         public int Party { get; set; }
 
         public DateTimeOffset CreateDate { get; set; }

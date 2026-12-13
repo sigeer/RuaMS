@@ -48,6 +48,7 @@ namespace Application.Core.Mappers
                             .Ignore(dest => dest.JobId);
 
             config.NewConfig<Player, ProtoModel.CharacterProto>()
+                            .Map(x => x.Map, x => x.getMapId())
                             .Map(x => x.Sp, x => string.Join(",", x.RemainingSp))
                             .Map(x => x.Meso, x => x.MesoValue.get())
                             .Map(x => x.Exp, x => x.ExpValue.get())
@@ -63,8 +64,7 @@ namespace Application.Core.Mappers
                             .Map(x => x.Hp, x => x.HP)
                             .Map(x => x.Mp, x => x.MP)
                             .Map(x => x.Maxhp, x => x.MaxHP)
-                            .Map(x => x.Maxmp, x => x.MaxMP)
-                            .Ignore(x => x.Map);
+                            .Map(x => x.Maxmp, x => x.MaxMP);
 
             config.NewConfig<ProtoModel.AccountInfoProto, AccountInfoModel>();
 

@@ -15,11 +15,6 @@ namespace Application.Core.Game.Players
 {
     public partial class Player
     {
-        public override void Mount(IMap map)
-        {
-            base.Mount(map);
-            Map = map.Id;
-        }
 
         public override async Task OnMapObjectEnterFieldBroadcast(Func<IChannelClient, Task>? packetbakery)
         {
@@ -97,11 +92,7 @@ namespace Application.Core.Game.Players
         }
         public int getMapId()
         {
-            if (base.MapModel != null)
-            {
-                return MapModel.getId();
-            }
-            return Map;
+            return MapModel.getId();
         }
         public IMap getWarpMap(int map)
         {
