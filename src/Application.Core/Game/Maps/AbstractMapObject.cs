@@ -94,7 +94,12 @@ public abstract class AbstractMapObject : IMapObject
     {
         foreach (Player chr in MapModel.getAllPlayers())
         {
-            var (_, newVision) = MapModel.RegisterPlayerVisibleObject(chr, this);
+            if (chr == this)
+            {
+                continue;
+            }
+
+            var (_, newVision) = MapModel.SetPlayerVisibleObject(chr, this);
             if (newVision >= LifeScopeLevel)
             {
                 if (packetbakery != null)

@@ -126,8 +126,8 @@ namespace Application.Core.Game.Maps
         /// <param name="mapObject"></param>
         Task MoveMapObject(AbstractAnimatedMapObject mapObject);
         VisionType GetVisionTypeForPlayerCached(Player player, IMapObject mapObj);
-        (VisionType OldVision, VisionType NewVision) RegisterPlayerVisibleObject(Player chr, IMapObject mapObj);
-        Task ResetPlayerVisibleObject(Player chr, IMapObject mapObj);
+        (VisionType OldVision, VisionType NewVision) SetPlayerVisibleObject(Player chr, IMapObject mapObj);
+        Task SendPlayerVisibleObject(Player chr, IMapObject mapObj);
         Task removePlayer(Player chr);
         Task addPlayer(Player chr);
         #endregion

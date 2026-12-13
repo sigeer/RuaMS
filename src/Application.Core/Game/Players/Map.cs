@@ -18,22 +18,7 @@ namespace Application.Core.Game.Players
 
         public override async Task OnMapObjectEnterFieldBroadcast(Func<IChannelClient, Task>? packetbakery)
         {
-            foreach (Player chr in MapModel.getAllPlayers())
-            {
-                if (chr.Id == Id)
-                {
-                    continue;
-                }
-
-                var (_, newVision) = MapModel.RegisterPlayerVisibleObject(chr, this);
-                if (newVision >= LifeScopeLevel)
-                {
-                    if (packetbakery != null)
-                    {
-                        await packetbakery.Invoke(chr.Client);
-                    }
-                }
-            }
+            await base.OnMapObjectEnterFieldBroadcast(packetbakery);
 
             var pets = getPets();
             foreach (var pet in pets)

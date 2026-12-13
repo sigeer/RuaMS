@@ -425,7 +425,7 @@ public partial class Player
                     }
                     else
                     {
-                        await MapModel.ResetPlayerVisibleObject(mapChr, this);
+                        await MapModel.SendPlayerVisibleObject(mapChr, this);
                     }
 
 
@@ -456,7 +456,7 @@ public partial class Player
                         }
                         else
                         {
-                            await MapModel.ResetPlayerVisibleObject(mapChr, this);
+                            await MapModel.SendPlayerVisibleObject(mapChr, this);
                         }
                     }
                     await this.releaseControlledMonsters();

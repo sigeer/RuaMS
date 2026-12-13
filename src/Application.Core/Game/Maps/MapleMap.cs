@@ -1803,7 +1803,7 @@ public class MapleMap : IMap, INamedInstance
 
         foreach (Player chr in getAllPlayers())
         {
-            await ResetPlayerVisibleObject(chr, mapObject);
+            await SendPlayerVisibleObject(chr, mapObject);
         }
     }
 
@@ -2572,12 +2572,12 @@ public class MapleMap : IMap, INamedInstance
         {
             if (mo is Player mapChr)
             {
-                await ResetPlayerVisibleObject(player, mapChr);
-                await ResetPlayerVisibleObject(mapChr, player);
+                await SendPlayerVisibleObject(player, mapChr);
+                await SendPlayerVisibleObject(mapChr, player);
             }
             else
             {
-                await ResetPlayerVisibleObject(player, mo);
+                await SendPlayerVisibleObject(player, mo);
             }
 
         }
@@ -2783,12 +2783,10 @@ public class MapleMap : IMap, INamedInstance
 
         foreach (var o in allMapObjects)
         {
-            if (o == chr)
-            {
+            if (o == chr || o is MapPet)
                 continue;
-            }
 
-            await ResetPlayerVisibleObject(chr, o);
+            await SendPlayerVisibleObject(chr, o);
         }
     }
 
@@ -2798,10 +2796,12 @@ public class MapleMap : IMap, INamedInstance
 
     public VisionType GetVisionTypeForPlayerCached(Player player, IMapObject mapObj)
     {
+        if (mapObj == player)
+            return VisionType.InVision;
         return _chrVisibleMapObjects.GetValueOrDefault(player)?.GetValueOrDefault(mapObj) ?? VisionType.OutofVision;
     }
 
-    public (VisionType OldVision, VisionType NewVision) RegisterPlayerVisibleObject(Player chr, IMapObject mapObj)
+    public (VisionType OldVision, VisionType NewVision) SetPlayerVisibleObject(Player chr, IMapObject mapObj)
     {
         var newVision = mapObj.GetVisionTypeForPlayer(chr);
         var oldVision = VisionType.Invisible;
@@ -2834,9 +2834,14 @@ public class MapleMap : IMap, INamedInstance
         return oldVision;
     }
 
-    public async Task ResetPlayerVisibleObject(Player chr, IMapObject mapObj)
+    public async Task SendPlayerVisibleObject(Player chr, IMapObject mapObj)
     {
-        var (oldVision, newVision) = RegisterPlayerVisibleObject(chr, mapObj);
+        if (chr == mapObj)
+        {
+            return;
+        }
+
+        var (oldVision, newVision) = SetPlayerVisibleObject(chr, mapObj);
         if (oldVision == newVision)
         {
             return;
