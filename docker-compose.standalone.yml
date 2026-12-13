@@ -1,0 +1,36 @@
+# 单进程（standalone）部署：直接使用 CI 发布的镜像，SQLite 数据落在宿主机 ./data
+#
+# 首次从旧容器迁移数据：
+#   docker stop <旧容器名>
+#   mkdir -p ./data
+#   docker cp <旧容器名>:/app/database.db ./data/database.db
+#   docker cp <旧容器名>:/app/database.db-wal ./data/database.db-wal   # 不存在则忽略
+#   docker cp <旧容器名>:/app/database.db-shm ./data/database.db-shm   # 不存在则忽略
+#
+# 日常更新：
+#   docker stop ruams-standalone
+#   cp ./data/database.db ./data/database.db.bak-$(date +%Y%m%d-%H%M)
+#   docker compose -f docker-compose.standalone.yml pull
+#   docker compose -f docker-compose.standalone.yml up -d
+#
+# 注意：不要用 `down -v`，也不要挂载单个文件——SQLite 的 -wal/-shm 必须和主库同目录。
+services:
+  rua-ms:
+    container_name: ruams-standalone
+    image: sigeer/ruams-standalone:latest
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+      # 登录服务器
+      - "8484:8484"
+      # 频道服务器
+      - "7575-7600:7575-7600"
+    environment:
+      # 必须指向挂载目录，否则会在 /app 下新建空库
+      RUA_MS_ConnectionStrings__Sqlite: "Data Source=/app/data/database.db"
+      ## 公网运行时修改为对客户端可见的 IP/域名
+      # RUA_MS_ChannelServerConfig__ServerHost: 127.0.0.1
+      # RUA_MS_EnableOpenApi: false
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs

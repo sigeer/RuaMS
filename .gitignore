@@ -357,6 +357,9 @@ healthchecksdb
 /src/Application.Host/database.db
 /src/Application.Host/database.db-wal
 /src/Application.Host/database.db-shm
+# docker-compose.standalone.yml 挂载目录
+/data
+/logs
 
 # gemini-cli settings
 .gemini/

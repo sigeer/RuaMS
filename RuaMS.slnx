@@ -13,6 +13,7 @@
     <File Path=".editorconfig" />
     <File Path="Directory.Build.props" />
     <File Path="docker-compose.yml" />
+    <File Path="docker-compose.standalone.yml" />
     <File Path="NuGet.config" />
   </Folder>
   <Folder Name="/src/">

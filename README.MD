@@ -224,3 +224,22 @@ sigeer/ruams-standalone
 -e "RUA_MS_Kestrel__Endpoints__grpc__Url=http://0.0.0.0:7878" \
 -e "RUA_MS_Kestrel__Endpoints__grpc__Protocols=Http2" \
 ```
+
+### docker compose
+
+仓库提供了 `docker-compose.standalone.yml`（单进程 + SQLite，数据落在宿主机 `./data`）：
+
+```bash
+# 首次从旧容器迁移数据（先停容器，保证 SQLite 快照一致）
+mkdir -p ./data
+docker cp <旧容器名>:/app/database.db ./data/database.db
+
+# 启动
+docker compose -f docker-compose.standalone.yml up -d
+
+# 更新：停服备份 → 拉新镜像 → 重建容器
+docker stop ruams-standalone
+cp ./data/database.db "./data/database.db.bak-$(date +%Y%m%d-%H%M)"
+docker compose -f docker-compose.standalone.yml pull
+docker compose -f docker-compose.standalone.yml up -d
+```
