@@ -547,6 +547,7 @@ public enum SendOpcode
     SEND_TV = 0x155,
     REMOVE_TV = 0x156,
     ENABLE_TV = 0x157,
+    MTS_CHARGE_RESULT = 0x15A,
     /// <summary>
     /// sub_5A428C
     /// </summary>

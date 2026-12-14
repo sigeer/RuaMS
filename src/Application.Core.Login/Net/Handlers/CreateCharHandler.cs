@@ -52,21 +52,28 @@ public class CreateCharHandler : LoginHandlerBase
 
         if (job < 0 || job > 2)
         {
-            await c.SendPacket(LoginPacketCreator.deleteCharResponse(0, 9));
+            await c.SendPacket(LoginPacketCreator.AddNewCharEntryFailed(9));
             return;
         }
 
         if (c.AccountEntity == null)
         {
             // 账号信息不存在
-            await c.SendPacket(LoginPacketCreator.deleteCharResponse(0, 9));
+            await c.SendPacket(LoginPacketCreator.AddNewCharEntryFailed(9));
+            return;
+        }
+
+        if (!c.CurrentServer.CharacterManager.CheckCharacterName(name))
+        {
+            // 角色名不可用
+            await c.SendPacket(LoginPacketCreator.AddNewCharEntryFailed(0x1E));
             return;
         }
 
         var model = c.CurrentServer.CreatePlayerService.CreateCharacter(c.AccountEntity, job, name, gender, face, hair + haircolor, skincolor, top, bottom, shoes, weapon);
         if (model == null)
         {
-            await c.SendPacket(LoginPacketCreator.deleteCharResponse(0, 9));
+            await c.SendPacket(LoginPacketCreator.AddNewCharEntryFailed(9));
             return;
         }
 

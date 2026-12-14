@@ -70,6 +70,10 @@ public class CashOperationHandler : ChannelHandlerBase
                 {
                     await HandleGift(p, c);
                 }
+                else if (action == 0x1F)
+                {
+                    await HandlePackageGift(p, c);
+                }
                 else if (action == 0x05)
                 {
                     // Modify wish list
@@ -346,10 +350,38 @@ public class CashOperationHandler : ChannelHandlerBase
         }
         if (!c.CheckBirthday(birthday))
         {
-            await c.SendPacket(PacketCreator.showCashShopMessage(0xC4));
+            await c.SendPacket(PacketCreator.ShowGiftFailed(0xC4));
             return;
         }
         await _cashShopManager.BuyCashItemForGift(c, CashType.NX_PREPAID, cItem, recipientName, message);
+    }
+
+    /// <summary>
+    /// op 0x1F：礼包赠送（910xxxx，NX Prepaid）
+    /// </summary>
+    async Task HandlePackageGift(InPacket p, IChannelClient c)
+    {
+        int birthday = p.readInt();
+        var cashId = p.readInt();
+        var recipientName = p.readString();
+        var message = p.readString();
+        var cItem = _cashShopManager.GetItem(cashId);
+        if (cItem == null || cItem.ItemID / 10000 != 910 || message.Length > 73)
+        {
+            await c.SendPacket(PacketCreator.ShowPackageGiftFailed(0));
+            return;
+        }
+        if (!_cashShopManager.CanBuy(c, cItem, GetCash(c, CashShopServer.NX_PREPAID)))
+        {
+            await c.SendPacket(PacketCreator.ShowPackageGiftFailed(0xA5));
+            return;
+        }
+        if (!c.CheckBirthday(birthday))
+        {
+            await c.SendPacket(PacketCreator.ShowPackageGiftFailed(0xC4));
+            return;
+        }
+        await _cashShopManager.BuyCashItemForGift(c, CashType.NX_PREPAID, cItem, recipientName, message, false, true);
     }
 
     /// <summary>

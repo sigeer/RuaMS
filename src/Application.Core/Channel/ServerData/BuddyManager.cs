@@ -82,7 +82,7 @@ namespace Application.Core.Channel.ServerData
                     }
                     else
                     {
-                        await chr.SendPacket(PacketCreator.requestBuddylistAdd(res.Buddy.Id, res.MasterId, res.Buddy.Name));
+                        await chr.SendPacket(PacketCreator.requestBuddylistAdd(res.Buddy.Id, res.MasterId, res.Buddy.Name, res.Buddy.ActualChannel));
                     }
                 }
             });

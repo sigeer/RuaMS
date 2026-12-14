@@ -1,4 +1,4 @@
-﻿using Application.Core.Client;
+using Application.Core.Client;
 using Application.Core.Mappers;
 using Application.Shared.Items;
 using Application.Shared.Net;
@@ -167,6 +167,14 @@ namespace Application.Core.Channel.Net.Packets
             OutPacket p = OutPacket.create(SendOpcode.MTS_OPERATION);
             p.writeByte(52);
             return p;
+        }
+
+        /// <summary>
+        /// 拍卖行「充值」按钮的回执（S→C <c>MTS_CHARGE_RESULT</c>，裸包）
+        /// </summary>
+        public static Packet MTSChargeResult()
+        {
+            return OutPacket.create(SendOpcode.MTS_CHARGE_RESULT);
         }
 
         /// <summary>

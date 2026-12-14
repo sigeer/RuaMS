@@ -102,6 +102,7 @@ namespace Application.Core.Channel.Net
 
                 #region 非主世界
                 {(short)RecvOpcode.ENTER_MTS, sp.GetRequiredService<EnterMTSHandler>()},
+                {(short)RecvOpcode.MTS_CHARGE, sp.GetRequiredService<MTSChargeHandler>()},
                 {(short)RecvOpcode.MTS_Check, sp.GetRequiredService<MtsCheckHandler>()},
                 {(short)RecvOpcode.MTS_OPERATION, sp.GetRequiredService<MTSHandler>()},
                 {(short)RecvOpcode.ENTER_CASHSHOP, sp.GetRequiredService<EnterCashShopHandler>()},

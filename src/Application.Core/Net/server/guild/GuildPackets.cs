@@ -15,6 +15,7 @@ public class GuildPackets
             p.writeByte(0);
             return p;
         }
+        p.writeByte(1); //bInGuild
         GetGuildInfo(p, g);
         return p;
     }
@@ -193,7 +194,7 @@ public class GuildPackets
         OutPacket p = OutPacket.create(SendOpcode.GUILD_OPERATION);
         p.writeByte(0x4C);
         p.writeByte(channel - 1);
-        p.writeByte(waitingPos);
+        p.writeInt(waitingPos);
         return p;
     }
 
@@ -275,6 +276,28 @@ public class GuildPackets
         return p;
     }
 
+    public static Packet AddGuildToAlliance(ProtoModel.AllianceProto alliance, ProtoModel.GuildProto newGuild)
+    {
+        OutPacket p = OutPacket.create(SendOpcode.ALLIANCE_OPERATION);
+        p.writeByte(0x12);
+        p.writeInt(alliance.AllianceId);
+        p.writeString(alliance.Name);
+        for (int i = 1; i <= 5; i++)
+        {
+            p.writeString(alliance.RankTitles[i - 1]);
+        }
+        p.writeByte(alliance.Guilds.Count);
+        foreach (var guild in alliance.Guilds)
+        {
+            p.writeInt(guild.GuildId);
+        }
+        p.writeInt(alliance.Capacity);
+        p.writeString(alliance.Notice);
+        p.writeInt(newGuild.GuildId);
+        GetGuildInfo(p, newGuild);
+        return p;
+    }
+
     public static Packet UpdateAllianceInfo(ProtoModel.AllianceProto alliance)
     {
         OutPacket p = OutPacket.create(SendOpcode.ALLIANCE_OPERATION);
@@ -283,7 +306,7 @@ public class GuildPackets
         p.writeString(alliance.Name);
         for (int i = 1; i <= 5; i++)
         {
-            p.writeString(alliance.RankTitles[i]);
+            p.writeString(alliance.RankTitles[i - 1]);
         }
         p.writeByte(alliance.Guilds.Count);
         foreach (var guild in alliance.Guilds)
@@ -291,7 +314,7 @@ public class GuildPackets
             p.writeInt(guild.GuildId);
         }
         p.writeInt(alliance.Capacity); // probably capacity
-        p.writeShort(0);
+        p.writeString(alliance.Notice);
 
         var allianceGuilds = alliance.Guilds;
         foreach (var guild in allianceGuilds)
@@ -402,7 +425,7 @@ public class GuildPackets
         p.writeString(alliance.Name);
         for (int i = 1; i <= 5; i++)
         {
-            p.writeString(alliance.RankTitles[i]);
+            p.writeString(alliance.RankTitles[i - 1]);
         }
 
         p.writeByte(alliance.Guilds.Count);

@@ -36,7 +36,6 @@ public class OpcodeConstants
         {
             sendOpcodeNames[(int)op] = op.ToString();
         }
-        // WEDDING_TALK 与 WEDDING_TALK_MORE 相同
         foreach (RecvOpcode op in Enum.GetValues<RecvOpcode>())
         {
             recvOpcodeNames[(int)op] = op.ToString();

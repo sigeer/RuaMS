@@ -44,6 +44,8 @@ namespace Application.Shared.Constants
         REQUEST_TIE = 0x32,
         ANSWER_TIE = 0x33,
         GIVE_UP = 0x34,
+        REQUEST_RETREAT = 0x36,
+        ANSWER_RETREAT = 0x37,
         EXIT_AFTER_GAME = 0x38,
         CANCEL_EXIT_AFTER_GAME = 0x39,
         READY = 0x3A,

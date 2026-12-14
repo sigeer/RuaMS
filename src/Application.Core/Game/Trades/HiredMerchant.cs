@@ -128,7 +128,7 @@ public class HiredMerchant : AbstractMapObject, IPlayerShop
         return false;
     }
 
-    public void OwnerLeave(Player chr)
+    public async Task OwnerLeave(Player chr)
     {
         if (Owner == null)
             return;
@@ -136,6 +136,8 @@ public class HiredMerchant : AbstractMapObject, IPlayerShop
         if (chr.Id != OwnerId)
             return;
 
+        await chr.SendPacket(PacketCreator.HiredMerchantOwnerLeave());
+        await chr.SendPacket(FredrickPackets.LeaveHiredMerchant(0, LeaveMiniRoomReason.Normal));
         SetOpen();
     }
 
@@ -185,6 +187,7 @@ public class HiredMerchant : AbstractMapObject, IPlayerShop
                 Player visitorChr = visitor.chr;
                 visitorChr.VisitingShop = null;
                 await visitorChr.SendPacket(FredrickPackets.LeaveHiredMerchant(i + 1, reason));
+                await visitorChr.SendPacket(PacketCreator.HiredMerchantMaintenanceMessage());
                 visitors[i] = null;
                 addVisitorToHistory(visitor);
             }

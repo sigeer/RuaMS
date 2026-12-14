@@ -134,11 +134,19 @@ namespace Application.Shared.Net
         {
             OutPacket p = OutPacket.create(SendOpcode.SERVERMESSAGE);
             p.writeByte(type);
-            if (servermessage)
+            if (servermessage || type == 4)
             {
-                p.writeByte(1);
+                bool shown = !string.IsNullOrEmpty(message);
+                p.writeByte(shown ? 1 : 0);
+                if (shown)
+                {
+                    p.writeString(message);
+                }
             }
-            p.writeString(message);
+            else
+            {
+                p.writeString(message);
+            }
             if (type == 3)
             {
                 p.writeByte(channel - 1); // channel

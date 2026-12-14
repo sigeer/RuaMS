@@ -64,7 +64,7 @@ namespace Application.Core.Game.Packets
             p.writeByte(8); //0x0A in v95
             p.writeShort(quest);
             p.writeInt(npc);
-            p.writeInt(0);
+            p.writeShort(0);
             return p;
         }
 
@@ -101,10 +101,17 @@ namespace Application.Core.Game.Packets
             else
             {
                 p.writeShort(qs.getQuest().getId());
-                p.writeByte((int)qs.getStatus());
-                p.writeString(qs.getProgressData());
+                var status = (int)qs.getStatus();
+                p.writeByte(status);
+                if (status == 1)
+                {
+                    p.writeString(qs.getProgressData());
+                }
+                else if (status == 2)
+                {
+                    p.writeLong(PacketCommon.getTime(qs.getCompletionTime()));
+                }
             }
-            p.skip(5);
             return p;
         }
 

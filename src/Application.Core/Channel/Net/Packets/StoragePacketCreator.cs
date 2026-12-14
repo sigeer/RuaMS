@@ -78,6 +78,7 @@ namespace Application.Core.Channel.Net.Packets
         {
             OutPacket p = OutPacket.create(SendOpcode.STORAGE);
             p.writeByte(0x9);
+            p.writeByte(slots);
             p.writeShort(type.getBitfieldEncoding());
             p.writeShort(0);
             p.writeInt(0);

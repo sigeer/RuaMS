@@ -17,15 +17,15 @@ namespace Application.Core.Channel.Net.Packets
                 DoorObject mdo = door.getAreaDoor();
                 p.writeInt(mdo.getTo().getId());
                 p.writeInt(mdo.getFrom().getId());
-                p.writeInt(mdo.getPosition().X);
-                p.writeInt(mdo.getPosition().Y);
+                p.writeShort(mdo.getPosition().X);
+                p.writeShort(mdo.getPosition().Y);
             }
             else
             {
                 p.writeInt(MapId.NONE);
                 p.writeInt(MapId.NONE);
-                p.writeInt(0);
-                p.writeInt(0);
+                p.writeShort(0);
+                p.writeShort(0);
             }
             return p;
         }
@@ -220,12 +220,13 @@ namespace Application.Core.Channel.Net.Packets
             return p;
         }
 
-        public static Packet partyPortal(int townId, int targetId, Point position)
+        public static Packet partyPortal(int slot, int townId, int areaId, Point position)
         {
             OutPacket p = OutPacket.create(SendOpcode.PARTY_OPERATION);
-            p.writeShort(0x23);
+            p.writeByte(0x25);
+            p.writeByte(slot);
             p.writeInt(townId);
-            p.writeInt(targetId);
+            p.writeInt(areaId);
             p.writePos(position);
             return p;
         }
