@@ -20,6 +20,7 @@
 
 
 using Application.Core.Channel.Net.Packets;
+using Application.Core.Game.Relation;
 using Application.Core.server.maps;
 using Application.Core.Server.maps;
 using tools;
@@ -109,7 +110,11 @@ public class DoorObject : AbstractMapObject
             var party = chr.getParty();
             if (party != null && (OwnerId == chr.getId() || party.containsMembers(OwnerId)))
             {
-                await chr.SendPacket(TeamPacketCreator.partyPortal(getFrom().getId(), getTo().getId(), toPosition()));
+                int slot = GetPartySlot(party);
+                if (slot >= 0)
+                {
+                    await chr.SendPacket(TeamPacketCreator.partyPortal(slot, getTown().getId(), getArea().getId(), toPosition()));
+                }
             }
 
             await chr.SendPacket(PacketCreator.spawnPortal(getFrom().getId(), getTo().getId(), toPosition()));
@@ -133,7 +138,11 @@ public class DoorObject : AbstractMapObject
             var party = chr.getParty();
             if (party != null && (OwnerId == chr.getId() || party.containsMembers(OwnerId)))
             {
-                await client.SendPacket(TeamPacketCreator.partyPortal(MapId.NONE, MapId.NONE, new Point(-1, -1)));
+                int slot = GetPartySlot(party);
+                if (slot >= 0)
+                {
+                    await client.SendPacket(TeamPacketCreator.partyPortal(slot, MapId.NONE, MapId.NONE, new Point(0, 0)));
+                }
             }
             await client.SendPacket(PacketCreator.removeDoor(getObjectId(), InTown));
         }
@@ -142,6 +151,19 @@ public class DoorObject : AbstractMapObject
         {
             TownPortal.Door = null;
         }
+    }
+
+    private int GetPartySlot(Team party)
+    {
+        var members = party.GetTeamMembers();
+        for (int i = 0; i < members.Count; i++)
+        {
+            if (members[i].Id == OwnerId)
+            {
+                return i <= 5 ? i : -1;
+            }
+        }
+        return -1;
     }
 
     public IMap getFrom()

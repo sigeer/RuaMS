@@ -97,7 +97,14 @@ public class LoginPasswordHandler : LoginHandlerBase
 
         if (loginok != 0)
         {
-            await c.SendPacket(LoginPacketCreator.GetLoginFailed((int)loginok));
+            if (loginok == LoginResultCode.Fail_Banned)
+            {
+                await c.SendPacket(LoginPacketCreator.GetPermBan((byte)(banInfo?.Reason ?? 0)));
+            }
+            else
+            {
+                await c.SendPacket(LoginPacketCreator.GetLoginFailed((int)loginok));
+            }
             return;
         }
         if (await c.FinishLogin() == LoginResultCode.Success && c.CheckChar(c.AccountEntity!.Id))

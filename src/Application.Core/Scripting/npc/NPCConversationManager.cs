@@ -296,58 +296,29 @@ public abstract class NPCConversationManager : AbstractPlayerInteraction, IAsync
         return getPlayer().getParty();
     }
 
-    public List<Player>? GetTeamMembers()
-    {
-        return getParty()?.GetChannelMembers(c.CurrentServer);
-    }
-
     public bool CheckTeamMemberCount(int min, int max)
     {
-        var p = getParty();
-        if (p == null)
-            return false;
-
-        var pCount = p.GetMemberCount();
+        var pCount = getPlayer().getPartyMembersOnSameMap().Count;
         return pCount >= min && pCount <= max;
     }
 
     public bool CheckTeamMemberLevel(int min, int max)
     {
-        var p = getParty();
-        if (p == null)
-            return false;
-
-        var pMember = p.GetTeamMembers();
-        return pMember.All(x => x.Level >= min && x.Level <= max);
+        return getPlayer().getPartyMembersOnSameMap().All(x => x.Level >= min && x.Level <= max);
     }
 
-    public bool CheckTeamMemberChannel()
-    {
-        var p = getParty();
-        if (p == null)
-            return false;
-
-        var pMember = p.GetTeamMembers();
-        return pMember.All(x => x.Channel == c.CurrentServer.Id);
-    }
 
     public bool CheckTeamMemberMap()
     {
-        var p = getParty();
-        if (p == null)
-            return false;
-
-        return getPlayer().getPartyMembersOnSameMap().Count == p.GetMemberCount();
+        return getPlayer().getPartyMembersOnSameMap().Count == (getParty()?.GetMemberCount() ?? 0);
     }
 
     public bool CheckTeamMemberLevelRange(int range)
     {
-        var p = getParty();
-        if (p == null)
-            return false;
+        var sameMapPlayers = getPlayer().getPartyMembersOnSameMap();
 
-        var minLevel = p.GetTeamMembers().Min(x => x.Level);
-        var maxLevel = p.GetTeamMembers().Max(x => x.Level);
+        var minLevel = sameMapPlayers.Min(x => x.Level);
+        var maxLevel = sameMapPlayers.Max(x => x.Level);
         return maxLevel - minLevel <= range;
     }
 

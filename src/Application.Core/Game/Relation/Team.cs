@@ -6,7 +6,7 @@ namespace Application.Core.Game.Relation
     {
         private int id;
         private int leaderId;
-        private Dictionary<int, TeamMember> members = new();
+        private OrderedDictionary<int, TeamMember> members = new();
 
         public Team(int id, int leaderId)
         {
@@ -22,21 +22,6 @@ namespace Application.Core.Game.Relation
         public void addMember(TeamMember member)
         {
             members.TryAdd(member.Id, member);
-        }
-
-        public void removeMember(int member)
-        {
-            members.Remove(member);
-        }
-
-        public void SetLeaderId(int leaderId)
-        {
-            this.leaderId = leaderId;
-        }
-
-        public void updateMember(TeamMember member)
-        {
-            members[member.Id] = member;
         }
 
         public int GetMemberCount() => members.Count;
@@ -60,11 +45,6 @@ namespace Application.Core.Game.Relation
         public int getLeaderId()
         {
             return leaderId;
-        }
-
-        public TeamMember GetTeamMember(int id)
-        {
-            return members.GetValueOrDefault(id) ?? throw new BusinessException($"CharacterId = {id} 不在队伍里");
         }
 
         public Player? GetChannelLeader(WorldChannel server)

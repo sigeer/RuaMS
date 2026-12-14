@@ -34,7 +34,7 @@ namespace Application.Plugin.Script.Features.Dojo
             if (DojoFeature.IsRestingSpot(getMapId()))
             {
                 var eim = GetEventInstanceTrust();
-                string text = this.GetTalkMessage(ScriptMessage.Dojo_ImSurprised);
+                var text = this.GetTalkMessage(ScriptMessage.Dojo_ImSurprised);
                 if (eim.EventName == DojoFeature.SoloEventName)
                 {
                     text += this.GetTalkMessage(ScriptMessage.Dojo_WantRecord);

@@ -6,7 +6,11 @@ namespace Application.Core.Game.Maps.MiniRoom
     public enum LeaveMiniRoomReason
     {
         /// <summary>
-        /// 
+        /// 正常离开
+        /// </summary>
+        Normal = 3,
+        /// <summary>
+        ///
         /// </summary>
         Blocked = 5,
         /// <summary>

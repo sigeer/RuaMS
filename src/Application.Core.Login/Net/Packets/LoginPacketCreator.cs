@@ -18,6 +18,16 @@ namespace Application.Core.Login.Net.Packets
         }
 
         /// <summary>
+        /// 创建角色失败（S→C <c>ADD_NEW_CHAR_ENTRY</c>）：9 为一般失败，0x1E 为角色名不可用。
+        /// </summary>
+        public static Packet AddNewCharEntryFailed(int result)
+        {
+            OutPacket p = OutPacket.create(SendOpcode.ADD_NEW_CHAR_ENTRY);
+            p.writeByte(result);
+            return p;
+        }
+
+        /// <summary>
         /// Gets a packet detailing a server status message.
         /// </summary>
         /// <param name="status">The server status.
@@ -38,7 +48,13 @@ namespace Application.Core.Login.Net.Packets
             OutPacket p = OutPacket.create(SendOpcode.GUEST_ID_LOGIN);
             p.writeShort(0x100);
             p.writeInt(Randomizer.nextInt(999999));
-            p.writeLong(0);
+            // 客户端按 B B B + string + B B 读取（7 字节；原来多写了一个 long 0，后面的字段全部错位）
+            p.writeByte(0);
+            p.writeByte(0);
+            p.writeByte(0);
+            p.writeString("");
+            p.writeByte(0);
+            p.writeByte(0);
             p.writeLong(PacketCommon.getTime(-2));
             p.writeLong(PacketCommon.getTime(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
             p.writeInt(0);
@@ -192,6 +208,20 @@ namespace Application.Core.Login.Net.Packets
             p.writeInt(0);
             p.writeByte(reason);
             p.writeLong(PacketCommon.getTime(timestampTill)); // Tempban date is handled as a 64-bit long, number of 100NS intervals since 1/1/1601. Lulz.
+            return p;
+        }
+
+        /// <summary>
+        /// 永久封禁（S→C <c>LOGIN_STATUS</c>），时间固定为 -1。
+        /// </summary>
+        public static Packet GetPermBan(byte reason)
+        {
+            OutPacket p = OutPacket.create(SendOpcode.LOGIN_STATUS);
+            p.writeByte(2);
+            p.writeByte(0);
+            p.writeInt(0);
+            p.writeByte(reason);
+            p.writeLong(PacketCommon.getTime(-1));
             return p;
         }
         public static Packet GetAuthSuccess(ILoginClient c)

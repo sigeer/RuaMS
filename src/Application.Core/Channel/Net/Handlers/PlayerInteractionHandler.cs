@@ -1,4 +1,4 @@
-/*
+﻿/*
 	This file is part of the OdinMS Maple Story NewServer
     Copyright (C) 2008 Patrick Huy <patrick.huy@frz.cc>
 		       Matthias Butz <matze@odinms.de>
@@ -208,6 +208,7 @@ public class PlayerInteractionHandler : ChannelHandlerBase
                 var other = chr.getMap().getCharacterById(otherCid);
                 if (other == null || chr.getId() == other.getId())
                 {
+                    await chr.SendPacket(PacketCreator.MiniRoomInviteResult(1, ""));
                     return;
                 }
 
@@ -443,6 +444,41 @@ public class PlayerInteractionHandler : ChannelHandlerBase
                     else
                     {
                         await game.broadcastToOwner(PacketCreator.getMiniGameDenyTie(game));
+                    }
+                }
+            }
+            else if (mode == PlayerInterAction.REQUEST_RETREAT.getCode())
+            {
+                var game = chr.getMiniGame();
+                if (game != null && game.RequestRetreat(chr))
+                {
+                    if (game.isOwner(chr))
+                    {
+                        await game.broadcastToVisitor(PacketCreator.GetMiniGameRequestRetreat());
+                    }
+                    else
+                    {
+                        await game.broadcastToOwner(PacketCreator.GetMiniGameRequestRetreat());
+                    }
+                }
+            }
+            else if (mode == PlayerInterAction.ANSWER_RETREAT.getCode())
+            {
+                var game = chr.getMiniGame();
+                if (game != null && game.IsAskedToRetreat(chr))
+                {
+                    if (p.readByte() != 0)
+                    {
+                        int[] back = game.AcceptRetreat();
+                        await game.broadcast(PacketCreator.GetMiniGameRetreatResult(true, back[0], back[1]));
+                    }
+                    else if (game.DenyRetreat() == 0)
+                    {
+                        await game.broadcastToOwner(PacketCreator.GetMiniGameRetreatResult(false, 0, 0));
+                    }
+                    else
+                    {
+                        await game.broadcastToVisitor(PacketCreator.GetMiniGameRetreatResult(false, 0, 0));
                     }
                 }
             }

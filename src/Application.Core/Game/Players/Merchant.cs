@@ -17,7 +17,7 @@ namespace Application.Core.Game.Players
                 if (VisitingShop is not HiredMerchant hm)
                     await Client.CurrentServer.PlayerShopManager.CloseByPlayer(this);
                 else
-                    hm.OwnerLeave(this);
+                    await hm.OwnerLeave(this);
             }
             else
                 await VisitingShop.RemoveVisitor(this);

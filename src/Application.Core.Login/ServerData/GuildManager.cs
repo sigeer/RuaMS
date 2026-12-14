@@ -213,6 +213,7 @@ namespace Application.Core.Login.ServerData
         ProtoModel.AllianceProto MapAllianceDto(AllianceModel data)
         {
             var response = _mapper.Map<ProtoModel.AllianceProto>(data);
+            response.RankTitles.AddRange([data.Rank1, data.Rank2, data.Rank3, data.Rank4, data.Rank5]);
             response.Guilds.AddRange(data.Guilds.Select(x => GetGuildFull(x)));
             return response;
         }

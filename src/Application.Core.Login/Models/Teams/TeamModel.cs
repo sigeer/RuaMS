@@ -5,18 +5,18 @@ namespace Application.Core.Login.Models
 {
     public class TeamModel
     {
-        HashSet<CharacterLiveObject> _members;
-        public TeamModel(int id, CharacterLiveObject leaderId)
+        OrderedDictionary<int, CharacterLiveObject> _members;
+        public TeamModel(int id, CharacterLiveObject leader)
         {
             Id = id;
-            LeaderId = leaderId.Character.Id;
-            _members = new HashSet<CharacterLiveObject> { leaderId };
+            LeaderId = leader.Character.Id;
+            _members = new();
+            _members[leader.Character.Id] = leader;
         }
 
         public int Id { get; }
 
         public int LeaderId { get; set; }
-        public bool CanJoin => _members.Count < Limits.MaxTeamMember;
 
         public bool TryAddMember(CharacterLiveObject player, out UpdateTeamCheckResult code)
         {
@@ -27,13 +27,13 @@ namespace Application.Core.Login.Models
                 return false;
             }
 
-            if (!CanJoin)
+            if (_members.Count >= Limits.MaxTeamMember)
             {
                 code = UpdateTeamCheckResult.Join_TeamMemberFull;
                 return false;
             }
 
-            if (_members.Add(player))
+            if (_members.TryAdd(player.Character.Id, player))
             {
                 player.Character.Party = Id;
                 return true;
@@ -43,7 +43,7 @@ namespace Application.Core.Login.Models
             return false;
         }
 
-        public bool TryExpel(int leaderId, CharacterLiveObject member, out UpdateTeamCheckResult code)
+        public bool TryExpel(int leaderId, int memberId, out UpdateTeamCheckResult code)
         {
             code = UpdateTeamCheckResult.Success;
             if (leaderId != LeaderId)
@@ -52,7 +52,7 @@ namespace Application.Core.Login.Models
                 return false;
             }
 
-            if (_members.Remove(member))
+            if (_members.Remove(memberId, out var member))
             {
                 member.Character.Party = 0;
                 return true;
@@ -62,7 +62,7 @@ namespace Application.Core.Login.Models
             return false;
         }
 
-        public bool TryChangeLeader(int leaderId, CharacterLiveObject memberId, out UpdateTeamCheckResult code)
+        public bool TryChangeLeader(int leaderId, int memberId, out UpdateTeamCheckResult code)
         {
             code = UpdateTeamCheckResult.Success;
             if (leaderId != LeaderId)
@@ -71,9 +71,9 @@ namespace Application.Core.Login.Models
                 return false;
             }
 
-            if (_members.Contains(memberId))
+            if (_members.ContainsKey(memberId))
             {
-                LeaderId = memberId.Character.Id;
+                LeaderId = memberId;
                 return true;
             }
 
@@ -83,18 +83,18 @@ namespace Application.Core.Login.Models
 
         public int[] GetMembers()
         {
-            return _members.Select(x => x.Character.Id).ToArray();
+            return _members.Keys.ToArray();
         }
 
         public IEnumerable<CharacterLiveObject> GetMemberObjectss()
         {
-            return _members;
+            return _members.Values;
         }
 
-        public bool TryRemoveMember(CharacterLiveObject member, out UpdateTeamCheckResult code)
+        public bool TryRemoveMember(int memberId, out UpdateTeamCheckResult code)
         {
             code = UpdateTeamCheckResult.Success;
-            if (_members.Remove(member))
+            if (_members.Remove(memberId, out var member))
             {
                 member.Character.Party = 0;
                 return true;
@@ -106,7 +106,7 @@ namespace Application.Core.Login.Models
 
         public void Disband()
         {
-            foreach (var item in _members)
+            foreach (var item in GetMemberObjectss())
             {
                 item.Character.Party = 0;
             }

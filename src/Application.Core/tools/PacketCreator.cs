@@ -1124,14 +1124,12 @@ public class PacketCreator
         if (effect > 0)
         {
             p.writeByte(effect);
-            p.writeByte(0);
-            p.writeShort(0);
-            if (effect == 15)
-            {
-                p.writeByte(0);
-            }
+            p.writeInt(0);
         }
-        p.writeByte(newSpawn ? -2 : -1);
+        else
+        {
+            p.writeByte(newSpawn ? -2 : -1);
+        }
     }
 
     /**
@@ -1366,7 +1364,20 @@ public class PacketCreator
             p.writeByte(5);
         }
         p.writeInt(gain);
-        p.writeShort(0);
+        if (!inChat)
+        {
+            p.writeShort(0);
+        }
+        return p;
+    }
+
+    /// <summary>
+    /// 520 金币袋开袋后的弹窗（S→C <c>LUCKSACK_FAIL</c>）。
+    /// </summary>
+    public static Packet MesoBagUsed(int meso)
+    {
+        OutPacket p = OutPacket.create(SendOpcode.LUCKSACK_FAIL);
+        p.writeInt(meso);
         return p;
     }
 
@@ -1395,8 +1406,6 @@ public class PacketCreator
             p.writeShort(0);
             p.writeInt(itemId);
             p.writeInt(quantity);
-            p.writeInt(0);
-            p.writeInt(0);
         }
         return p;
     }
@@ -1881,6 +1890,8 @@ public class PacketCreator
                 p.writeLong(ring.CharacterId1 == chr.Id ? ring.RingId1 : ring.RingId2);
                 p.writeLong(ring.CharacterId1 == chr.Id ? ring.RingId2 : ring.RingId1);
                 p.writeInt(ring.ItemId);
+                // 客户端每种戒指只读一组；装备多枚时写多组会把后面的数据读串。
+                return;
             }
         }
         if (!yes)
@@ -2490,7 +2501,6 @@ public class PacketCreator
         addRingLook(p, chr, true);
         addRingLook(p, chr, false);
         addMarriageRingLook(target, p, chr);
-        p.writeInt(0);
         return p;
     }
 
@@ -2882,23 +2892,7 @@ public class PacketCreator
         p.writeByte(4);
         p.writeByte(4);
         p.writeByte(owner ? 0 : 1);
-
-        if (owner)
-        {
-            List<SoldItem> sold = shop.SoldHistory;
-            p.writeByte(sold.Count);
-            foreach (SoldItem s in sold)
-            {
-                p.writeInt(s.itemid);
-                p.writeShort(s.quantity);
-                p.writeInt(s.mesos);
-                p.writeString(s.buyer);
-            }
-        }
-        else
-        {
-            p.writeByte(0);
-        }
+        p.writeByte(0);   // 店主座位，随后是店主（玩家商店的房间不读已售列表）
 
         addCharLook(p, shop.Owner, false);
         p.writeString(shop.OwnerName);
@@ -3053,7 +3047,6 @@ public class PacketCreator
         p.writeInt(def);
         p.writeInt(min);
         p.writeInt(max);
-        p.writeInt(0);
         return p;
     }
 
@@ -3076,7 +3069,7 @@ public class PacketCreator
         OutPacket p = OutPacket.create(SendOpcode.NPC_TALK);
         p.writeByte(nSpeakerTypeID);
         p.writeInt(nSpeakerTemplateID);
-        p.writeByte(0x6);
+        p.writeByte(0x5);   // 初始测验是客户端的类型 5（6 是速度测验）
         p.writeByte(0);
         p.writeByte(nResCode);
         if (nResCode == 0x0)
@@ -3084,8 +3077,8 @@ public class PacketCreator
             p.writeString(sTitle);
             p.writeString(sProblemText);
             p.writeString(sHintText);
-            p.writeShort(nMinInput);
-            p.writeShort(nMaxInput);
+            p.writeInt(nMinInput);   // 客户端按 int 读取
+            p.writeInt(nMaxInput);
             p.writeInt(tRemainInitialQuiz);
         }
         return p;
@@ -3096,7 +3089,7 @@ public class PacketCreator
         OutPacket p = OutPacket.create(SendOpcode.NPC_TALK);
         p.writeByte(nSpeakerTypeID);
         p.writeInt(nSpeakerTemplateID);
-        p.writeByte(0x7);
+        p.writeByte(0x6);   // 速度测验是客户端的类型 6（7 是换装选择）
         p.writeByte(0);
         p.writeByte(nResCode);
         if (nResCode == 0x0)
@@ -3181,8 +3174,6 @@ public class PacketCreator
         OutPacket p = OutPacket.create(SendOpcode.SHOW_STATUS_INFO);
         p.writeByte(0);
         p.writeByte(mode);
-        p.writeInt(0);
-        p.writeInt(0);
         return p;
     }
 
@@ -3401,21 +3392,18 @@ public class PacketCreator
         return p;
     }
 
-    public static Packet requestBuddylistAdd(int chrIdFrom, int chrId, string nameFrom)
+    public static Packet requestBuddylistAdd(int chrIdFrom, int chrId, string nameFrom, int channelFrom)
     {
         OutPacket p = OutPacket.create(SendOpcode.BUDDYLIST);
         p.writeByte(9);
         p.writeInt(chrIdFrom);
         p.writeString(nameFrom);
         p.writeInt(chrIdFrom);
-        p.writeFixedString(nameFrom, 11);
-        p.writeByte(0x09);
-        p.writeByte(0xf0);
-        p.writeByte(0x01);
-        p.writeInt(0x0f);
-        p.writeFixedString(StringConstants.Buddy_DefaultGroup);
-        p.writeByte(0);
-        p.writeInt(chrId);
+        p.writeFixedString(nameFrom, 13);
+        p.writeByte(1);   // pending
+        p.writeInt(channelFrom > 0 ? channelFrom - 1 : -1);
+        p.writeFixedString(StringConstants.Buddy_DefaultGroup, 17);
+        p.writeByte(0);   // in the Cash Shop
         return p;
     }
 
@@ -3977,6 +3965,32 @@ public class PacketCreator
     {
         OutPacket p = OutPacket.create(SendOpcode.PLAYER_INTERACTION);
         p.writeByte(PlayerInterAction.ANSWER_TIE.getCode());
+        return p;
+    }
+
+    /// <summary>
+    /// 五子棋悔棋请求（S→C <c>PLAYER_INTERACTION</c>）。
+    /// </summary>
+    public static Packet GetMiniGameRequestRetreat()
+    {
+        OutPacket p = OutPacket.create(SendOpcode.PLAYER_INTERACTION);
+        p.writeByte(PlayerInterAction.REQUEST_RETREAT.getCode());
+        return p;
+    }
+
+    /// <summary>
+    /// 五子棋悔棋请求的答复：同意时带回撤下的棋子数和下一手方（0 房主，1 访客）。
+    /// </summary>
+    public static Packet GetMiniGameRetreatResult(bool accepted, int count, int side)
+    {
+        OutPacket p = OutPacket.create(SendOpcode.PLAYER_INTERACTION);
+        p.writeByte(PlayerInterAction.ANSWER_RETREAT.getCode());
+        p.writeBool(accepted);
+        if (accepted)
+        {
+            p.writeByte(count);
+            p.writeByte(side);
+        }
         return p;
     }
 
@@ -4582,6 +4596,41 @@ public class PacketCreator
         OutPacket p = OutPacket.create(SendOpcode.PLAYER_INTERACTION);
         p.writeByte(PlayerInterAction.REAL_CLOSE_MERCHANT.getCode());
         p.writeByte(5);
+        return p;
+    }
+
+    /// <summary>
+    /// 店主离开雇佣商店（S→C <c>PLAYER_INTERACTION</c>）。
+    /// </summary>
+    public static Packet HiredMerchantOwnerLeave()
+    {
+        OutPacket p = OutPacket.create(SendOpcode.PLAYER_INTERACTION);
+        p.writeByte(PlayerInterAction.REAL_CLOSE_MERCHANT.getCode());
+        p.writeByte(0);
+        return p;
+    }
+
+    /// <summary>
+    /// 维护期间通知访客（S→C <c>PLAYER_INTERACTION</c>）。
+    /// </summary>
+    public static Packet HiredMerchantMaintenanceMessage()
+    {
+        OutPacket p = OutPacket.create(SendOpcode.PLAYER_INTERACTION);
+        p.writeByte(PlayerInterAction.ROOM.getCode());
+        p.writeByte(0x00);
+        p.writeByte(0x12);
+        return p;
+    }
+
+    /// <summary>
+    /// 小游戏邀请失败（S→C <c>PLAYER_INTERACTION</c>）：code 为失败原因。
+    /// </summary>
+    public static Packet MiniRoomInviteResult(int code, string name)
+    {
+        OutPacket p = OutPacket.create(SendOpcode.PLAYER_INTERACTION);
+        p.writeByte(3);
+        p.writeByte(code);
+        p.writeString(name);
         return p;
     }
 
@@ -5284,12 +5333,8 @@ public class PacketCreator
                 p.writeString(messages[i]);
             }
         }
-        for (int i = 0; i < 10; i++)
-        {
-            p.writeByte(channel - 1);
-        }
+        p.writeByte(channel - 1);
         p.writeByte(showEar ? 1 : 0);
-        p.writeByte(1);
         return p;
     }
 
@@ -5689,7 +5734,8 @@ public class PacketCreator
     {
         OutPacket p = OutPacket.create(SendOpcode.HIT_SNOWBALL);
         p.writeByte(what);
-        p.writeInt(damage);
+        p.writeShort(damage);
+        p.writeShort(0);
         return p;
     }
 
@@ -5708,7 +5754,7 @@ public class PacketCreator
     {
         OutPacket p = OutPacket.create(SendOpcode.SNOWBALL_MESSAGE);
         p.writeByte(team);// 0 is down, 1 is up
-        p.writeInt(message);
+        p.writeByte(message);
         return p;
     }
 
@@ -6016,6 +6062,34 @@ public class PacketCreator
         return p;
     }
 
+    public static Packet ShowGiftFailed(byte reason)
+    {
+        OutPacket p = OutPacket.create(SendOpcode.CASHSHOP_OPERATION);
+        p.writeByte(0x5F);
+        p.writeByte(reason);
+        return p;
+    }
+
+    public static Packet ShowPackageGiftSucceed(string to, CashCommodityTemplate item)
+    {
+        OutPacket p = OutPacket.create(SendOpcode.CASHSHOP_OPERATION);
+        p.writeByte(0x8B);
+        p.writeString(to);
+        p.writeInt(item.ItemID);
+        p.writeShort(0);
+        p.writeShort(0);
+        p.writeInt(item.Price);
+        return p;
+    }
+
+    public static Packet ShowPackageGiftFailed(byte reason)
+    {
+        OutPacket p = OutPacket.create(SendOpcode.CASHSHOP_OPERATION);
+        p.writeByte(0x8C);
+        p.writeByte(reason);
+        return p;
+    }
+
     public static Packet showBoughtInventorySlots(int type, short slots)
     {
         OutPacket p = OutPacket.create(SendOpcode.CASHSHOP_OPERATION);
@@ -6278,12 +6352,9 @@ public class PacketCreator
     {
         OutPacket p = OutPacket.create(SendOpcode.SPAWN_DRAGON);
         p.writeInt(dragon.getOwner().getId());//objectid = owner id
-        p.writeShort(dragon.getPosition().X);
-        p.writeShort(0);
-        p.writeShort(dragon.getPosition().Y);
-        p.writeShort(0);
+        p.writeInt(dragon.getPosition().X);
+        p.writeInt(dragon.getPosition().Y);
         p.writeByte(dragon.getStance());
-        p.writeByte(0);
         p.writeShort(dragon.getOwner().JobModel.Id);
         return p;
     }

@@ -380,12 +380,13 @@ public class UseCashItemHandler : ChannelHandlerBase
         }
         else if (itemType == 520)
         {
-            //if (await player.TryGainMeso(ii.GetMesoBagItemTemplate(itemId)?.Meso ?? 0, GainItemShow.ShowInChat))
-            //{
-            //    await remove(c, position, itemId);
-            //}
-            // await c.SendPacket(PacketCreator.enableActions());
-            throw new BusinessNotsupportException("道具不存在");
+            int meso = ii.GetMesoBagItemTemplate(itemId)?.Meso ?? 0;
+            if (await player.TryGainMeso(meso, GainItemShow.ShowInChat))
+            {
+                await remove(c, position, itemId);
+            }
+            await c.SendPacket(PacketCreator.MesoBagUsed(meso));
+            await c.SendPacket(PacketCreator.enableActions());
         }
         else if (itemType == 523)
         {

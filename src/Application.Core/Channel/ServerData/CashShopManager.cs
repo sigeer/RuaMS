@@ -506,7 +506,7 @@ namespace Application.Core.Channel.ServerData
         /// 所以频道照常把商品信息放进 <c>Items</c> 一起送上去就行 —— 不需要先生成物品再补一次落仓。
         /// </para>
         /// </summary>
-        public async Task BuyCashItemForGift(IChannelClient c, int cashType, CashCommodityTemplate cItem, string toName, string message, bool createRing = false)
+        public async Task BuyCashItemForGift(IChannelClient c, int cashType, CashCommodityTemplate cItem, string toName, string message, bool createRing = false, bool isPackage = false)
         {
             var request = new ProtoService.BuyCashItemRequest
             {
@@ -532,17 +532,19 @@ namespace Application.Core.Channel.ServerData
             var data = await _transport.SendBuyCashItem(request);
             if (data.Code != 0)
             {
-                await c.SendPacket(PacketCreator.showCashShopMessage((byte)data.Code));
+                await c.SendPacket(isPackage
+                    ? PacketCreator.ShowPackageGiftFailed((byte)data.Code)
+                    : PacketCreator.ShowGiftFailed((byte)data.Code));
                 return;
             }
 
-            await SendGiftResult(c, cItem, data);
+            await SendGiftResult(c, cItem, data, isPackage);
         }
 
         /// <summary>
         /// 送礼的回显。戒指那份已经由中心服落仓，这里只按它回的条目发封包，不生成物品。
         /// </summary>
-        async Task SendGiftResult(IChannelClient c, CashCommodityTemplate cItem, ProtoService.BuyCashItemResponse data)
+        async Task SendGiftResult(IChannelClient c, CashCommodityTemplate cItem, ProtoService.BuyCashItemResponse data, bool isPackage)
         {
             if (data.GiftInfo != null)
             {
@@ -553,7 +555,9 @@ namespace Application.Core.Channel.ServerData
                         ToItemProto(data.Created[0]), data.GiftInfo.Recipient, c.AccountId));
                 }
 
-                await c.SendPacket(PacketCreator.showGiftSucceed(data.GiftInfo.Recipient, cItem));
+                await c.SendPacket(isPackage
+                    ? PacketCreator.ShowPackageGiftSucceed(data.GiftInfo.Recipient, cItem)
+                    : PacketCreator.showGiftSucceed(data.GiftInfo.Recipient, cItem));
             }
 
             await SendCash(c, data.Cash);

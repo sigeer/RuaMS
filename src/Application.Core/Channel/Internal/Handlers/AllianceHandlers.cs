@@ -161,9 +161,14 @@ namespace Application.Core.Channel.Internal.Handlers
 
                 _server.GuildManager.StoreAlliance(res.AllianceDto);
                 var allMembers = res.AllianceDto.Guilds.SelectMany(x => x.Members).Select(x => x.Id);
+                var joinedGuild = res.AllianceDto.Guilds.FirstOrDefault(x => x.GuildId == res.GuildId);
 
                 await _server.SendToPlayersAsync(allMembers, async chr =>
                 {
+                    if (joinedGuild != null)
+                    {
+                        await chr.SendPacket(GuildPackets.AddGuildToAlliance(res.AllianceDto, joinedGuild));
+                    }
                     await chr.SendPacket(GuildPackets.UpdateAllianceInfo(res.AllianceDto));
                     await chr.SendPacket(GuildPackets.allianceNotice(res.AllianceDto.AllianceId, res.AllianceDto.Notice));
 

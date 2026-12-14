@@ -55,7 +55,7 @@ namespace Application.Module.Marriage.Channel
             channelPacketProcessor.TryAddHandler((short)RecvOpcode.WEDDING_ACTION, app.Services.GetRequiredService<WeddingHandler>());
             channelPacketProcessor.TryAddHandler((short)RecvOpcode.WEDDING_TALK, app.Services.GetRequiredService<WeddingTalkHandler>());
             channelPacketProcessor.TryAddHandler((short)RecvOpcode.SPOUSE_CHAT, app.Services.GetRequiredService<SpouseChatHandler>());
-            // channelPacketProcessor.TryAddHandler((short)RecvOpcode.WEDDING_TALK_MORE, app.Services.GetRequiredService<WeddingTalkMoreHandler>());
+            channelPacketProcessor.TryAddHandler((short)RecvOpcode.WEDDING_TALK_MORE, app.Services.GetRequiredService<WeddingTalkMoreHandler>());
         }
     }
 }

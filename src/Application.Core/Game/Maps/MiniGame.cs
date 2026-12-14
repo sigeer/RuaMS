@@ -1,4 +1,4 @@
-/*
+﻿/*
 	This file is part of the OdinMS Maple Story Server
     Copyright (C) 2008 Patrick Huy <patrick.huy@frz.cc>
 		       Matthias Butz <matze@odinms.de>
@@ -49,6 +49,9 @@ public class MiniGame : AbstractMapObject
     private bool visitorquit, ownerquit;
     private long nextavailabletie = 0;
     private int matchestowin = 0;
+    private readonly List<(int Slot, int Side)> moves = new();
+    private int retreatFrom = -1;
+    private int retreatUsed = 0;
 
 
 
@@ -229,6 +232,66 @@ public class MiniGame : AbstractMapObject
         inprogress = 1;
         ownerquit = false;
         visitorquit = false;
+        moves.Clear();
+        retreatFrom = -1;
+        retreatUsed = 0;
+    }
+
+    int SideOf(Player chr) => isOwner(chr) ? 0 : 1;
+
+    /// <summary>
+    /// 五子棋悔棋：一局只能各用一次，且对方没有待答复的请求。
+    /// </summary>
+    public bool RequestRetreat(Player chr)
+    {
+        int side = SideOf(chr);
+        if (!isOmok() || !isMatchInProgress() || retreatFrom != -1 || (retreatUsed & (1 << side)) != 0)
+        {
+            return false;
+        }
+        if (!moves.Any(m => m.Side == side))
+        {
+            return false;
+        }
+        retreatFrom = side;
+        return true;
+    }
+
+    public bool IsAskedToRetreat(Player chr)
+    {
+        return retreatFrom != -1 && retreatFrom != SideOf(chr);
+    }
+
+    /// <summary>
+    /// 同意悔棋：撤回到请求方最近的一手（含），返回 {撤下棋子数, 请求方}。
+    /// </summary>
+    public int[] AcceptRetreat()
+    {
+        int side = retreatFrom, count = 0;
+        while (moves.Count > 0)
+        {
+            var move = moves[^1];
+            moves.RemoveAt(moves.Count - 1);
+            piece[move.Slot] = 0;
+            count++;
+            if (move.Side == side)
+            {
+                break;
+            }
+        }
+        retreatUsed |= 1 << side;
+        retreatFrom = -1;
+        return [count, side];
+    }
+
+    /// <summary>
+    /// 拒绝悔棋，返回请求方。
+    /// </summary>
+    public int DenyRetreat()
+    {
+        int side = retreatFrom;
+        retreatFrom = -1;
+        return side;
     }
 
     public void setQuitAfterGame(Player player, bool quit)
@@ -570,6 +633,8 @@ public class MiniGame : AbstractMapObject
         if (piece[slot] == 0)
         {
             piece[slot] = type;
+            moves.Add((slot, SideOf(chr)));
+            retreatFrom = -1;
             await broadcast(PacketCreator.getMiniGameMoveOmok(this, move1, move2, type));
             for (int y = 0; y < 15; y++)
             {
