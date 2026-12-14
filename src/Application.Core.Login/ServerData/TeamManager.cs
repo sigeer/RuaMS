@@ -106,7 +106,7 @@ namespace Application.Core.Login.ServerData
                     party.TryAddMember(chrTo!, out errorCode);
                     break;
                 case PartyOperation.EXPEL:
-                    party.TryExpel(fromId, chrTo!, out errorCode);
+                    party.TryExpel(fromId, toId, out errorCode);
                     break;
                 case PartyOperation.LEAVE:
                     if (fromId == party.LeaderId)
@@ -115,7 +115,7 @@ namespace Application.Core.Login.ServerData
                         response.Request.Operation = (int)operation;
                         goto case PartyOperation.DISBAND;
                     }
-                    party.TryRemoveMember(chrFrom!, out errorCode);
+                    party.TryRemoveMember(fromId, out errorCode);
                     break;
                 case PartyOperation.DISBAND:
                     if (fromId != party.LeaderId)
@@ -129,7 +129,7 @@ namespace Application.Core.Login.ServerData
                 case PartyOperation.LOG_ONOFF:
                     break;
                 case PartyOperation.CHANGE_LEADER:
-                    party.TryChangeLeader(fromId, chrTo!, out errorCode);
+                    party.TryChangeLeader(fromId, toId, out errorCode);
                     break;
                 default:
                     _logger.LogWarning("Unhandled updateParty operation: {PartyOperation}", operation.ToString());

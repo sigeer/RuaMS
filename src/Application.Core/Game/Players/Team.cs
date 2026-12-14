@@ -36,27 +36,7 @@ namespace Application.Core.Game.Players
             return new List<Player>();
         }
 
-        public List<Player> getPartyMembersOnSameMap()
-        {
-            List<Player> list = new();
-
-            var chrParty = getParty();
-            if (chrParty != null)
-            {
-                int thisMapHash = this.MapModel.GetHashCode();
-                foreach (var chr in chrParty.GetChannelMembers(Client.CurrentServer))
-                {
-                    var chrMap = chr.getMap();
-                    // 用hashcode判断地图是否相同？ -- 同一频道、同一mapid
-                    if (chrMap != null && chrMap.GetHashCode() == thisMapHash && chr.isLoggedinWorld())
-                    {
-                        list.Add(chr);
-                    }
-                }
-            }
-
-            return list;
-        }
+        public List<Player> getPartyMembersOnSameMap() => MapModel.getAllPlayers().Where(x => x.Party == Party).ToList();
 
         public bool isPartyMember(Player chr)
         {
