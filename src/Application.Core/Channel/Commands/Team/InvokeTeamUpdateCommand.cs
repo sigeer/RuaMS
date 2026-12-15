@@ -39,7 +39,8 @@ namespace Application.Core.Channel.Commands
             // ctx.WorldChannel.NodeService.TeamManager.SetTeam(res.Team);
 
             var partyMembers = res.Team.Members.Select(x => ctx.getPlayerStorage().getCharacterById(x.Id))
-                .Where(x => x != null && x.isLoggedinWorld()).ToList()!;
+                .OfType<Player>()
+                .Where(x => x.isLoggedinWorld()).ToList()!;
 
             foreach (var partychar in partyMembers)
             {
@@ -60,15 +61,13 @@ namespace Application.Core.Channel.Commands
                             await targetPlayer.SendPacket(TeamPacketCreator.updatePartyMemberHP(partychar.Id, partychar.HP, partychar.ActualMaxHP));
                         }
                     }
-                    await targetPlayer.HandleTeamMemberCountChanged(null);
+                    await targetPlayer.HandleTeamMemberCountChanged(partyMembers, true);
                 }
             }
             else if (operation == PartyOperation.LEAVE)
             {
                 if (targetPlayer != null)
                 {
-                    var partymembers = targetPlayer.getPartyMembersOnline();
-
                     var eim = targetPlayer.getEventInstance();
                     if (eim != null)
                     {
@@ -77,7 +76,7 @@ namespace Application.Core.Channel.Commands
 
                     targetPlayer.Party = -1;
                     await targetPlayer.SendPacket(TeamPacketCreator.UpdateParty(targetPlayer.getChannelServer(), res.Team, operation, res.Request.TargetId, res.TargetName));
-                    await targetPlayer.HandleTeamMemberCountChanged(partymembers);
+                    await targetPlayer.HandleTeamMemberCountChanged(partyMembers);
 
                     if (res.Request.Reason == 1)
                     {
@@ -102,8 +101,6 @@ namespace Application.Core.Channel.Commands
             {
                 if (targetPlayer != null)
                 {
-                    var preData = targetPlayer.getPartyMembersOnline();
-
                     var eim = targetPlayer.getEventInstance();
                     if (eim != null)
                     {
@@ -112,7 +109,7 @@ namespace Application.Core.Channel.Commands
 
                     targetPlayer.Party = -1;
                     await targetPlayer.SendPacket(TeamPacketCreator.UpdateParty(targetPlayer.getChannelServer(), res.Team, operation, res.Request.TargetId, res.TargetName));
-                    await targetPlayer.HandleTeamMemberCountChanged(preData);
+                    await targetPlayer.HandleTeamMemberCountChanged(partyMembers);
                 }
             }
             else if (operation == PartyOperation.CHANGE_LEADER)

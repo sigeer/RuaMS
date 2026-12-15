@@ -32,7 +32,7 @@ namespace Application.Core.Channel.Internal.Handlers
             {
                 if (res.Code == 0)
                 {
-                    if (res.Request.Operation == 3)
+                    if (res.Request != null && (PartyOperation)res.Request.Operation == PartyOperation.DISBAND)
                     {
                         _server.TeamManager.ClearTeamCache(res.Request.TeamId);
                     }

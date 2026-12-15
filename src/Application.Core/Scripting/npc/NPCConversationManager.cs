@@ -291,11 +291,6 @@ public abstract class NPCConversationManager : AbstractPlayerInteraction, IAsync
         return null;
     }
 
-    public override Team? getParty()
-    {
-        return getPlayer().getParty();
-    }
-
     public bool CheckTeamMemberCount(int min, int max)
     {
         var pCount = getPlayer().getPartyMembersOnSameMap().Count;
@@ -472,51 +467,52 @@ public abstract class NPCConversationManager : AbstractPlayerInteraction, IAsync
         MapleLeafLogger.log(getPlayer(), true, prize);
     }
 
-    public async Task<bool> createPyramid(string mode, bool party)
-    {
-        //lol
-        PyramidMode mod = Enum.Parse<PyramidMode>(mode);
+    // TODO
+    //public async Task<bool> createPyramid(string mode, bool party)
+    //{
+    //    //lol
+    //    PyramidMode mod = Enum.Parse<PyramidMode>(mode);
 
-        var partyz = getPlayer().getParty();
-        var mapManager = c.CurrentServer.getMapFactory();
+    //    var partyz = getPlayer().getParty();
+    //    var mapManager = c.CurrentServer.getMapFactory();
 
-        IMap? map = null;
-        int mapid = MapId.NETTS_PYRAMID_SOLO_BASE;
-        if (party)
-        {
-            mapid += 10000;
-        }
-        mapid += ((int)mod * 1000);
+    //    IMap? map = null;
+    //    int mapid = MapId.NETTS_PYRAMID_SOLO_BASE;
+    //    if (party)
+    //    {
+    //        mapid += 10000;
+    //    }
+    //    mapid += ((int)mod * 1000);
 
-        for (byte b = 0; b < 5; b++)
-        {
-            map = mapManager.getMap(mapid + b);
-            //They cannot warp to the next map before the timer ends ( in map = mapManager.getMap(mapid + b);
-            if (map.getAllPlayers().Count > 0)
-            {
-                continue;
-            }
-            else
-            {
-                break;
-            }
-        }
+    //    for (byte b = 0; b < 5; b++)
+    //    {
+    //        map = mapManager.getMap(mapid + b);
+    //        //They cannot warp to the next map before the timer ends ( in map = mapManager.getMap(mapid + b);
+    //        if (map.getAllPlayers().Count > 0)
+    //        {
+    //            continue;
+    //        }
+    //        else
+    //        {
+    //            break;
+    //        }
+    //    }
 
-        if (map == null)
-        {
-            return false;
-        }
+    //    if (map == null)
+    //    {
+    //        return false;
+    //    }
 
-        if (!party)
-        {
-            partyz = new Team(-1, getPlayer().Id);
-        }
-        Pyramid py = new Pyramid(c.CurrentServer, partyz, mod, map.getId());
-        getPlayer().setPartyQuest(py);
-        await py.warp(mapid);
-        await DisposeAsync();
-        return true;
-    }
+    //    if (!party)
+    //    {
+    //        partyz = new Team(-1, getPlayer().Id);
+    //    }
+    //    Pyramid py = new Pyramid(c.CurrentServer, partyz, mod, map.getId());
+    //    getPlayer().setPartyQuest(py);
+    //    await py.warp(mapid);
+    //    await DisposeAsync();
+    //    return true;
+    //}
 
     public bool itemExists(int itemid)
     {

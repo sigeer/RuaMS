@@ -71,7 +71,7 @@ namespace Application.Plugin.Script.Features.GuildQuest
 
                 if (isLeader())
                 {
-                    var members = getPlayer().getPartyMembersOnline();
+                    var members = getPlayer().getPartyMembersOnSameMap();
                     if (members.Count > 0)
                         await eim.registerParty(members);
                     else

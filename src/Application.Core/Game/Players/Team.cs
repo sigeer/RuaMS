@@ -26,28 +26,9 @@ namespace Application.Core.Game.Players
             return Party;
         }
 
-        public List<Player> getPartyMembersOnline()
-        {
-            var chrParty = getParty();
-            if (chrParty != null)
-            {
-                return chrParty.GetChannelMembers(Client.CurrentServer).Where(x => x.IsOnlined).ToList();
-            }
-            return new List<Player>();
-        }
+        public List<Player> getPartyMembersOnSameMap() => Party <= 0 ? [] : MapModel.getAllPlayers().Where(x => x.Party == Party).ToList();
 
-        public List<Player> getPartyMembersOnSameMap() => MapModel.getAllPlayers().Where(x => x.Party == Party).ToList();
-
-        public bool isPartyMember(Player chr)
-        {
-            return isPartyMember(chr.getId());
-        }
-
-        public bool isPartyMember(int cid)
-        {
-            return getParty()?.containsMembers(cid) ?? false;
-        }
-
+        public bool IsSameParty(Player chr) => Party > 0 && chr.Party == Party;
         public async Task updatePartyMemberHP()
         {
             foreach (var player in this.getPartyMembersOnSameMap())
@@ -57,19 +38,16 @@ namespace Application.Core.Game.Players
         }
 
         /// <summary>
-        /// 当队伍成员数量发生变化时：更新掉落物归属，更新传送门使用权
+        /// 当前玩家加入/离开队伍：更新掉落物归属，更新传送门使用权
         /// </summary>
-        /// <param name="party"></param>
-        /// <param name="exPartyMembers">null：新增成员，否则移除成员</param>
-        public async Task HandleTeamMemberCountChanged(List<Player>? exPartyMembers)
+        public async Task HandleTeamMemberCountChanged(List<Player> exPartyMembers, bool isNewComer = false)
         {
             List<WeakReference<IMap>> mapids;
 
             mapids = new(lastVisitedMaps);
 
-
             List<Player> partyMembers = new();
-            foreach (var mc in (exPartyMembers ?? this.getPartyMembersOnline()))
+            foreach (var mc in exPartyMembers)
             {
                 if (mc.isLoggedinWorld())
                 {
@@ -77,30 +55,24 @@ namespace Application.Core.Game.Players
                 }
             }
 
-            Player? partyLeaver = null;
-            if (exPartyMembers != null)
-            {
-                partyMembers.Remove(this);
-                partyLeaver = this;
-            }
-
             IMap map = MapModel;
             List<MapItem>? partyItems = null;
 
-            int partyId = exPartyMembers != null ? -1 : this.getPartyId();
+            Player? partyLeaver = Party <= 0 ? this : null;
+
             foreach (var mapRef in mapids)
             {
                 if (mapRef.TryGetTarget(out var mapObj))
                 {
-                    List<MapItem> partyMapItems = await mapObj.updatePlayerItemDropsToParty(partyId, Id, partyMembers, partyLeaver);
-                    if (MapModel.GetHashCode() == mapObj.GetHashCode())
+                    List<MapItem> partyMapItems = await mapObj.updatePlayerItemDropsToParty(Party, Id, partyMembers, partyLeaver);
+                    if (MapModel == mapObj)
                     {
                         partyItems = partyMapItems;
                     }
                 }
             }
 
-            if (partyItems != null && exPartyMembers == null)
+            if (partyItems != null && isNewComer)
             {
                 await MapModel.updatePartyItemDropsToNewcomer(this, partyItems);
             }

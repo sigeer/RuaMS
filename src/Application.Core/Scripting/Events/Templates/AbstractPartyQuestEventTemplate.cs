@@ -22,14 +22,8 @@ namespace Application.Core.scripting.Events.Templates
 
         public override List<Player> GetEligibleParty(Player leader)
         {
-            var party = leader.getParty();
-            if (party == null)
-            {
-                return [];
-            }
-
-            var members = party.GetChannelMembers(leader.Client.CurrentServer)
-                .Where(x => x.MapModel == leader.MapModel && x.MapModel.Id == RecruitMap).ToList();
+            var members = leader.getPartyMembersOnSameMap()
+                .Where(x => x.MapModel.Id == RecruitMap).ToList();
 
             if (members.Count >= MinCount
                 && members.Count <= MaxCount

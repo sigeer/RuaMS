@@ -29,7 +29,7 @@ namespace Application.Core.Scripting.Events
 
             if (PartyLeaderRequired)
             {
-                if (leader.getParty() == null)
+                if (leader.Party <= 0)
                 {
                     return CreateInstanceResult.RequiredParty;
                 }

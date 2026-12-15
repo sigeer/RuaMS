@@ -33,14 +33,8 @@ namespace Application.Plugin.Script.Features.Dojo
 
         public override List<Player> GetEligibleParty(Player leader)
         {
-            var party = leader.getParty();
-            if (party == null)
-            {
-                return [];
-            }
-
-            var members = party.GetChannelMembers(leader.Client.CurrentServer)
-                .Where(x => x.MapModel == leader.MapModel && x.MapModel.Id == RecruitMap).ToList();
+            var members = leader.getPartyMembersOnSameMap()
+                .Where(x => x.MapModel.Id == RecruitMap).ToList();
 
             var minLevel = members.Min(x => x.Level);
             var maxLevel = members.Max(x => x.Level);

@@ -452,21 +452,10 @@ public class Monster : AbstractLifeObject, ICombatantObject, ILoopTickable
             int remainingHP = (int)Math.Max(1, hp.get() * 100f / getMaxHp());
             Packet packet = PacketCreator.showMonsterHP(getObjectId(), remainingHP);
 
-            var team = from.getParty();
-            if (team != null)
+            var sameMapPlayers = from.getPartyMembersOnSameMap();
+            foreach (var mpc in sameMapPlayers)
             {
-                foreach (var mpc in team.GetTeamMembers())
-                {
-                    var member = from.getMap().getCharacterById(mpc.Id); // god bless
-                    if (member != null)
-                    {
-                        await member.SendPacket(packet);
-                    }
-                }
-            }
-            else
-            {
-                await from.SendPacket(packet);
+                await mpc.SendPacket(packet);
             }
         }
     }

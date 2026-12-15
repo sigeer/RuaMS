@@ -30,7 +30,7 @@ namespace Application.Plugin.Script.Features.OrbisPQ
                 return false;
             }
 
-            if (getPlayer().getParty() == null || !isEventLeader() || !haveItem(4001055, 1))
+            if (!isEventLeader() || !haveItem(4001055, 1))
             {
                 await this.Pink(this.GetTalkMessage(ScriptMessage.OrbisPQPortalHandler_PleaseGet));
                 return false;

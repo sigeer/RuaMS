@@ -53,25 +53,7 @@ namespace Application.Core.scripting.Events.Templates
             var playerData = pEim.GetPlayerData(player.Id)!;
             await player.SendPacket(PacketCreator.startMonsterCarnival(playerData, pEim.GetPlayerTeamData(player.Id)!, pEim.GetPlayerEnemyTeamData(player.Id)!));
         }
-        public override List<Player> GetEligibleParty(Player leader)
-        {
-            var party = leader.getParty();
-            if (party == null)
-            {
-                return [];
-            }
 
-            var members = party.GetChannelMembers(leader.Client.CurrentServer)
-                .Where(x => x.MapModel == leader.MapModel && x.MapModel.Id == RecruitMap).ToList();
-
-            if (members.Count >= MinCount
-                && members.Count <= MaxCount
-                && members.All(x => x.Level >= MinLevel && x.Level <= MaxLevel))
-            {
-                return members;
-            }
-            return [];
-        }
         /// <summary>
         /// 挑战另一支队伍（由被挑战方确认）的结果文案。
         /// 怪物嘉年华的文案属于脚本插件，因此只在这里声明契约，具体文案由 <c>MonsterCarnivalRoomTemplate</c> 提供。

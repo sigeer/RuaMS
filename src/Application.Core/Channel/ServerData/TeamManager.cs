@@ -5,14 +5,41 @@ using Application.Core.ServerTransports;
 using Application.Resources.Messages;
 using Application.Shared.Invitations;
 using Application.Shared.Team;
-using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
+using System.Diagnostics;
 
 namespace Application.Core.Channel.ServerData
 {
     public class TeamManager
     {
+        static readonly MemoryCacheEntryOptions TeamCacheOptions = new()
+        {
+            SlidingExpiration = TimeSpan.FromMinutes(30)
+        };
+        static readonly MemoryCacheEntryOptions MissingTeamCacheOptions = new()
+        {
+            AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(15)
+        };
+
+        /// <summary>
+        /// 缓存条目：同时保存 proto 与映射后的 <see cref="Team"/>，避免每次 getParty() 都重新映射。
+        /// <see cref="Timestamp"/> 用于判断拉取期间是否已有更新的推送写入。
+        /// </summary>
+        sealed class TeamCacheEntry
+        {
+            public ProtoModel.TeamProto? Dto { get; }
+            public Team? Team { get; }
+            public long Timestamp { get; }
+
+            public TeamCacheEntry(ProtoModel.TeamProto? dto, Team? team, long timestamp)
+            {
+                Dto = dto;
+                Team = team;
+                Timestamp = timestamp;
+            }
+        }
+
         readonly IMapper _mapper;
         readonly ILogger<TeamManager> _logger;
         readonly IChannelServerTransport _transport;
@@ -79,7 +106,7 @@ namespace Application.Core.Channel.ServerData
                 leader.Party = teamDto.Id;
 
                 await leader.SendPacket(TeamPacketCreator.UpdateParty(leader.getChannelServer(), teamDto, PartyOperation.SILENT_UPDATE, leader.Id, leader.Name));
-                await leader.HandleTeamMemberCountChanged(null);
+                await leader.HandleTeamMemberCountChanged([leader], true);
                 await leader.SendPacket(TeamPacketCreator.PartyCreated(teamDto.Id, leader));
             });
         }
@@ -126,12 +153,11 @@ namespace Application.Core.Channel.ServerData
             {
                 return;
             }
-            var team = GetTeamDto(updatePlayer.Party, false);
+            var team = GetTeamDto(updatePlayer.Party);
             if (team != null)
             {
                 var csrv = updatePlayer.getChannelServer();
 
-                var partyMembers = GetChannelMembers(updatePlayer.getChannelServer(), team);
                 foreach (var item in team.Members)
                 {
                     var chrActor = csrv.getPlayerStorage().GetCharacterActor(item.Id);
@@ -140,9 +166,9 @@ namespace Application.Core.Channel.ServerData
                         var chr = m.getCharacterById(item.Id);
                         if (chr != null)
                         {
-                            await chr.SendPacket(TeamPacketCreator.UpdateParty(updatePlayer.getChannelServer(), team, PartyOperation.SILENT_UPDATE, updatePlayer.Id, updatePlayer.Name));
+                            await chr.SendPacket(TeamPacketCreator.UpdateParty(csrv, team, PartyOperation.SILENT_UPDATE, updatePlayer.Id, updatePlayer.Name));
 
-                            if (chr.MapModel == updatePlayer.MapModel)
+                            if (chr.Id != updatePlayer.Id && chr.MapModel == updatePlayer.MapModel)
                             {
                                 await chr.SendPacket(TeamPacketCreator.updatePartyMemberHP(updatePlayer.Id, updatePlayer.HP, updatePlayer.ActualMaxHP));
                                 await updatePlayer.SendPacket(TeamPacketCreator.updatePartyMemberHP(chr.Id, chr.HP, chr.ActualMaxHP));
@@ -168,6 +194,16 @@ namespace Application.Core.Channel.ServerData
             var errorCode = (UpdateTeamCheckResult)res.Code;
             if (errorCode == UpdateTeamCheckResult.Success)
             {
+                // 发起变更的频道直接用一元响应刷新缓存，不必等 master 推送回来
+                var operationDone = res.Request != null ? (PartyOperation)res.Request.Operation : operation;
+                if (operationDone == PartyOperation.DISBAND)
+                {
+                    ClearTeamCache(teamId);
+                }
+                else if (res.Team != null)
+                {
+                    SetTeam(res.Team);
+                }
                 return;
             }
 
@@ -185,35 +221,47 @@ namespace Application.Core.Channel.ServerData
         }
 
         static string GetTeamCacheKey(int teamId) => $"Team_{teamId}";
-        public void SetTeam(ProtoModel.TeamProto dto)
+
+        public void SetTeam(ProtoModel.TeamProto? dto)
         {
-            if (dto != null)
-            {
-                _cache.Set(GetTeamCacheKey(dto.Id), dto);
-            }
+            if (dto == null)
+                return;
+
+            var entry = new TeamCacheEntry(dto, MapTeam(dto), Stopwatch.GetTimestamp());
+            _cache.Set(GetTeamCacheKey(dto.Id), entry, TeamCacheOptions);
         }
 
         public void ClearTeamCache(int teamId)
         {
-            _cache.Remove(GetTeamCacheKey(teamId));
+            // 用短期空条目覆盖而不是直接 Remove：正在进行的 GetTeam 拉取回来后不会把旧队伍写回缓存
+            _cache.Set(GetTeamCacheKey(teamId), new TeamCacheEntry(null, null, Stopwatch.GetTimestamp()), MissingTeamCacheOptions);
         }
 
-        internal ProtoModel.TeamProto? GetTeamDto(int party, bool useCache = true)
-        {
-            var cacheKey = GetTeamCacheKey(party);
-            return _cache.GetOrCreate(cacheKey, e =>
-            {
-                return _transport.GetTeam(party).Model;
-            });
-        }
+        internal ProtoModel.TeamProto? GetTeamDto(int party) => GetTeamEntry(party)?.Dto;
 
-        internal Team? ForcedGetTeam(int party, bool useCache = true)
+        internal Team? ForcedGetTeam(int party) => GetTeamEntry(party)?.Team;
+
+        TeamCacheEntry? GetTeamEntry(int party)
         {
-            var res = GetTeamDto(party, useCache);
-            if (res == null)
+            if (party <= 0)
                 return null;
 
-            return MapTeam(res);
+            var cacheKey = GetTeamCacheKey(party);
+            if (_cache.TryGetValue(cacheKey, out TeamCacheEntry? entry))
+                return entry;
+
+            var fetchStart = Stopwatch.GetTimestamp();
+            _logger.LogDebug("队伍 {TeamId} 缓存未命中，从中心服加载", party);
+
+            var dto = _transport.GetTeam(party).Model;
+
+            // 拉取期间如果已经收到推送/清理，以较新的缓存条目为准，避免旧响应覆盖新状态
+            if (_cache.TryGetValue(cacheKey, out entry) && entry != null && entry.Timestamp > fetchStart)
+                return entry;
+
+            entry = new TeamCacheEntry(dto, dto == null ? null : MapTeam(dto), Stopwatch.GetTimestamp());
+            _cache.Set(cacheKey, entry, dto == null ? MissingTeamCacheOptions : TeamCacheOptions);
+            return entry;
         }
 
         Team MapTeam(ProtoModel.TeamProto dto)
@@ -224,11 +272,6 @@ namespace Application.Core.Channel.ServerData
                 d.addMember(_mapper.Map<TeamMember>(member));
             }
             return d;
-        }
-
-        List<Player> GetChannelMembers(WorldChannel channel, ProtoModel.TeamProto team)
-        {
-            return team.Members.Select(x => channel.getPlayerStorage().getCharacterById(x.Id)).Where(x => x != null && x.isLoggedinWorld()).ToList();
         }
 
         public Task CreateInvite(Player fromChr, string toName)

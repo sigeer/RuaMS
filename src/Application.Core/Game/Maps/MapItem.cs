@@ -145,11 +145,6 @@ public class MapItem : AbstractMapObject, ILifedTickable, IDelayedTickable
             {
                 return true;
             }
-            else if (chr.isPartyMember(character_ownerid))
-            {
-                party_ownerid = chr.getPartyId();
-                return true;
-            }
         }
         else
         {

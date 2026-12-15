@@ -21,7 +21,6 @@
  */
 
 
-using Application.Core.Channel.ServerData;
 using Application.Core.Channel.Services;
 using Application.Core.Game.Skills;
 using Application.Shared.KeyMaps;
@@ -35,12 +34,10 @@ public class PlayerLoggedinHandler : ChannelHandlerBase
 {
     readonly ILogger<ChannelHandlerBase> _logger;
     readonly DataService _dataService;
-    readonly TeamManager _teamManger;
-    public PlayerLoggedinHandler(ILogger<ChannelHandlerBase> logger, DataService dataService, TeamManager teamManager)
+    public PlayerLoggedinHandler(ILogger<ChannelHandlerBase> logger, DataService dataService)
     {
         _logger = logger;
         _dataService = dataService;
-        _teamManger = teamManager;
     }
     public override bool ValidateState(IChannelClient c)
     {

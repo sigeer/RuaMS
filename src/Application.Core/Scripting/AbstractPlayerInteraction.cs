@@ -170,7 +170,7 @@ public class AbstractPlayerInteraction : IClientMessenger
     public async Task warpParty(int id, int portalId)
     {
         int mapid = getMapId();
-        await warpParty(id, portalId, mapid, mapid);
+        await warpParty(id, portalId, mapid);
     }
 
     public async Task warpParty(int map, string portalName)
@@ -183,25 +183,24 @@ public class AbstractPlayerInteraction : IClientMessenger
 
         var portalId = portal.getId();
 
-        await warpParty(map, portalId, mapid, mapid);
+        await warpParty(map, portalId, mapid);
 
     }
 
-    public async Task warpParty(int id, int fromMinId, int fromMaxId)
+    public async Task warpParty(int id, int portalId, int fromMapId)
     {
-        await warpParty(id, 0, fromMinId, fromMaxId);
-    }
+        var party = getPlayer().Party;
+        if (party <= 0)
+        {
+            return;
+        }
 
-    public async Task warpParty(int id, int portalId, int fromMinId, int fromMaxId)
-    {
-        foreach (var mc in this.getPlayer().getPartyMembersOnline())
+        var map = getWarpMap(fromMapId);
+        foreach (var mc in map.getAllPlayers().Where(x => x.Party == party))
         {
             if (mc.isLoggedinWorld())
             {
-                if (mc.getMapId() >= fromMinId && mc.getMapId() <= fromMaxId)
-                {
-                    await mc.changeMap(id, portalId);
-                }
+                await mc.changeMap(id, portalId);
             }
         }
     }

@@ -2394,8 +2394,9 @@ public class MapleMap : IMap, INamedInstance
 
         if (owner != null)
         {
-            if (owner != chr && !owner.isPartyMember(chr))
-            {    // thanks Vcoc & BHB for suggesting the map ownership feature
+            if (!owner.IsSameParty(chr))
+            {
+                // thanks Vcoc & BHB for suggesting the map ownership feature
                 await chr.showMapOwnershipInfo(owner);
                 return true;
             }
