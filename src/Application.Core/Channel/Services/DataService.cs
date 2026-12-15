@@ -317,6 +317,8 @@ namespace Application.Core.Channel.Services
             var data = new ProtoModel.CharacterDataProto() { Bag = new ProtoModel.CharacterBagDataProto(), GachaponStorage = new ProtoModel.StorageProto() };
             saveDto.Character.Data = data;
 
+            data.Autoban = player.AutobanManager.ToProto();
+
             data.FameLogs.AddRange(_mapper.Map<ProtoModel.FameLogRecordProto[]>(player.FameLogs));
             data.Areas.AddRange(player.AreaInfo.Select(x => new ProtoModel.AreaProto() { Area = x.Key, Info = x.Value }));
             data.QuestRecordEx.AddRange(player.QuestRecordEx.Select(x => new ProtoModel.AreaProto() { Area = x.Key, Info = x.Value.ToString() }));

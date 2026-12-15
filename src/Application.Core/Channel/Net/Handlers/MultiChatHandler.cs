@@ -31,14 +31,12 @@ public class MultiChatHandler : ChannelHandlerBase
 {
     readonly GuildManager _guildManager;
     readonly ILogger<MultiChatHandler> _logger;
-    readonly AutoBanDataManager _autoBanManager;
     readonly BuddyManager _buddyManager;
 
-    public MultiChatHandler(ILogger<MultiChatHandler> logger, GuildManager guildManager, AutoBanDataManager autoBanManager, BuddyManager buddyManager)
+    public MultiChatHandler(ILogger<MultiChatHandler> logger, GuildManager guildManager, BuddyManager buddyManager)
     {
         _logger = logger;
         _guildManager = guildManager;
-        _autoBanManager = autoBanManager;
         _buddyManager = buddyManager;
     }
 
@@ -60,7 +58,7 @@ public class MultiChatHandler : ChannelHandlerBase
         string chattext = p.readString();
         if (chattext.Length > sbyte.MaxValue && !player.isGM())
         {
-            _autoBanManager.Alert(AutobanFactory.PACKET_EDIT, c.OnlinedCharacter, c.OnlinedCharacter.getName() + " tried to packet edit chats.");
+            player.getAutobanManager().Alert(AutobanFactory.PACKET_EDIT, player.getName() + " tried to packet edit chats.");
             _logger.LogWarning("Chr {CharacterName} tried to send text with length of {ChatContent}", c.OnlinedCharacter.getName(), chattext.Length);
             await c.Disconnect(true, false);
             return;

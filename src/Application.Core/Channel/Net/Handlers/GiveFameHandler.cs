@@ -21,7 +21,6 @@
 */
 
 
-using Application.Core.Channel.ServerData;
 using Application.Resources.Messages;
 using client.autoban;
 using Microsoft.Extensions.Logging;
@@ -33,12 +32,10 @@ namespace Application.Core.Channel.Net.Handlers;
 public class GiveFameHandler : ChannelHandlerBase
 {
     readonly ILogger<GiveFameHandler> _logger;
-    readonly AutoBanDataManager _autoBanManager;
 
-    public GiveFameHandler(ILogger<GiveFameHandler> logger, AutoBanDataManager autoBanManager)
+    public GiveFameHandler(ILogger<GiveFameHandler> logger)
     {
         _logger = logger;
-        _autoBanManager = autoBanManager;
     }
 
     public override async Task HandlePacket(InPacket p, IChannelClient c)
@@ -58,7 +55,7 @@ public class GiveFameHandler : ChannelHandlerBase
         }
         else if (famechange != 1 && famechange != -1)
         {
-            _autoBanManager.Alert(AutobanFactory.PACKET_EDIT, c.OnlinedCharacter, c.OnlinedCharacter.getName() + " tried to packet edit fame.");
+            player.getAutobanManager().Alert(AutobanFactory.PACKET_EDIT, player.getName() + " tried to packet edit fame.");
             _logger.LogWarning("Chr {CharacterName} tried to fame hack with famechange {FameChange}", c.OnlinedCharacter.getName(), famechange);
             await c.Disconnect(true);
             return;

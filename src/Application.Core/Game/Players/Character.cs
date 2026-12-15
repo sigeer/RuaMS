@@ -3093,15 +3093,7 @@ public partial class Player
         // await SendPacket(PacketCreator.updateAreaInfo(area, info));
     }
 
-    public async Task Autoban(string reason)
-    {
-        if (this.isGM() || this.isBanned())
-        {  // thanks RedHat for noticing GM's being able to get banned
-            return;
-        }
 
-        await Client.CurrentServer.NodeService.AdminService.AutoBan(this, BanReason.HACK, reason, -1);
-    }
 
 
     public bool isBanned()

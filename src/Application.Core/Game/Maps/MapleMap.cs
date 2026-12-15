@@ -536,7 +536,7 @@ public class MapleMap : IMap, INamedInstance
                 {
                     if (monster.getStats().getLevel() >= chr.getLevel() + 30 && !chr.isGM())
                     {
-                        ChannelServer.NodeService.AutoBanManager.Alert(AutobanFactory.PACKET_EDIT, chr, " for killing a " + monster.getName() + " which is over 30 levels higher.");
+                        chr.getAutobanManager().Alert(AutobanFactory.PACKET_EDIT, " for killing a " + monster.getName() + " which is over 30 levels higher.");
                     }
 
                     int buff = monster.getBuffToGive();

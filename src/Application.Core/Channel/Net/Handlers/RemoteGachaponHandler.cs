@@ -21,7 +21,6 @@
  */
 
 
-using Application.Core.Channel.ServerData;
 using client.autoban;
 
 namespace Application.Core.Channel.Net.Handlers;
@@ -31,32 +30,25 @@ namespace Application.Core.Channel.Net.Handlers;
  */
 public class RemoteGachaponHandler : ChannelHandlerBase
 {
-    readonly AutoBanDataManager _autoBanManager;
-
-    public RemoteGachaponHandler(AutoBanDataManager autoBanManager)
-    {
-        _autoBanManager = autoBanManager;
-    }
-
     public override async Task HandlePacket(InPacket p, IChannelClient c)
     {
         int ticket = p.readInt();
         int gacha = p.readInt();
         if (ticket != ItemId.REMOTE_GACHAPON_TICKET)
         {
-            _autoBanManager.Alert(AutobanFactory.GENERAL, c.OnlinedCharacter, " Tried to use RemoteGachaponHandler with item id: " + ticket);
+            c.OnlinedCharacter.getAutobanManager().Alert(AutobanFactory.GENERAL, " Tried to use RemoteGachaponHandler with item id: " + ticket);
             await c.Disconnect(false, false);
             return;
         }
         else if (gacha < 0 || gacha > 11)
         {
-            _autoBanManager.Alert(AutobanFactory.GENERAL, c.OnlinedCharacter, " Tried to use RemoteGachaponHandler with mode: " + gacha);
+            c.OnlinedCharacter.getAutobanManager().Alert(AutobanFactory.GENERAL, " Tried to use RemoteGachaponHandler with mode: " + gacha);
             await c.Disconnect(false, false);
             return;
         }
         else if (c.OnlinedCharacter.getInventory(ItemConstants.getInventoryType(ticket)).countById(ticket) < 1)
         {
-            _autoBanManager.Alert(AutobanFactory.GENERAL, c.OnlinedCharacter, " Tried to use RemoteGachaponHandler without a ticket.");
+            c.OnlinedCharacter.getAutobanManager().Alert(AutobanFactory.GENERAL, " Tried to use RemoteGachaponHandler without a ticket.");
             await c.Disconnect(false, false);
             return;
         }

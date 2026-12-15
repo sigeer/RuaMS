@@ -23,6 +23,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 using Application.Core.Channel.DataProviders;
 using Application.Core.Channel.Net.Packets;
+using Application.Core.Channel.ServerData;
 using Application.Core.Game.Life;
 using Application.Core.Server.life;
 using client.autoban;
@@ -223,7 +224,7 @@ public class TakeDamageHandler : ChannelHandlerBase
                         {
                             if (pgmr != manaReflection.Effect.getX())
                             {
-                                await chr.getAutobanManager().addPoint(AutobanFactory.PACKET_EDIT, "传输的技能效果与实际拥有的技能效果不一致（篡改wz）");
+                                await chr.getAutobanManager().AddPoint(AutobanFactory.PACKET_EDIT, "传输的技能效果与实际拥有的技能效果不一致（篡改wz）");
                             }
                             int bouncedamage = (int)Math.Min((damage * manaReflection.Effect.getX() / 100.0), attacker.getMaxHp() / 5);
                             await attacker.DamageBy(chr, bouncedamage, 0);
@@ -240,7 +241,7 @@ public class TakeDamageHandler : ChannelHandlerBase
                         {
                             if (pgmr != powerGuard.Effect.getX())
                             {
-                                await chr.getAutobanManager().addPoint(AutobanFactory.PACKET_EDIT, "传输的技能效果与实际拥有的技能效果不一致（篡改wz）");
+                                await chr.getAutobanManager().AddPoint(AutobanFactory.PACKET_EDIT, "传输的技能效果与实际拥有的技能效果不一致（篡改wz）");
                             }
                             // PG works on bosses, but only at half of the rate.
                             var bouncedamage = (int)Math.Min(damage * (powerGuard.Effect.getX() / (attacker.isBoss() ? 200.0 : 100.0)), attacker.getMaxHp() / 10);

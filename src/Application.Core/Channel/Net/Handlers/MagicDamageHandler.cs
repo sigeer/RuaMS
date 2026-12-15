@@ -21,7 +21,6 @@
  */
 
 
-using Application.Core.Channel.ServerData;
 using Application.Core.Game.Skills;
 using Microsoft.Extensions.Logging;
 using tools;
@@ -30,7 +29,7 @@ namespace Application.Core.Channel.Net.Handlers;
 
 public class MagicDamageHandler : AbstractDealDamageHandler
 {
-    public MagicDamageHandler(ILogger<AbstractDealDamageHandler> logger, AutoBanDataManager autoBanDataManager) : base(logger, autoBanDataManager)
+    public MagicDamageHandler(ILogger<AbstractDealDamageHandler> logger) : base(logger)
     {
     }
 

@@ -21,7 +21,6 @@
 */
 
 
-using Application.Core.Channel.ServerData;
 using Microsoft.Extensions.Logging;
 using tools;
 
@@ -32,7 +31,7 @@ namespace Application.Core.Channel.Net.Handlers;
 /// </summary>
 public class TouchMonsterDamageHandler : AbstractDealDamageHandler
 {
-    public TouchMonsterDamageHandler(ILogger<AbstractDealDamageHandler> logger, AutoBanDataManager autoBanDataManager) : base(logger, autoBanDataManager)
+    public TouchMonsterDamageHandler(ILogger<AbstractDealDamageHandler> logger) : base(logger)
     {
     }
 

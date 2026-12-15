@@ -21,7 +21,6 @@
  */
 
 
-using Application.Core.Channel.ServerData;
 using Application.Core.Game.Trades;
 using client.autoban;
 
@@ -32,14 +31,6 @@ namespace Application.Core.Channel.Net.Handlers;
  */
 public class ChangeChannelHandler : ChannelHandlerBase
 {
-
-    readonly AutoBanDataManager _autobanManager;
-
-    public ChangeChannelHandler(AutoBanDataManager autobanManager)
-    {
-        _autobanManager = autobanManager;
-    }
-
     public override async Task HandlePacket(InPacket p, IChannelClient c)
     {
         int channel = p.readByte() + 1;
@@ -47,7 +38,7 @@ public class ChangeChannelHandler : ChannelHandlerBase
         c.OnlinedCharacter.getAutobanManager().setTimestamp(6, c.CurrentServer.Node.getCurrentTimestamp(), 3);
         if (c.Channel == channel)
         {
-            _autobanManager.Alert(AutobanFactory.GENERAL, c.OnlinedCharacter, "CCing to same channel.");
+            c.OnlinedCharacter.getAutobanManager().Alert(AutobanFactory.GENERAL, "CCing to same channel.");
             await c.Disconnect(false, false);
             return;
         }

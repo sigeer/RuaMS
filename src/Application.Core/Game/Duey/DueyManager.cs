@@ -121,7 +121,7 @@ namespace Application.Core.Channel.DueyService
 
                     if (sendMessage != null && sendMessage.Length > 100)
                     {
-                        _server.AutoBanManager.Alert(AutobanFactory.PACKET_EDIT, c.OnlinedCharacter, c.OnlinedCharacter.getName() + " tried to packet edit with Quick Delivery on duey.");
+                        c.OnlinedCharacter.getAutobanManager().Alert(AutobanFactory.PACKET_EDIT, c.OnlinedCharacter.getName() + " tried to packet edit with Quick Delivery on duey.");
                         _logger.LogWarning("Chr {CharacterName} tried to use duey with too long of a text", c.OnlinedCharacter.getName());
                         await c.Disconnect(true, false);
                         return;
@@ -134,7 +134,7 @@ namespace Application.Core.Channel.DueyService
                     }
                     else if (!c.OnlinedCharacter.haveItem(ItemId.QUICK_DELIVERY_TICKET))
                     {
-                        _server.AutoBanManager.Alert(AutobanFactory.PACKET_EDIT, c.OnlinedCharacter, c.OnlinedCharacter.getName() + " tried to packet edit with Quick Delivery on duey.");
+                        c.OnlinedCharacter.getAutobanManager().Alert(AutobanFactory.PACKET_EDIT, c.OnlinedCharacter.getName() + " tried to packet edit with Quick Delivery on duey.");
                         _logger.LogWarning("Chr {CharacterName} tried to use duey with Quick Delivery without a ticket, mesos {Meso} and amount {Amount}", c.OnlinedCharacter.getName(), sendMesos, amount);
                         await c.Disconnect(true, false);
                         return;
@@ -143,7 +143,7 @@ namespace Application.Core.Channel.DueyService
                     long finalcost = (long)sendMesos + fee;
                     if (sendMesos < 0 || finalcost < 0 || finalcost > int.MaxValue || (amount < 1 && sendMesos == 0))
                     {
-                        _server.AutoBanManager.Alert(AutobanFactory.PACKET_EDIT, c.OnlinedCharacter, c.OnlinedCharacter.getName() + " tried to packet edit with duey.");
+                        c.OnlinedCharacter.getAutobanManager().Alert(AutobanFactory.PACKET_EDIT, c.OnlinedCharacter.getName() + " tried to packet edit with duey.");
                         _logger.LogWarning("Chr {CharacterName} tried to use duey with mesos {Meso} and amount {Amount}", c.OnlinedCharacter.getName(), sendMesos, amount);
                         await c.Disconnect(true, false);
                         return;

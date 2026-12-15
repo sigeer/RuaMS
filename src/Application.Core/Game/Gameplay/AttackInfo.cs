@@ -46,7 +46,7 @@ namespace Application.Core.Game.Gameplay
                 //Hmm
                 if (!mySkill.getAction())
                 {
-                    await chr.Client.CurrentServer.NodeService.AutoBanManager.Autoban(AutobanFactory.GACHA_EXP, chr, "WZ Edit; adding action to a skill: " + display);
+                    await chr.getAutobanManager().Autoban(AutobanFactory.GACHA_EXP, "WZ Edit; adding action to a skill: " + display);
                     return null;
                 }
             }

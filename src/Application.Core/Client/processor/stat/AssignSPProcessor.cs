@@ -46,7 +46,7 @@ public class AssignSPProcessor
             || (!player.isGM() && GameConstants.isGMSkills(skillid))
             || (!GameConstants.isInJobTree(skillid, player.getJob().getId()) && !player.isGM()))
         {
-            player.Client.CurrentServer.NodeService.AutoBanManager.Alert(AutobanFactory.PACKET_EDIT, player, "tried to packet edit in distributing sp.");
+            player.getAutobanManager().Alert(AutobanFactory.PACKET_EDIT, "tried to packet edit in distributing sp.");
             player.Log.Warning("Chr {CharacterName} tried to use skill {SkillId} without it being in their job.", player.getName(), skillid);
 
             await player.Client.Disconnect(true, false);

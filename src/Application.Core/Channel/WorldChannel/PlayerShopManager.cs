@@ -155,7 +155,7 @@ namespace Application.Core.Channel
 
             if (slotIndex >= shop.Commodity.Count || slotIndex < 0)
             {
-                _worldChannel.NodeService.AutoBanManager.Alert(AutobanFactory.PACKET_EDIT, chr, chr.getName() + " tried to packet edit with a player shop.");
+                chr.getAutobanManager().Alert(AutobanFactory.PACKET_EDIT, chr.getName() + " tried to packet edit with a player shop.");
                 _logger.LogWarning("Chr {CharacterName} tried to remove item at slot {Slot}", chr.getName(), slotIndex);
                 await chr.Client.Disconnect(true, false);
                 return false;

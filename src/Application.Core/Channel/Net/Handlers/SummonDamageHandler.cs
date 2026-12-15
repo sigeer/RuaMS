@@ -23,7 +23,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 using Application.Core.Channel.DataProviders;
 using Application.Core.Channel.Net.Packets;
-using Application.Core.Channel.ServerData;
 using Application.Core.Game.Life.Monsters;
 using Application.Core.Game.Skills;
 using Application.Core.Server;
@@ -39,7 +38,7 @@ namespace Application.Core.Channel.Net.Handlers;
 /// </summary>
 public class SummonDamageHandler : AbstractDealDamageHandler
 {
-    public SummonDamageHandler(ILogger<AbstractDealDamageHandler> logger, AutoBanDataManager autoBanDataManager) : base(logger, autoBanDataManager)
+    public SummonDamageHandler(ILogger<AbstractDealDamageHandler> logger) : base(logger)
     {
     }
 
@@ -91,7 +90,7 @@ public class SummonDamageHandler : AbstractDealDamageHandler
             {
                 if (damage > maxDmg)
                 {
-                    autoBanDataManager.Alert(AutobanFactory.DAMAGE_HACK, c.OnlinedCharacter, "Possible packet editing summon damage exploit.");
+                    c.OnlinedCharacter.getAutobanManager().Alert(AutobanFactory.DAMAGE_HACK, "Possible packet editing summon damage exploit.");
                     string mobName = c.CurrentCulture.GetMobName(target.getId());
                     _logger.LogInformation("Possible exploit - chr {CharacterName} used a summon of skillId {SkillId} to attack {MobName} with damage {Damage} (max: {MaxDamage})",
                             c.OnlinedCharacter.getName(), summon.getSkill(), mobName, damage, maxDmg);

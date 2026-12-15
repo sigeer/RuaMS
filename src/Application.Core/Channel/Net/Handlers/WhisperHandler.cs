@@ -35,13 +35,11 @@ namespace Application.Core.Channel.Net.Handlers;
 public class WhisperHandler : ChannelHandlerBase
 {
     readonly ILogger<WhisperHandler> _logger;
-    readonly AutoBanDataManager _autoBanManager;
     readonly BuddyManager _buddyManager;
 
-    public WhisperHandler(ILogger<WhisperHandler> logger, AutoBanDataManager autoBanManager, BuddyManager buddyManager)
+    public WhisperHandler(ILogger<WhisperHandler> logger, BuddyManager buddyManager)
     {
         _logger = logger;
-        _autoBanManager = autoBanManager;
         _buddyManager = buddyManager;
     }
 
@@ -105,7 +103,7 @@ public class WhisperHandler : ChannelHandlerBase
 
         if (message.Length > sbyte.MaxValue)
         {
-            _autoBanManager.Alert(AutobanFactory.PACKET_EDIT, user, user.getName() + " tried to packet edit with whispers.");
+            user.getAutobanManager().Alert(AutobanFactory.PACKET_EDIT, user.getName() + " tried to packet edit with whispers.");
             _logger.LogWarning("Chr {CharacterName} tried to send text with length of {MessageLength}", user.getName(), message.Length);
             await user.getClient().Disconnect(true, false);
             return;

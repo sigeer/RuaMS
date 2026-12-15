@@ -45,13 +45,11 @@ namespace Application.Core.Channel.Net.Handlers;
 public class PlayerInteractionHandler : ChannelHandlerBase
 {
     readonly ILogger<PlayerInteractionHandler> _logger;
-    readonly AutoBanDataManager _autoBanManager;
     readonly PlayerShopService _service;
 
-    public PlayerInteractionHandler(ILogger<PlayerInteractionHandler> logger, AutoBanDataManager autoBanManager, PlayerShopService service)
+    public PlayerInteractionHandler(ILogger<PlayerInteractionHandler> logger, PlayerShopService service)
     {
         _logger = logger;
-        _autoBanManager = autoBanManager;
         _service = service;
     }
 
@@ -188,7 +186,7 @@ public class PlayerInteractionHandler : ChannelHandlerBase
                     {
                         if (!await _service.CanHiredMerchant(chr))
                         {
-                            await _autoBanManager.Autoban(AutobanFactory.ITEM_VAC, chr, "尝试绕过重复开店的检测");
+                            await chr.getAutobanManager().Autoban(AutobanFactory.ITEM_VAC, "尝试绕过重复开店的检测");
                             return;
                         }
 
@@ -703,7 +701,7 @@ public class PlayerInteractionHandler : ChannelHandlerBase
                 int price = p.readInt();
                 if (perBundle <= 0 || perBundle * bundles > 2000 || bundles <= 0 || price <= 0 || price > int.MaxValue)
                 {
-                    _autoBanManager.Alert(AutobanFactory.PACKET_EDIT, c.OnlinedCharacter, chr.getName() + " tried to packet edit with hired merchants.");
+                    chr.getAutobanManager().Alert(AutobanFactory.PACKET_EDIT, chr.getName() + " tried to packet edit with hired merchants.");
                     _logger.LogWarning("Chr {CharacterName} might possibly have packet edited Hired Merchants. perBundle: {0}, perBundle * bundles (This multiplied cannot be greater than 2000): {1}, bundles: {2}, price: {Price}",
                             chr.getName(), perBundle, perBundle * bundles, bundles, price);
                     return;
@@ -804,7 +802,7 @@ public class PlayerInteractionHandler : ChannelHandlerBase
                 short quantity = p.readShort();
                 if (quantity < 1)
                 {
-                    _autoBanManager.Alert(AutobanFactory.PACKET_EDIT, c.OnlinedCharacter, chr.getName() + " tried to packet edit with a hired merchant and or player shop.");
+                    chr.getAutobanManager().Alert(AutobanFactory.PACKET_EDIT, chr.getName() + " tried to packet edit with a hired merchant and or player shop.");
                     _logger.LogWarning("Chr {CharacterName} tried to buy item {ItemId} with quantity {ItemQuantity}", chr.getName(), itemIndex, quantity);
                     await c.Disconnect(true, false);
                     return;

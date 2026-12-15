@@ -22,7 +22,6 @@
 
 
 using Application.Core.Channel.DataProviders;
-using Application.Core.Channel.ServerData;
 using Application.Core.Game.Gameplay;
 using Application.Core.Game.Life;
 using Application.Core.Game.Maps;
@@ -40,11 +39,9 @@ public abstract class AbstractDealDamageHandler : ChannelHandlerBase
     private const int EXPLODED_MESO_MAX_DELAY = 1000;
 
     protected readonly ILogger<AbstractDealDamageHandler> _logger;
-    protected AutoBanDataManager autoBanDataManager;
-    protected AbstractDealDamageHandler(ILogger<AbstractDealDamageHandler> logger, AutoBanDataManager autoBanDataManager)
+    protected AbstractDealDamageHandler(ILogger<AbstractDealDamageHandler> logger)
     {
         _logger = logger;
-        this.autoBanDataManager = autoBanDataManager;
     }
 
     protected async Task applyAttack(AttackInfo attack, Player player)
@@ -76,7 +73,7 @@ public abstract class AbstractDealDamageHandler : ChannelHandlerBase
 
                 if (player.MP < attackEffect.getMpCon())
                 {
-                    await autoBanDataManager.AddPoint(AutobanFactory.MPCON, player, "Skill: " + attack.skill + "; Player MP: " + player.MP + "; MP Needed: " + attackEffect.getMpCon());
+                    await player.getAutobanManager().AddPoint(AutobanFactory.MPCON, "Skill: " + attack.skill + "; Player MP: " + player.MP + "; MP Needed: " + attackEffect.getMpCon());
                 }
 
                 int mobCount = attackEffect.getMobCount();
@@ -132,7 +129,7 @@ public abstract class AbstractDealDamageHandler : ChannelHandlerBase
 
                 if (attack.numAttacked > mobCount)
                 {
-                    await autoBanDataManager.Autoban(AutobanFactory.MOB_COUNT, player, "Skill: " + attack.skill + "; Count: " + attack.numAttacked + " Max: " + attackEffect.getMobCount());
+                    await player.getAutobanManager().Autoban(AutobanFactory.MOB_COUNT, "Skill: " + attack.skill + "; Count: " + attack.numAttacked + " Max: " + attackEffect.getMobCount());
                     return;
                 }
             }
@@ -199,7 +196,7 @@ public abstract class AbstractDealDamageHandler : ChannelHandlerBase
 
                     if (distance > distanceToDetect)
                     {
-                        autoBanDataManager.Alert(AutobanFactory.DISTANCE_HACK, player, "Distance Sq to monster: " + distance + " SID: " + attack.skill + " MID: " + monster.getId());
+                        player.getAutobanManager().Alert(AutobanFactory.DISTANCE_HACK, "Distance Sq to monster: " + distance + " SID: " + attack.skill + " MID: " + monster.getId());
                         await monster.refreshMobPosition();
                     }
 
@@ -434,7 +431,7 @@ public abstract class AbstractDealDamageHandler : ChannelHandlerBase
                         {
                             if (totDamageToOneMonster != attackEffect.getFixDamage() && totDamageToOneMonster != 0)
                             {
-                                await autoBanDataManager.Autoban(AutobanFactory.FIX_DAMAGE, player, totDamageToOneMonster + " damage");
+                                await player.getAutobanManager().Autoban(AutobanFactory.FIX_DAMAGE, totDamageToOneMonster + " damage");
                             }
 
                             int threeSnailsId = player.getJobType() * 10000000 + 1000;
@@ -1034,14 +1031,14 @@ public abstract class AbstractDealDamageHandler : ChannelHandlerBase
                 // Warn if the damage is over 1.5x what we calculated above.
                 if (damage > maxWithCrit * 1.5)
                 {
-                    autoBanDataManager.Alert(AutobanFactory.DAMAGE_HACK, chr,
+                    chr.getAutobanManager().Alert(AutobanFactory.DAMAGE_HACK,
                         $"DMG: {damage} MaxDMG: {maxWithCrit} SID: {ret.skill} MobID: " + (monster != null ? monster.getId() : "null") + $" Map: {chr.getMap().getMapName()} ({chr.getMapId()})");
                 }
 
                 // Add a ab point if its over 5x what we calculated.
                 if (damage > maxWithCrit * 5)
                 {
-                    await autoBanDataManager.AddPoint(AutobanFactory.DAMAGE_HACK, chr,
+                    await chr.getAutobanManager().AddPoint(AutobanFactory.DAMAGE_HACK,
                         "DMG: " + damage + " MaxDMG: " + maxWithCrit + " SID: " + ret.skill + " MobID: " + (monster != null ? monster.getId() : "null") + " Map: " + chr.getMap().getMapName() + " (" + chr.getMapId() + ")");
                 }
 
@@ -1061,7 +1058,7 @@ public abstract class AbstractDealDamageHandler : ChannelHandlerBase
                     }
                     if (ret.numDamage > maxattack)
                     {
-                        await autoBanDataManager.AddPoint(AutobanFactory.DAMAGE_HACK, chr,
+                        await chr.getAutobanManager().AddPoint(AutobanFactory.DAMAGE_HACK,
 "Too many lines: " + ret.numDamage + " Max lines: " + maxattack + " SID: " + ret.skill + " MobID: " + (monster != null ? monster.getId() : "null") + " Map: " + chr.getMap().getMapName() + " (" + chr.getMapId() + ")");
                     }
                 }

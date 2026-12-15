@@ -22,7 +22,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 
 using Application.Core.Channel.DataProviders;
-using Application.Core.Channel.ServerData;
 using Application.Core.Server;
 using Application.Templates.Skill;
 using client.inventory;
@@ -35,7 +34,7 @@ namespace Application.Core.Channel.Net.Handlers;
 
 public class RangedAttackHandler : AbstractDealDamageHandler
 {
-    public RangedAttackHandler(ILogger<AbstractDealDamageHandler> logger, AutoBanDataManager autoBanDataManager) : base(logger, autoBanDataManager)
+    public RangedAttackHandler(ILogger<AbstractDealDamageHandler> logger) : base(logger)
     {
     }
 

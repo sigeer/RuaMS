@@ -21,7 +21,6 @@
 */
 
 
-using Application.Core.Channel.ServerData;
 using Application.Core.Game.Skills;
 using Application.Core.Server;
 using Microsoft.Extensions.Logging;
@@ -31,7 +30,7 @@ namespace Application.Core.Channel.Net.Handlers;
 
 public class CloseRangeDamageHandler : AbstractDealDamageHandler
 {
-    public CloseRangeDamageHandler(ILogger<AbstractDealDamageHandler> logger, AutoBanDataManager autoBanDataManager) : base(logger, autoBanDataManager)
+    public CloseRangeDamageHandler(ILogger<AbstractDealDamageHandler> logger) : base(logger)
     {
     }
 

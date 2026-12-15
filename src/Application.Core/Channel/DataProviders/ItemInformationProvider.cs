@@ -21,7 +21,6 @@
  */
 
 
-using Application.Core.Channel.ServerData;
 using Application.Core.Game.Items;
 using Application.Core.Game.Skills;
 using Application.Core.Server;
@@ -58,18 +57,12 @@ public class ItemInformationProvider : DataBootstrap, IStaticService
 
 
 
-    readonly AutoBanDataManager _autoBanDataManager;
-
     readonly IProvider<AbstractItemTemplate> _equipProvider = ProviderSource.Instance.GetProvider<IProvider<AbstractItemTemplate>>(ProviderType.Equip);
     readonly IItemProvider _itemProvider = ProviderSource.Instance.GetProvider<IItemProvider>(ProviderType.Item);
     public ItemInformationProvider(
-        ILogger<DataBootstrap> logger,
-        AutoBanDataManager autoBanDataManager) : base(logger)
+        ILogger<DataBootstrap> logger) : base(logger)
     {
         Name = "物品数据";
-
-
-        _autoBanDataManager = autoBanDataManager;
     }
 
     public void Register(IServiceProvider sp)
@@ -1270,7 +1263,7 @@ public class ItemInformationProvider : DataBootstrap, IStaticService
             {
                 s.SendDropMessage(-1, "[Warning]: " + chr.getName() + " tried to equip " + itemName + " into slot " + dst + ".", true);
             });
-            _autoBanDataManager.Alert(AutobanFactory.PACKET_EDIT, chr, chr.getName() + " tried to forcibly equip an item.");
+            chr.getAutobanManager().Alert(AutobanFactory.PACKET_EDIT, chr.getName() + " tried to forcibly equip an item.");
             _logger.LogWarning("Chr {CharacterName} tried to equip {ItemName} into slot {Slot}", chr.getName(), itemName, dst);
             return false;
         }

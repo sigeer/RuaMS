@@ -21,7 +21,6 @@
 */
 
 
-using Application.Core.Channel.ServerData;
 using client.autoban;
 
 namespace Application.Core.Channel.Net.Handlers;
@@ -32,13 +31,6 @@ namespace Application.Core.Channel.Net.Handlers;
  */
 public class PetExcludeItemsHandler : ChannelHandlerBase
 {
-    readonly AutoBanDataManager _autoBanManager;
-
-    public PetExcludeItemsHandler(AutoBanDataManager autoBanManager)
-    {
-        _autoBanManager = autoBanManager;
-    }
-
     public override async Task HandlePacket(InPacket p, IChannelClient c)
     {
         var petId = p.readLong();
@@ -61,7 +53,7 @@ public class PetExcludeItemsHandler : ChannelHandlerBase
             }
             else
             {
-                _autoBanManager.Alert(AutobanFactory.PACKET_EDIT, c.OnlinedCharacter, "negative item id value in PetExcludeItemsHandler (" + itemId + ")");
+                chr.getAutobanManager().Alert(AutobanFactory.PACKET_EDIT, "negative item id value in PetExcludeItemsHandler (" + itemId + ")");
                 return;
             }
         }

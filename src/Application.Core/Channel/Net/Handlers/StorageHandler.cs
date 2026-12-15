@@ -20,7 +20,6 @@
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-using Application.Core.Channel.ServerData;
 using client.autoban;
 using Microsoft.Extensions.Logging;
 using tools;
@@ -33,12 +32,10 @@ namespace Application.Core.Channel.Net.Handlers;
 public class StorageHandler : ChannelHandlerBase
 {
     readonly ILogger<StorageHandler> _logger;
-    readonly AutoBanDataManager _autoBanManager;
 
-    public StorageHandler(ILogger<StorageHandler> logger, AutoBanDataManager autoBanManager)
+    public StorageHandler(ILogger<StorageHandler> logger)
     {
         _logger = logger;
-        _autoBanManager = autoBanManager;
     }
 
     public override async Task HandlePacket(InPacket p, IChannelClient c)
@@ -71,7 +68,7 @@ public class StorageHandler : ChannelHandlerBase
                             if (storageSlot < 0 || storageSlot > storage.Slots)
                             {
                                 // removal starts at zero
-                                _autoBanManager.Alert(AutobanFactory.PACKET_EDIT, chr, chr.getName() + " tried to packet edit with storage.");
+                                chr.getAutobanManager().Alert(AutobanFactory.PACKET_EDIT, chr.getName() + " tried to packet edit with storage.");
                                 _logger.LogWarning("Chr {CharacterName} tried to work with storage slot {Slot}", chr.getName(), storageSlot);
                                 await c.Disconnect(true, false);
                                 return;
@@ -94,7 +91,7 @@ public class StorageHandler : ChannelHandlerBase
                             if (invSlot < 1 || invSlot > inv.getSlotLimit())
                             {
                                 // player inv starts at one
-                                _autoBanManager.Alert(AutobanFactory.PACKET_EDIT, chr, chr.getName() + " tried to packet edit with storage.");
+                                chr.getAutobanManager().Alert(AutobanFactory.PACKET_EDIT, chr.getName() + " tried to packet edit with storage.");
                                 _logger.LogWarning("Chr {ChracterName} tried to store item at slot {Slot}", c.OnlinedCharacter.getName(), invSlot);
                                 await c.Disconnect(true, false);
                                 return;

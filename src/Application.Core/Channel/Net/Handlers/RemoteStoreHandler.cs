@@ -23,7 +23,6 @@
 
 
 using Application.Core.Channel.Net.Packets;
-using Application.Core.Channel.ServerData;
 using client.autoban;
 using tools;
 
@@ -34,13 +33,6 @@ namespace Application.Core.Channel.Net.Handlers;
  */
 public class RemoteStoreHandler : ChannelHandlerBase
 {
-    readonly AutoBanDataManager _autoBan;
-
-    public RemoteStoreHandler(AutoBanDataManager autoBan)
-    {
-        _autoBan = autoBan;
-    }
-
     public override async Task HandlePacket(InPacket p, IChannelClient c)
     {
         var unknown = p.available();
@@ -49,7 +41,7 @@ public class RemoteStoreHandler : ChannelHandlerBase
 
         if (chr.getInventory(InventoryType.CASH).findById(ItemId.REMOTE_CONTROLLER) == null)
         {
-            _autoBan.Alert(AutobanFactory.ITEM_VAC, chr, $"没有道具 {ItemId.REMOTE_CONTROLLER} 却尝试远程打开雇佣商店");
+            chr.getAutobanManager().Alert(AutobanFactory.ITEM_VAC, $"没有道具 {ItemId.REMOTE_CONTROLLER} 却尝试远程打开雇佣商店");
             return;
         }
 

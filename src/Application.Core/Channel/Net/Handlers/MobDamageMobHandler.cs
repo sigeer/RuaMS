@@ -21,7 +21,6 @@
 */
 
 
-using Application.Core.Channel.ServerData;
 using Application.Core.Game.Life;
 using Application.Core.Game.Life.Monsters.TemporaryStat;
 using client.autoban;
@@ -39,12 +38,10 @@ namespace Application.Core.Channel.Net.Handlers;
 public class MobDamageMobHandler : ChannelHandlerBase
 {
     readonly ILogger<MobDamageMobHandler> _logger;
-    readonly AutoBanDataManager _autoBanManager;
 
-    public MobDamageMobHandler(ILogger<MobDamageMobHandler> logger, AutoBanDataManager autoBanManager)
+    public MobDamageMobHandler(ILogger<MobDamageMobHandler> logger)
     {
         _logger = logger;
-        _autoBanManager = autoBanManager;
     }
 
     public override async Task HandlePacket(InPacket p, IChannelClient c)
@@ -66,7 +63,7 @@ public class MobDamageMobHandler : ChannelHandlerBase
 
             if (dmg > maxDmg)
             {
-                _autoBanManager.Alert(AutobanFactory.DAMAGE_HACK, c.OnlinedCharacter, "Possible packet editing hypnotize damage exploit.");   // thanks Rien dev team
+                chr.getAutobanManager().Alert(AutobanFactory.DAMAGE_HACK, "Possible packet editing hypnotize damage exploit.");   // thanks Rien dev team
                 string attackerName = ClientCulture.SystemCulture.GetMobName(attacker.getId());
                 string damagedName = ClientCulture.SystemCulture.GetMobName(damaged.getId());
                 _logger.LogWarning("Chr {CharacterName} had hypnotized {Attacker} to attack {Damaged} with damage {Damage} (max: {MaxDamage})", c.OnlinedCharacter.getName(),

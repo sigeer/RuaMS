@@ -423,7 +423,7 @@ public class AssignAPProcessor
             {
                 if (inPacket.available() < 16)
                 {
-                    c.CurrentServer.NodeService.AutoBanManager.Alert(AutobanFactory.PACKET_EDIT, chr, "Didn't send full packet for Auto Assign.");
+                    chr.getAutobanManager().Alert(AutobanFactory.PACKET_EDIT, "Didn't send full packet for Auto Assign.");
 
                     await c.Disconnect(true, false);
                     return;

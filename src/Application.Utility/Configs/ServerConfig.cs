@@ -60,7 +60,6 @@ public class ServerConfig
     public bool USE_AUTOASSIGN_SECONDARY_CAP;
     public bool USE_STARTING_AP_4;
     public bool USE_AUTOBAN;
-    public bool USE_AUTOBAN_LOG;
     public bool USE_EXP_GAIN_LOG;
     public bool USE_SERVER_AUTOASSIGNER;
     public bool USE_REFRESH_RANK_MOVE;

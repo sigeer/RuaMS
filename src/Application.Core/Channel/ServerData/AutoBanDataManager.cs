@@ -1,7 +1,4 @@
-using Application.Core.Managers;
 using Application.Core.ServerTransports;
-using client.autoban;
-using Microsoft.Extensions.Logging;
 
 namespace Application.Core.Channel.ServerData
 {
@@ -10,14 +7,10 @@ namespace Application.Core.Channel.ServerData
         private Dictionary<int, string>? _ignoredData;
 
         readonly IChannelServerTransport _transport;
-        readonly WorldChannelServer _server;
-        readonly ILogger<AutoBanDataManager> _logger;
 
-        public AutoBanDataManager(IChannelServerTransport transport, WorldChannelServer server, ILogger<AutoBanDataManager> logger)
+        public AutoBanDataManager(IChannelServerTransport transport)
         {
             _transport = transport;
-            _server = server;
-            _logger = logger;
         }
 
         public Dictionary<int, string> GetAutobanIngores()
@@ -66,38 +59,6 @@ namespace Application.Core.Channel.ServerData
             else
             {
                 await chr.Pink($"未找到玩家：{name}");
-            }
-        }
-
-        public async Task AddPoint(AutobanFactory type, Player chr, string reason)
-        {
-            await chr.getAutobanManager().addPoint(type, reason);
-        }
-
-
-        public async Task Autoban(AutobanFactory type, Player chr, string value)
-        {
-            if (YamlConfig.config.server.USE_AUTOBAN)
-            {
-                await chr.Autoban("Autobanned for (" + type.name() + " : " + value + ")");
-                //chr.sendPolice("You will be disconnected for(" + this.name() + " : " + value + ")");
-            }
-        }
-
-        public void Alert(AutobanFactory type, Player chr, string reason)
-        {
-            if (YamlConfig.config.server.USE_AUTOBAN)
-            {
-                if (chr == null || GetAutobanIngores().ContainsKey(chr.getId()))
-                {
-                    return;
-                }
-                chr.Client.CurrentServer.NodeService.SendDropMessage(-1, (chr != null ? CharacterManager.makeMapleReadable(chr.getName()) : "") + " caused " + type.name() + " " + reason, true);
-            }
-            if (YamlConfig.config.server.USE_AUTOBAN_LOG)
-            {
-                string chrName = chr != null ? CharacterManager.makeMapleReadable(chr.getName()) : "";
-                _logger.LogInformation("Autoban alert - chr {CharacterName} caused {AutoBanType}-{AutoBanReason}", chrName, type.name(), reason);
             }
         }
     }

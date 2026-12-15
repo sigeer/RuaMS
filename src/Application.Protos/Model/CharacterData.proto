@@ -38,6 +38,22 @@ message CharacterDataProto {
   StorageProto gachaponStorage = 17;	// 奖品仓库
   repeated BuddyProto buddyList = 18; // 好友
   repeated AreaProto questRecordEx = 19; // QuestRecordEx记录
+  AutobanDataProto autoban = 20; // 自动封号累计记录
+}
+
+
+
+message AutobanDataProto {
+  repeated AutobanEntryProto points = 1;
+  int32 misses = 2;
+  int32 lastMisses = 3;
+  int32 sameMissCount = 4;
+}
+
+message AutobanEntryProto {
+  string type = 1;   // AutobanFactory.name()
+  int32 points = 2;
+  int64 lastTime = 3;
 }
 
 

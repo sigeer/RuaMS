@@ -46,7 +46,7 @@ namespace Application.Core.Game.Players
             JobModel = JobFactory.GetById(Shared.Constants.Job.JobId.BEGINNER);
             Rings = o.RingSourceList;
 
-            AutobanManager = new AutobanManager(this);
+            AutobanManager = new AutobanManager(this, o.Character.Data?.Autoban);
             Skills = new(this);
             SkillMacros = new SkillMacro[5];
 
