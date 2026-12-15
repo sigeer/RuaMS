@@ -21,6 +21,8 @@ namespace Application.Templates.Skill
         public bool HasHitNode { get; set; }
         [WZPath("ball/$existed")]
         public bool HasBallNode { get; set; }
+        [WZPath("keydown/$existed")]
+        public bool HasKeydown { get; set; }
         [WZPath("prepare/action")]
         public string? PrepareAction { get; set; }
         [WZPath("effect/-")]

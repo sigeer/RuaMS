@@ -23,6 +23,7 @@
 
 using Application.Core.Channel.Net.Packets;
 using Application.Core.Game.Maps.AnimatedObjects;
+using client.autoban;
 using tools;
 
 namespace Application.Core.Channel.Net.Handlers;
@@ -43,28 +44,45 @@ public class BeholderHandler : ChannelHandlerBase
     {
         int oid = p.readInt();
         var summon = c.OnlinedCharacter.MapModel.getMapObject(oid) as Summon;
-        if (summon != null)
+        if (summon == null)
         {
-            int skillId = p.readInt();
-
-            var skillEffect = c.OnlinedCharacter.GetPlayerSkillEffect(skillId);
-            if (skillEffect != null)
-            {
-                await skillEffect.applyTo(c.OnlinedCharacter);
-            }
-            // COutPacket::Encode1(&v19, (v13 << 7) | 6);
-            // COutPacket::Encode1(&v44, 11 & 0x7F | (v32 << 7));
-            sbyte stance = p.ReadSByte();
-
-            await c.OnlinedCharacter.BroadcastMap(
-                SummonPackets.SummonSkill(c.OnlinedCharacter.Id, oid, stance),
-                c.OnlinedCharacter.Id);
-            await c.OnlinedCharacter.SendPacket(EffectPacket.SkillAffect(summon.getSkill(), summon.getSkillLevel()));
-            await c.OnlinedCharacter.BroadcastMap(EffectPacket.ForeignSkillAffect(c.OnlinedCharacter.Id, summon.getSkill(), summon.getSkillLevel()), c.OnlinedCharacter.Id);
+            return;
         }
-        else
+
+        if (summon.getOwner() != c.OnlinedCharacter)
         {
-            c.OnlinedCharacter.clearSummons();
+            c.OnlinedCharacter.getAutobanManager().Alert(AutobanFactory.PACKET_EDIT, $"非本人召唤物 oid={oid}");
+            return;
         }
+
+        if (summon.getSkill() != DarkKnight.BEHOLDER)
+        {
+            return;
+        }
+
+        int skillId = p.readInt();
+        if (skillId != DarkKnight.AURA_OF_BEHOLDER && skillId != DarkKnight.HEX_OF_BEHOLDER)
+        {
+            c.OnlinedCharacter.getAutobanManager().Alert(AutobanFactory.PACKET_EDIT, $"不合法的SkillId={skillId}");
+            return;
+        }
+
+        var skillEffect = c.OnlinedCharacter.GetPlayerSkillEffect(skillId);
+        if (skillEffect == null)
+            return;
+
+        if (!await c.OnlinedCharacter.InnerCooldownCheck(skillEffect))
+            return;
+
+        await skillEffect.applyTo(c.OnlinedCharacter);
+        // COutPacket::Encode1(&v19, (v13 << 7) | 6);
+        // COutPacket::Encode1(&v44, 11 & 0x7F | (v32 << 7));
+        sbyte stance = p.ReadSByte();
+
+        await c.OnlinedCharacter.BroadcastMap(
+            SummonPackets.SummonSkill(c.OnlinedCharacter.Id, oid, stance),
+            c.OnlinedCharacter.Id);
+        await c.OnlinedCharacter.SendPacket(EffectPacket.SkillAffect(summon.getSkill(), summon.getSkillLevel()));
+        await c.OnlinedCharacter.BroadcastMap(EffectPacket.ForeignSkillAffect(c.OnlinedCharacter.Id, summon.getSkill(), summon.getSkillLevel()), c.OnlinedCharacter.Id);
     }
 }

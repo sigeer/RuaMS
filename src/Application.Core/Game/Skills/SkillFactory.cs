@@ -30,6 +30,9 @@ namespace Application.Core.Game.Skills;
 
 public class SkillFactory
 {
+    public const int AttackInnerCooldown = 150;
+    public const int SkillInnerCooldown = 150;
+
     private static volatile Dictionary<int, Skill> skills = [];
 
     public static IProvider<SkillTemplate> SkillProvider = ProviderSource.Instance.GetProvider<IProvider<SkillTemplate>>(ProviderType.Skill);

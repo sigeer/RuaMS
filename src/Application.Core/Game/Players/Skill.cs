@@ -5,8 +5,10 @@ using Application.Core.Game.Skills;
 using Application.Core.Server;
 using Application.Shared.Battle.Skills;
 using Application.Shared.KeyMaps;
+using client.autoban;
 using net.server;
 using System.Collections;
+using System.Diagnostics;
 using System.Runtime.ConstrainedExecution;
 using tools;
 
@@ -16,10 +18,7 @@ namespace Application.Core.Game.Players
     {
         public PlayerSkill Skills { get; set; }
         public Dictionary<int, int> TempSkillCache { get; set; } = new();
-        /// <summary>
-        /// skillId - Cooldown
-        /// </summary>
-        private Dictionary<int, PlayerCoolDownValueHolder> coolDowns = new();
+
         public Dictionary<Skill, SkillEntry> getSkills()
         {
             return Skills.GetDataSource();
@@ -153,6 +152,10 @@ namespace Application.Core.Game.Players
         #endregion
 
         #region skill cooldown
+        /// <summary>
+        /// skillId - Cooldown
+        /// </summary>
+        private Dictionary<int, PlayerCoolDownValueHolder> coolDowns = new();
         public List<PlayerCoolDownValueHolder> getAllCooldowns()
         {
             return coolDowns.Values.ToList();
@@ -284,6 +287,11 @@ namespace Application.Core.Game.Players
                 }
             }
 
+            if (!await InnerCooldownCheck(skillEffect))
+            {
+                return false;
+            }
+
             if (skillEffect != null)
             {
                 if (skillLevel > skillEffect.SkillLevel)
@@ -344,6 +352,37 @@ namespace Application.Core.Game.Players
 
             return true;
         }
+        /// <summary>
+        /// 技能使用记录
+        /// </summary>
+        private readonly Dictionary<int, long> _innerCooldownLastUseTime = new();
+        public async Task<bool> InnerCooldownCheck(StatEffect? skillEffect)
+        {
+            if (skillEffect != null)
+            {
+                var skillObj = skillEffect.GetSkill()!;
+                if (skillObj.SkillTemplate.HasKeydown)
+                {
+                    return true;
+                }
+            }
 
+            var innerCooldown = skillEffect == null ? SkillFactory.AttackInnerCooldown : SkillFactory.SkillInnerCooldown;
+            if (innerCooldown > 0)
+            {
+                var now = Stopwatch.GetTimestamp();
+                var skillId = skillEffect?.getBuffSourceId() ?? 0;
+                /// 有些技能虽然没有冷却时间，但是也不能瞬间连发，相当于内置cd
+                if (_innerCooldownLastUseTime.TryGetValue(skillId, out var lastUseTime)
+                    && now - lastUseTime < innerCooldown)
+                {
+                    await getAutobanManager().AddPoint(AutobanFactory.FAST_ATTACK, $"无视内置CD {innerCooldown}ms");
+                    return false;
+                }
+                _innerCooldownLastUseTime[skillId] = now;
+            }
+
+            return true;
+        }
     }
 }

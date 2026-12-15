@@ -78,6 +78,7 @@ public class StatEffect : IBuffSource
     private short bulletCount = 1, bulletConsume;
 
     public int SkillLevel { get; set; }
+    public int InnerCooldown { get; } = SkillFactory.SkillInnerCooldown;
 
     /// <summary>
     /// 对技能而言，来自技能的各等级属性
@@ -752,6 +753,11 @@ public class StatEffect : IBuffSource
                     break;
                 case Outlaw.FLAME_THROWER:
                     monsterStatus[MonsterStatus.POISON] = 1;
+                    break;
+                case DarkKnight.AURA_OF_BEHOLDER:
+                case DarkKnight.HEX_OF_BEHOLDER:
+                    // -500 允许误差
+                    InnerCooldown = getX() * 1000 - 500;
                     break;
                 default:
                     break;
