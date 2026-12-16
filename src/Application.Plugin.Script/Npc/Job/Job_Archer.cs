@@ -84,7 +84,7 @@ namespace Application.Plugin.Script.Npc
                             var select = await AskMenu(this.GetTalkMessage(ScriptMessage.Job_Archer_HaveMade));
                             var job = 300 + select * 10;
                             var jobStr = (job == 310 ? this.GetTalkMessage(ScriptMessage.Job_Archer_Hunter) : this.GetTalkMessage(ScriptMessage.Job_Archer_Crossbowman));
-                            if (await AskYesNo(this.GetTalkMessage(ScriptMessage.Job_Archer_WantMake)))
+                            if (await AskYesNo(this.GetTalkMessage(ScriptMessage.Job_Archer_WantMake, jobStr)))
                             {
                                 await gainItem(4031012, -1);
                                 await forceCompleteQuest(questId);

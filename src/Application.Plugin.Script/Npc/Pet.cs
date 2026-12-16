@@ -206,7 +206,7 @@ namespace Application.Plugin.Script.Npc
                 }
 
                 var index = await AskMenu(this.GetTalkMessage(ScriptMessage.Pet_PickRevive),
-                    canRevivePets.Select(x => string.Format(this.GetTalkMessage(ScriptMessage.Pet_StatusLine), x.Name, x.Level, x.Tameness)));
+                    canRevivePets.Select(x => this.GetTalkMessage(ScriptMessage.Pet_StatusLine, x.Name, x.Level, x.Tameness)));
 
                 var item = canRevivePets[index];
 

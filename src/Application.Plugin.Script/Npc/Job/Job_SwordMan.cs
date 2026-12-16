@@ -83,7 +83,7 @@ namespace Application.Plugin.Script.Npc
                             var select = await AskMenu(this.GetTalkMessage(ScriptMessage.Job_SwordMan_PleaseChoose, jobList.Select(j => c.CurrentCulture.GetJobName(j))));
                             var job = jobList[select];
                             var jobStr = c.CurrentCulture.GetJobName(job);
-                            if (await AskYesNo(this.GetTalkMessage(ScriptMessage.Job_SwordMan_SureWant)))
+                            if (await AskYesNo(this.GetTalkMessage(ScriptMessage.Job_SwordMan_SureWant, jobStr)))
                             {
                                 await gainItem(4031012, -1);
                                 await completeQuest(questId);

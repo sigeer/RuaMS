@@ -87,7 +87,7 @@ namespace Application.Plugin.Script.Npc
                             var select = await AskMenu(this.GetTalkMessage(ScriptMessage.Job_Magician_HaveMade, jobList.Select(j => c.CurrentCulture.GetJobName(j))));
                             var job = jobList[select];
                             var jobStr = c.CurrentCulture.GetJobName(job);
-                            if (await AskYesNo(this.GetTalkMessage(ScriptMessage.Job_Thief_WantMake)))
+                            if (await AskYesNo(this.GetTalkMessage(ScriptMessage.Job_Thief_WantMake, jobStr)))
                             {
                                 if (getJob() == Job.MAGICIAN)
                                 {

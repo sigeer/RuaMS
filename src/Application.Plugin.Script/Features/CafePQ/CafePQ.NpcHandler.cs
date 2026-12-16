@@ -85,7 +85,7 @@ namespace Application.Plugin.Script.Features.CafePQ
             else
             {
                 string[] levels = ["#m190000000#", "#m191000000#", "#m192000000#", "#m195000000#", "#m196000000#", "#m197000000#"];
-                var area = await AskMenu(this.GetTalkMessage(ScriptMessage.CafePQ_PickArea, levels.Select(x => x)));
+                var area = await AskMenu(this.GetTalkMessage(ScriptMessage.CafePQ_PickArea), levels.Select(x => x));
                 var pqArea = area + 1;
                 var em = GetEventManager(CafePQFeature.EventNames[pqArea - 1]);
                 var pqOption = await AskMenu(this.GetTalkMessage(ScriptMessage.CafePQ_EnterMenu, levels[area], em.Template.GetRequirementDescription(c)), [

@@ -20,7 +20,7 @@ namespace Application.Plugin.Script.Features.GuildQuest
         public async Task guildquest1_enter()
         {
             var em = GetEventManager<GuildQuestEventManager>(GuildQuestFeature.EventName);
-            var sel = await AskMenu(this.GetTalkMessage(ScriptMessage.GuildQuest_EntryMenu));
+            var sel = await AskMenu(this.GetTalkMessage(ScriptMessage.GuildQuest_EntryMenu, em.Template.GetRequirementDescription(getClient())));
             if (sel == 0)
             {
                 if (!isGuildLeader())

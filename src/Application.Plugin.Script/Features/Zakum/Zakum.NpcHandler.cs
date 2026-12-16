@@ -89,7 +89,7 @@ namespace Application.Plugin.Script.Features.Zakum
                         {
                             var banned = expedMembers[kickSelection - 1];
                             await expedition.ban(banned.Id);
-                            await SayOK(this.GetTalkMessage(ScriptMessage.Zakum_Banned));
+                            await SayOK(this.GetTalkMessage(ScriptMessage.Zakum_Banned, banned.Name));
                         }
                     }
                     else if (selection == 2)
@@ -97,7 +97,7 @@ namespace Application.Plugin.Script.Features.Zakum
                         var size = expedition.getPlayers().Count;
                         if (size < expedition.EventManager.MinCount)
                         {
-                            await SayOK(this.GetTalkMessage(ScriptMessage.Zakum_NeedMinPlayers));
+                            await SayOK(this.GetTalkMessage(ScriptMessage.Zakum_NeedMinPlayers, expedition.EventManager.MinCount));
                             return;
                         }
 
@@ -117,7 +117,7 @@ namespace Application.Plugin.Script.Features.Zakum
             {
                 if (expedition.contains(player))
                 {
-                    await SayOK(this.GetTalkMessage(ScriptMessage.Zakum_AlreadyRegistered));
+                    await SayOK(this.GetTalkMessage(ScriptMessage.Zakum_AlreadyRegistered, expedition.getLeader().Name));
                 }
                 else
                 {

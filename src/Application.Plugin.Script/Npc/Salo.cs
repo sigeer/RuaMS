@@ -349,7 +349,7 @@ namespace Application.Plugin.Script.Npc
             int[] mhair_e = [30030, 30140, 30200, 30210, 30310, 30610, 33040, 33100];
             int[] fhair_e = [31070, 31150, 31300, 31350, 31430, 31700, 34050, 34110];
 
-            var option = await AskMenu(this.GetTalkMessage(ScriptMessage.Salo_FaceRandom2));
+            var option = await AskMenu(this.GetTalkMessage(ScriptMessage.Salo_Brittany, npc));
             if (option == 0)
             {
                 await ProcessRandomHairChange(5150000, mhair_r, fhair_r);

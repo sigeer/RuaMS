@@ -38,7 +38,7 @@ namespace Application.Plugin.Script.Npc
                 var item = currentMapId == 108000502 ? 4031856 : 4031857;
                 if (!haveItem(item, 15))
                 {
-                    var option = await AskMenu(this.GetTalkMessage(ScriptMessage.Job_Pirate_HaventBrought));
+                    var option = await AskMenu(this.GetTalkMessage(ScriptMessage.Job_Pirate_HaventBrought, item));
                     await removeAll(item);
                     await warp(120000101, 0);
                 }
@@ -131,7 +131,7 @@ namespace Application.Plugin.Script.Npc
                                         job == Job.BRAWLER
                                         ? this.GetTalkMessage(ScriptMessage.Job_Pirate_OutBrawler)
                                         : this.GetTalkMessage(ScriptMessage.Job_Pirate_OutGunslinger),
-                                    this.GetTalkMessage(ScriptMessage.Job_Thief_HaveJust),
+                                    this.GetTalkMessage(ScriptMessage.Job_Thief_HaveJust, jobStr),
                                     this.GetTalkMessage(ScriptMessage.Job_Thief_HaveAlso),
                                     this.GetTalkMessage(ScriptMessage.Job_Pirate_NeedStrong, jobStr)
                                     ]);

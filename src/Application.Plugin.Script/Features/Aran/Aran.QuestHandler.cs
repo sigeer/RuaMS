@@ -127,8 +127,8 @@ namespace Application.Plugin.Script.Features.Aran
             await gainItem(2000023, 3);
             await forceCompleteQuest();
 
-            await SayNext(this.GetTalkMessage(ScriptMessage.AranQ_YouveLeveled, NpcTalkSpeaker.NpcLeft | NpcTalkSpeaker.NoEnd | NpcTalkSpeaker.Face));
-            await SayNext(this.GetTalkMessage(ScriptMessage.AranQ_TheyreKind, NpcTalkSpeaker.PlayerRight | NpcTalkSpeaker.NoEnd));
+            await SayNext(this.GetTalkMessage(ScriptMessage.AranQ_YouveLeveled), NpcTalkSpeaker.NpcLeft | NpcTalkSpeaker.NoEnd | NpcTalkSpeaker.Face);
+            await SayNext(this.GetTalkMessage(ScriptMessage.AranQ_TheyreKind), NpcTalkSpeaker.PlayerRight | NpcTalkSpeaker.NoEnd);
             await guideHint(15);
         }
         // Quest: 21011 
@@ -148,7 +148,7 @@ namespace Application.Plugin.Script.Features.Aran
                     await gainExp(35);
                     await forceCompleteQuest();
 
-                    await SayNext(this.GetTalkMessage(ScriptMessage.AranQ_LookingOwn, NpcTalkSpeaker.PlayerRight | NpcTalkSpeaker.NoEnd));
+                    await SayNext(this.GetTalkMessage(ScriptMessage.AranQ_LookingOwn), NpcTalkSpeaker.PlayerRight | NpcTalkSpeaker.NoEnd);
                     await guideHint(16);
                 }
                 else
@@ -192,7 +192,7 @@ namespace Application.Plugin.Script.Features.Aran
                 await gainItem(2000022, 10);
                 await gainItem(2000023, 10);
 
-                await SayOK(this.GetTalkMessage(ScriptMessage.AranQ_EvenReally, 3));
+                await SayOK(this.GetTalkMessage(ScriptMessage.AranQ_EvenReally), 3);
             }
             else
             {
@@ -208,7 +208,7 @@ namespace Application.Plugin.Script.Features.Aran
             {
                 await forceStartQuest();
 
-                await SayNext(this.GetTalkMessage(ScriptMessage.AranQ_PartsGift, NpcTalkSpeaker.NpcLeft | NpcTalkSpeaker.NoEnd | NpcTalkSpeaker.Face));
+                await SayNext(this.GetTalkMessage(ScriptMessage.AranQ_PartsGift), NpcTalkSpeaker.NpcLeft | NpcTalkSpeaker.NoEnd | NpcTalkSpeaker.Face);
                 await guideHint(18);
             }
         }
@@ -223,8 +223,8 @@ namespace Application.Plugin.Script.Features.Aran
                 await gainItem(4032310, -1);
                 await gainItem(3010062, 1);
 
-                await SayNext(this.GetTalkMessage(ScriptMessage.AranQ_FullyAssembled, NpcTalkSpeaker.NpcLeft | NpcTalkSpeaker.NoEnd | NpcTalkSpeaker.Face));
-                await SayNext(this.GetTalkMessage(ScriptMessage.AranQ_HeroInvincible, NpcTalkSpeaker.NpcLeft | NpcTalkSpeaker.NoEnd | NpcTalkSpeaker.Face));
+                await SayNext(this.GetTalkMessage(ScriptMessage.AranQ_FullyAssembled), NpcTalkSpeaker.NpcLeft | NpcTalkSpeaker.NoEnd | NpcTalkSpeaker.Face);
+                await SayNext(this.GetTalkMessage(ScriptMessage.AranQ_HeroInvincible), NpcTalkSpeaker.NpcLeft | NpcTalkSpeaker.NoEnd | NpcTalkSpeaker.Face);
 
                 await guideHint(19);
             }
@@ -285,7 +285,7 @@ namespace Application.Plugin.Script.Features.Aran
             }
             else
             {
-                await SayNext(this.GetTalkMessage(ScriptMessage.AranQ_HeavyHeart, NpcTalkSpeaker.PlayerRight));
+                await SayNext(this.GetTalkMessage(ScriptMessage.AranQ_HeavyHeart), NpcTalkSpeaker.PlayerRight);
             }
         }
         // Quest: 21018 
@@ -319,12 +319,12 @@ namespace Application.Plugin.Script.Features.Aran
             if (await SayAcceptDecline(this.GetTalkMessage(ScriptMessage.AranQ_ThatsAccording)))
             {
                 await forceStartQuest();
-                await SayOK(this.GetTalkMessage(ScriptMessage.AranQ_ReactsWell, 8));
+                await SayOK(this.GetTalkMessage(ScriptMessage.AranQ_ReactsWell), 8);
                 await ShowDirectionEffect("Effect/Direction1.img/aranTutorial/ClickPoleArm");
             }
             else
             {
-                await SayNext(this.GetTalkMessage(ScriptMessage.AranQ_WhatsStopping, NpcTalkSpeaker.NpcLeft | NpcTalkSpeaker.Face));
+                await SayNext(this.GetTalkMessage(ScriptMessage.AranQ_WhatsStopping), NpcTalkSpeaker.NpcLeft | NpcTalkSpeaker.Face);
             }
         }
         // Quest: 21101 
@@ -360,7 +360,7 @@ namespace Application.Plugin.Script.Features.Aran
                 //getPlayer().changeSkillLevel(SkillFactory.getSkill(20009000), 0, -1);
                 //getPlayer().changeSkillLevel(SkillFactory.getSkill(20009000), 1, 0);
                 //showInfo("You have acquired the Pig's Weakness skill.");
-                await SayOK(this.GetTalkMessage(ScriptMessage.AranQ_StartingRemember, 3));
+                await SayOK(this.GetTalkMessage(ScriptMessage.AranQ_StartingRemember), 3);
             }
         }
         // Quest: 21200 
@@ -390,7 +390,7 @@ namespace Application.Plugin.Script.Features.Aran
                 ]);
             if (await AskYesNo(this.GetTalkMessage(ScriptMessage.AranQ_SorryDoesnt)))
             {
-                await SayNext(this.GetTalkMessage(ScriptMessage.AranQ_KeepsCalling, NpcTalkSpeaker.PlayerRight | NpcTalkSpeaker.NoEnd));
+                await SayNext(this.GetTalkMessage(ScriptMessage.AranQ_KeepsCalling), NpcTalkSpeaker.PlayerRight | NpcTalkSpeaker.NoEnd);
                 await warp(MapId.ARAN_MAHA);
                 await completeQuest();
             }
@@ -433,7 +433,7 @@ namespace Application.Plugin.Script.Features.Aran
             {
                 await startQuest();
 
-                await SayOK(this.GetTalkMessage(ScriptMessage.AranQ_SayCant, 8));
+                await SayOK(this.GetTalkMessage(ScriptMessage.AranQ_SayCant), 8);
             }
         }
         // Quest: 21202 
@@ -559,7 +559,7 @@ namespace Application.Plugin.Script.Features.Aran
                     new SpeechText(this.GetTalkMessage(ScriptMessage.AranQ_BefriendedWolf), NpcTalkSpeaker.NpcLeft | NpcTalkSpeaker.NoEnd | NpcTalkSpeaker.Face),
                     new SpeechText(this.GetTalkMessage(ScriptMessage.AranQ_Wait), NpcTalkSpeaker.PlayerRight | NpcTalkSpeaker.NoEnd)
                 ]);
-            if (await SayAcceptDecline(this.GetTalkMessage(ScriptMessage.AranQ_AstonishedHuh, 9)))
+            if (await SayAcceptDecline(this.GetTalkMessage(ScriptMessage.AranQ_AstonishedHuh), 9))
             {
                 await forceStartQuest();
             }
@@ -834,7 +834,7 @@ namespace Application.Plugin.Script.Features.Aran
             {
                 await forceStartQuest();
             }
-            await SayNext(this.GetTalkMessage(ScriptMessage.AranQ_WhoeverDoesnt, NpcTalkSpeaker.NpcLeft | NpcTalkSpeaker.NoEnd | NpcTalkSpeaker.Face));
+            await SayNext(this.GetTalkMessage(ScriptMessage.AranQ_WhoeverDoesnt), NpcTalkSpeaker.NpcLeft | NpcTalkSpeaker.NoEnd | NpcTalkSpeaker.Face);
         }
 
         // Quest: 21740 
@@ -885,7 +885,7 @@ namespace Application.Plugin.Script.Features.Aran
                 {
                     if (!canHold(4220151, 1))
                     {
-                        await SayOK(this.GetTalkMessage(ScriptMessage.AranQ_NeedEtcSlot, 9));
+                        await SayOK(this.GetTalkMessage(ScriptMessage.AranQ_NeedEtcSlot), 9);
                         return;
                     }
 

@@ -101,7 +101,7 @@ namespace Application.Plugin.Script.Features.KerningPQ
                     eim.gridClear();
                     await gainItem(KerningPQFeature.PassItem, -numpasses);
 
-                    await SayNext(this.GetTalkMessage(ScriptMessage.KerningPQ_GatheredPasses));
+                    await SayNext(this.GetTalkMessage(ScriptMessage.KerningPQ_GatheredPasses, numpasses));
                 }
                 else
                 {
@@ -149,7 +149,7 @@ namespace Application.Plugin.Script.Features.KerningPQ
 
             if (!haveItem(KerningPQFeature.PassItem, KerningPQFeature.BonusPassCount))
             {
-                await SayNext(this.GetTalkMessage(ScriptMessage.KerningPQ_Stage5Member));
+                await SayNext(this.GetTalkMessage(ScriptMessage.KerningPQ_Stage5Member, KerningPQFeature.BonusPassCount));
                 return;
             }
 

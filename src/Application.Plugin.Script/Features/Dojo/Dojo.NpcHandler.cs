@@ -117,7 +117,7 @@ namespace Application.Plugin.Script.Features.Dojo
                             {
                                 var stageWarp = DojoFeature.GetMobStage(storedStage);
 
-                                if (!await AskYesNo(this.GetTalkMessage(ScriptMessage.Dojo_LastTime)))
+                                if (!await AskYesNo(this.GetTalkMessage(ScriptMessage.Dojo_LastTime, stageWarp)))
                                 {
                                     getPlayer().setDojoStage(0);
                                 }

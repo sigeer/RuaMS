@@ -150,7 +150,7 @@ namespace Application.Plugin.Script.Npc
                     var quan = quantities[certSel];
                     if (!haveItem(ite, quan))
                     {
-                        await SayOK(this.GetTalkMessage(ScriptMessage.NormalEvent_ExchangeRequired));
+                        await SayOK(this.GetTalkMessage(ScriptMessage.NormalEvent_ExchangeRequired, quan, ite));
                     }
                     else if (getInventory(1).getNextFreeSlot() <= -1 || getInventory(2).getNextFreeSlot() <= -1 || getInventory(3).getNextFreeSlot() <= -1 || getInventory(4).getNextFreeSlot() <= -1)
                     {

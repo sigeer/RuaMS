@@ -25,15 +25,15 @@ namespace Application.Plugin.Script.Features.MushroomCastle
                 {
                     // i sense an overwhelming force of magic here
                     await ShowEffect("Effect/OnUserEff/normalEffect/mushroomcastle/chatBalloon1");
-                    await SayNext(this.GetTalkMessage(ScriptMessage.MushNpc_PlaceSeems, NpcTalkSpeaker.PlayerRight | NpcTalkSpeaker.NoEnd));
-                    await SayNext(this.GetTalkMessage(ScriptMessage.MushNpc_HmmSeems, NpcTalkSpeaker.PlayerRight | NpcTalkSpeaker.NoEnd));
-                    await SayNext(this.GetTalkMessage(ScriptMessage.MushNpc_ClearlyIsnt, NpcTalkSpeaker.PlayerRight | NpcTalkSpeaker.NoEnd));
-                    await SayNext(this.GetTalkMessage(ScriptMessage.MushNpc_SupposeGo, NpcTalkSpeaker.PlayerRight | NpcTalkSpeaker.NoEnd));
+                    await SayNext(this.GetTalkMessage(ScriptMessage.MushNpc_PlaceSeems), NpcTalkSpeaker.PlayerRight | NpcTalkSpeaker.NoEnd);
+                    await SayNext(this.GetTalkMessage(ScriptMessage.MushNpc_HmmSeems), NpcTalkSpeaker.PlayerRight | NpcTalkSpeaker.NoEnd);
+                    await SayNext(this.GetTalkMessage(ScriptMessage.MushNpc_ClearlyIsnt), NpcTalkSpeaker.PlayerRight | NpcTalkSpeaker.NoEnd);
+                    await SayNext(this.GetTalkMessage(ScriptMessage.MushNpc_SupposeGo), NpcTalkSpeaker.PlayerRight | NpcTalkSpeaker.NoEnd);
                     await setQuestProgress(2314, 1);
                 }
                 else if (haveItem(2430014))
                 {
-                    await SayNext(this.GetTalkMessage(ScriptMessage.MushNpc_UsingAround, NpcTalkSpeaker.PlayerRight | NpcTalkSpeaker.NoEnd));
+                    await SayNext(this.GetTalkMessage(ScriptMessage.MushNpc_UsingAround), NpcTalkSpeaker.PlayerRight | NpcTalkSpeaker.NoEnd);
                 }
             }
             else if (MapId == 106020500)
@@ -41,7 +41,7 @@ namespace Application.Plugin.Script.Features.MushroomCastle
                 //城墙中央
                 if (isQuestActive(2322) && getQuestProgressInt(2322) == 0)
                 {
-                    await SayOK(this.GetTalkMessage(ScriptMessage.MushNpc_HmmCastle, 3));
+                    await SayOK(this.GetTalkMessage(ScriptMessage.MushNpc_HmmCastle), 3);
                     await setQuestProgress(2322, 1);
                 }
             }

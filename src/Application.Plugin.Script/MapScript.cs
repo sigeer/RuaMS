@@ -341,7 +341,7 @@ namespace Application.Plugin.Script
             var mobobj = LifeFactory.Instance.GetMonsterTrust(mobId);
             var mobName = c.CurrentCulture.GetMobName(mobId);
             await getMap().spawnMonsterOnGroundBelow(mobobj, pos);
-            await this.Pink(mobName + this.GetTalkMessage(ScriptMessage.MapScript_HasAppeared));
+            await this.Pink(this.GetTalkMessage(ScriptMessage.MapScript_HasAppeared, mobName));
         }
 
         // Map: 910031000, 910031001, 910031002, 910031003, 910031004, 910031005 … (共 30 张)

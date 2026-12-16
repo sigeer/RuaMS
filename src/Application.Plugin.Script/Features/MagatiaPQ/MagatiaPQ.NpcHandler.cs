@@ -239,7 +239,8 @@ namespace Application.Plugin.Script.Features.MagatiaPQ
                 return;
             }
 
-            var sel = await AskMenu(this.GetTalkMessage(isAlcadno ? ScriptMessage.Magatia_Juliet_EntryMenu: ScriptMessage.Magatia_Romeo_EntryMenu));
+            var sel = await AskMenu(this.GetTalkMessage(isAlcadno ? ScriptMessage.Magatia_Juliet_EntryMenu : ScriptMessage.Magatia_Romeo_EntryMenu,
+                em.Template.GetRequirementDescription(getClient())));
             if (sel == 0)
             {
                 await SayOK(em.HandleCreateInstanceResult(await em.StartInstance(getPlayer()), c));

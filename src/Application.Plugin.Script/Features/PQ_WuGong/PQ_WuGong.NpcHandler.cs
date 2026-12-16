@@ -113,7 +113,7 @@ namespace Application.Plugin.Script.Features.PQ_WuGong
             switch (option)
             {
                 case 0:
-                    await SayNext(this.GetTalkMessage(ScriptMessage.WuGong_SaluteSecret));
+                    await SayNext(this.GetTalkMessage(ScriptMessage.WuGong_SaluteSecret, getNpc()));
                     var party = getParty();
                     if (party == null)
                     {

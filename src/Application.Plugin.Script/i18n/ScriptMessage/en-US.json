@@ -1368,7 +1368,7 @@
   "Fredrick_MerchantOpen": "You have a Merchant open.",
   "Fredrick_NothingToRetrieve": "You don't have any items or mesos to be retrieved.",
   "Gacha_Intro1": "Play Gachapon to earn rare scrolls, equipment, chairs, mastery books, and other cool items! All you need is a #bGachapon Ticket#k to be the winner of a random mix of items.",
-  "Gacha_Intro2": "You'll find a variety of items from the {1} Gachapon, but you'll most likely find items and scrolls related to {2}.",
+  "Gacha_Intro2": "You'll find a variety of items from the {0} Gachapon, but you'll most likely find items and scrolls related to {1}.",
   "Gacha_Menu": "Welcome to the {0} Gachapon. How may I help you?",
   "Gacha_OptStorage": "View my #rprize storage",
   "Gacha_OptUse1": "Use 1 #t{0}#",

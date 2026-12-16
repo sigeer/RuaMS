@@ -33,7 +33,10 @@ namespace Application.Plugin.Script.Features.OrbisPQ
                 }
 
                 var sel = await AskMenu(this.GetTalkMessage(ScriptMessage.OrbisPQ_2013000_EntryMenu,
-                    em.Template.GetRequirementDescription(getClient())));
+                    em.Template.GetRequirementDescription(getClient()),
+                    getPlayer().isRecvPartySearchInviteEnabled()
+                        ? this.GetTalkMessage(ScriptMessage.Magatia_PartySearchDisable)
+                        : this.GetTalkMessage(ScriptMessage.Magatia_PartySearchEnable)));
                 if (sel == 0)
                 {
                     await SayOK(em.HandleCreateInstanceResult(await em.StartInstance(getPlayer()), c));

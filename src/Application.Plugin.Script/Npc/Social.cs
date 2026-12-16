@@ -45,7 +45,7 @@ namespace Application.Plugin.Script.Npc
                         await SayOK(this.GetTalkMessage(ScriptMessage.Social_OnlyIncrease));
                         return;
                     }
-                    if (await AskYesNo(this.GetTalkMessage(ScriptMessage.Social_IncreasingGuild)))
+                    if (await AskYesNo(this.GetTalkMessage(ScriptMessage.Social_IncreasingGuild, GuildManager.getIncreaseGuildCost(getPlayer().GetGuild()!.Capacity))))
                     {
                         await increaseGuildCapacity();
                     }
@@ -114,7 +114,7 @@ namespace Application.Plugin.Script.Npc
                     }
 
                     var price = 2000000;
-                    if (!await AskYesNo(this.GetTalkMessage(ScriptMessage.Social_InterestedForming)))
+                    if (!await AskYesNo(this.GetTalkMessage(ScriptMessage.Social_InterestedForming, price.ToString("N0"))))
                         return;
                     if (getMeso() < price)
                     {
@@ -123,7 +123,7 @@ namespace Application.Plugin.Script.Npc
                     }
 
                     var guildName = await AskText(this.GetTalkMessage(ScriptMessage.GuildUnion_NamePrompt));
-                    if (await AskYesNo(this.GetTalkMessage(ScriptMessage.Social_NameGuild)))
+                    if (await AskYesNo(this.GetTalkMessage(ScriptMessage.Social_NameGuild, guildName)))
                     {
                         if (!canBeUsedAllianceName(guildName))
                         {
@@ -147,7 +147,7 @@ namespace Application.Plugin.Script.Npc
                             return;
                         }
                         var increaseCapacityPrice = 1000000;
-                        if (await AskYesNo(this.GetTalkMessage(ScriptMessage.Social_WantIncrease)))
+                        if (await AskYesNo(this.GetTalkMessage(ScriptMessage.Social_WantIncrease, increaseCapacityPrice.ToString("N0"))))
                         {
                             if (getMeso() < increaseCapacityPrice)
                             {

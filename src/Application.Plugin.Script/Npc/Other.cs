@@ -82,11 +82,11 @@ namespace Application.Plugin.Script.Npc
                 var mobList = getNamesWhoDropsItem(chosen);
                 if (mobList.Length == 0)
                 {
-                    resultStr = this.GetTalkMessage(ScriptMessage.Npc9209000_NoDropMonster) + chosen;
+                    resultStr = this.GetTalkMessage(ScriptMessage.Npc9209000_NoDropMonster, chosen);
                 }
                 else
                 {
-                    resultStr = this.GetTalkMessage(ScriptMessage.Npc9209000_DropMonsters) + chosen;
+                    resultStr = this.GetTalkMessage(ScriptMessage.Npc9209000_DropMonsters, chosen);
                     foreach (var mob in mobList)
                     {
                         resultStr += $"  #r{mob}#k\r\n";
