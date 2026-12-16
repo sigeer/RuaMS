@@ -71,7 +71,7 @@ namespace Application.Plugin.Script.Npc
                 {
                     var jobList = new Job[] { Job.FP_WIZARD, Job.IL_WIZARD, Job.CLERIC };
                     await SayNext(this.GetTalkMessage(ScriptMessage.Job_Magician_HahaKnew));
-                    var option = await AskMenu(this.GetTalkMessage(ScriptMessage.Job_Thief_AlrightHave, jobList.Select(j => c.CurrentCulture.GetJobName(j)).Concat([this.GetTalkMessage(ScriptMessage.Job_Thief_IllChoose)])));
+                    var option = await AskMenu(this.GetTalkMessage(ScriptMessage.Job_Thief_AlrightHave), jobList.Select(j => c.CurrentCulture.GetJobName(j)).Concat([this.GetTalkMessage(ScriptMessage.Job_Thief_IllChoose)]));
                     switch (option)
                     {
                         case 0:

@@ -71,7 +71,7 @@ namespace Application.Plugin.Script.Npc
                 if (haveItem(4031012))
                 {
                     var jobList = new Job[] { Job.ASSASSIN, Job.BANDIT };
-                    var option = await AskMenu(this.GetTalkMessage(ScriptMessage.Job_Thief_AlrightHave, jobList.Select(j => c.CurrentCulture.GetJobName(j)).Concat([this.GetTalkMessage(ScriptMessage.Job_Thief_IllChoose)])));
+                    var option = await AskMenu(this.GetTalkMessage(ScriptMessage.Job_Thief_AlrightHave), jobList.Select(j => c.CurrentCulture.GetJobName(j)).Concat([this.GetTalkMessage(ScriptMessage.Job_Thief_IllChoose)]));
                     switch (option)
                     {
                         case 0:

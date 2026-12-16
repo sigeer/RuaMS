@@ -67,7 +67,7 @@ namespace Application.Plugin.Script.Npc
                 var jobList = new Job[] { Job.FIGHTER, Job.PAGE, Job.SPEARMAN };
                 if (haveItem(4031012))
                 {
-                    var option = await AskMenu(this.GetTalkMessage(ScriptMessage.Job_SwordMan_VeryLike, jobList.Select(j => c.CurrentCulture.GetJobName(j)).Concat([this.GetTalkMessage(ScriptMessage.Job_Thief_IllChoose)])));
+                    var option = await AskMenu(this.GetTalkMessage(ScriptMessage.Job_SwordMan_VeryLike), jobList.Select(j => c.CurrentCulture.GetJobName(j)).Concat([this.GetTalkMessage(ScriptMessage.Job_Thief_IllChoose)]));
                     switch (option)
                     {
                         case 0:
