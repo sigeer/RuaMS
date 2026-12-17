@@ -1,3 +1,5 @@
+using Application.Core.Game.Skills;
+
 namespace Application.Core.Game.Maps
 {
     /// <summary>
@@ -15,5 +17,12 @@ namespace Application.Core.Game.Maps
         /// <returns>最终伤害</returns>
         Task<int> DamageBy(ICombatantObject? attacker, int damageValue, short delay, bool stayAlive = false);
         long LastAttackTime { get; set; }
+        /// <summary>
+        /// 能否使用技能/普通攻击（状态确认）
+        /// </summary>
+        /// <returns></returns>
+        bool CanUseSkill();
+        bool CheckInnerCooldown(long now, ISkillEffect usedSkill);
+        void CommitInnerCooldown(long now, ISkillEffect usedSkill);
     }
 }

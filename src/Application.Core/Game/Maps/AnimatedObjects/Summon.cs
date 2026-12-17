@@ -175,4 +175,36 @@ public class Summon : AbstractAnimatedMapObject, ICombatantObject
 
         return damageValue;
     }
+    /// <summary>
+    /// 技能内置CD，skillId - 下次可使用时间
+    /// </summary>
+    private readonly Dictionary<int, long> _nextSkill = new();
+
+    public bool CanUseSkill()
+    {
+        return owner.isAlive();
+    }
+
+    public bool CheckInnerCooldown(long now, ISkillEffect usedSkill)
+    {
+        // 技能频率检测
+        if (!usedSkill.IgnoreIntervalCheck())
+        {
+            if (now < _nextSkill.GetValueOrDefault(usedSkill.SkillId))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public void CommitInnerCooldown(long now, ISkillEffect usedSkill)
+    {
+        if (!usedSkill.IgnoreIntervalCheck())
+        {
+            _nextSkill[usedSkill.SkillId] = now + usedSkill.InnerCooldown;
+        }
+
+    }
 }

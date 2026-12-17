@@ -26,6 +26,7 @@ using Application.Core.Channel.Net.Packets;
 using Application.Core.Game.Life.Monsters;
 using Application.Core.Game.Skills;
 using Application.Core.Server;
+using Application.Core.Server.life;
 using Application.Shared.Battle;
 using client.autoban;
 using Microsoft.Extensions.Logging;
@@ -36,17 +37,20 @@ namespace Application.Core.Channel.Net.Handlers;
 /// <summary>
 /// 召唤物攻击
 /// </summary>
-public class SummonDamageHandler : AbstractDealDamageHandler
+public class SummonDamageHandler : ChannelHandlerBase
 {
-    public SummonDamageHandler(ILogger<AbstractDealDamageHandler> logger) : base(logger)
+    readonly ILogger<SummonDamageHandler> _logger;
+
+    public SummonDamageHandler(ILogger<SummonDamageHandler> logger)
     {
+        _logger = logger;
     }
 
     public override async Task HandlePacket(InPacket p, IChannelClient c)
     {
         int oid = p.readInt();
         var player = c.OnlinedCharacter;
-        if (!player.isAlive())
+        if (await player.MapModel.isOwnershipRestricted(player))
         {
             return;
         }
@@ -56,6 +60,12 @@ public class SummonDamageHandler : AbstractDealDamageHandler
         {
             return;
         }
+
+        if (!summon.CanUseSkill())
+        {
+            return;
+        }
+
         var summonSkill = SkillFactory.GetSkillTrust(summon.getSkill());
         StatEffect summonEffect = summonSkill.getEffect(summon.getSkillLevel());
         p.skip(4);
@@ -73,12 +83,17 @@ public class SummonDamageHandler : AbstractDealDamageHandler
             int damage = p.readInt();
             allDamage.Add(new SummonAttackEntry(monsterOid, damage, delay));
         }
-        await summon.BroadcastMap(SummonPackets.SummonAttack(player.getId(), summon.getObjectId(), direction, allDamage), player.Id);
 
-        if (await player.getMap().isOwnershipRestricted(player))
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        if (!summon.CheckInnerCooldown(now, SummonAttackEffect.Default))
         {
+            await player.getAutobanManager().AddPoint(AutobanFactory.FAST_ATTACK, $"Summon 无视内置CD");
             return;
         }
+
+        summon.CommitInnerCooldown(now, SummonAttackEffect.Default);
+
+        await summon.BroadcastMap(SummonPackets.SummonAttack(player.getId(), summon.getObjectId(), direction, allDamage), player.Id);
 
         bool magic = summonEffect.getWatk() == 0;
         int maxDmg = calcMaxDamage(summonEffect, player, magic);    // thanks Darter (YungMoozi) for reporting unchecked max dmg

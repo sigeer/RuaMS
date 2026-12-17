@@ -256,7 +256,7 @@ namespace Application.Core.Channel.ServerData
             var dto = _transport.GetTeam(party).Model;
 
             // 拉取期间如果已经收到推送/清理，以较新的缓存条目为准，避免旧响应覆盖新状态
-            if (_cache.TryGetValue(cacheKey, out entry) && entry != null && entry.Timestamp > fetchStart)
+            if (_cache.TryGetValue(cacheKey, out entry) && entry != null && entry.Timestamp >= fetchStart)
                 return entry;
 
             entry = new TeamCacheEntry(dto, dto == null ? null : MapTeam(dto), Stopwatch.GetTimestamp());

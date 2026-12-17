@@ -1,3 +1,5 @@
+using Application.Core.Server.maps;
+
 namespace Application.Core.Channel.Commands
 {
     internal class RequestRemoveDoorCommand : IWorldChannelAsyncCommand
@@ -19,13 +21,30 @@ namespace Application.Core.Channel.Commands
     {
         public string Name => nameof(InvokeRemoveDoorCommand);
         int _ownerId;
+        Door? _expectedDoor;
         public InvokeRemoveDoorCommand(int ownerId)
         {
             _ownerId = ownerId;
         }
 
+        public InvokeRemoveDoorCommand(int ownerId, Door door)
+        {
+            _ownerId = ownerId;
+            _expectedDoor = door;
+        }
+
         public async Task Execute(WorldChannel ctx)
         {
+            if (_expectedDoor != null)
+            {
+                if (ctx.PlayerDoors.TryGetValue(_ownerId, out var currentDoor) && ReferenceEquals(currentDoor, _expectedDoor))
+                {
+                    ctx.PlayerDoors.Remove(_ownerId);
+                }
+                await _expectedDoor.Destroy();
+                return;
+            }
+
             if (ctx.PlayerDoors.Remove(_ownerId, out var door) && door != null)
             {
                 await door.Destroy();

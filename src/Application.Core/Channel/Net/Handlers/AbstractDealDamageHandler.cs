@@ -44,100 +44,160 @@ public abstract class AbstractDealDamageHandler : ChannelHandlerBase
         _logger = logger;
     }
 
-    protected async Task applyAttack(AttackInfo attack, Player player)
+    /// <summary>
+    /// 是否为远程攻击，决定 parseDamage 的包体布局
+    /// </summary>
+    protected virtual bool IsRangedAttack => false;
+
+    /// <summary>
+    /// 是否为魔法攻击，决定伤害公式与包体解析
+    /// </summary>
+    protected virtual bool IsMagicAttack => false;
+
+    /// <summary>
+    /// 是否校验/提交技能内置CD
+    /// </summary>
+    protected virtual bool CheckSkillInnerCooldown => true;
+
+    /// <summary>
+    /// 攻击前是否执行玩家状态副作用（取消隐身类buff、道场能量等）
+    /// </summary>
+    protected virtual bool ApplyAttackSideEffects => true;
+
+    public override async Task HandlePacket(InPacket p, IChannelClient c)
     {
-        var map = player.getMap();
-        if (await map.isOwnershipRestricted(player))
+        var chr = c.OnlinedCharacter;
+        if (await chr.MapModel.isOwnershipRestricted(chr))
         {
             return;
         }
 
-        Skill? theSkill = null;
-        StatEffect? attackEffect = null;
+        var attack = await parseDamage(p, chr, IsRangedAttack, IsMagicAttack);
+
+        // 1. 玩家状态检测
+        if (!chr.CanUseSkill())
+        {
+            return;
+        }
+
+        // 2. 攻击数量校验
+        if (!(await CheckAttackMobCount(chr, attack)))
+        {
+            return;
+        }
+
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        if (CheckSkillInnerCooldown && !chr.CheckInnerCooldown(now, attack.RawAttackEffect))
+        {
+            await chr.getAutobanManager().AddPoint(AutobanFactory.FAST_ATTACK, $"无视了内置CD");
+            return;
+        }
+
+        // 3. 技能释放（消耗、计算CD）
+        if (!await ApplyAttackSkill(chr, attack))
+        {
+            return;
+        }
+
+        if (ApplyAttackSideEffects)
+        {
+            await chr.BeforeApplySkillWhenAttack(attack);
+        }
+        if (CheckSkillInnerCooldown)
+        {
+            chr.CommitInnerCooldown(now, attack.RawAttackEffect);
+        }
+        // 4. 广播数据包 + 伤害结算
+        await HandleAttack(chr, attack);
+
+    }
+
+    protected abstract Task HandleAttack(Player chr, AttackInfo attack);
+
+    /// <summary>
+    /// 校验攻击目标数量是否超过技能上限
+    /// </summary>
+    protected async Task<bool> CheckAttackMobCount(Player player, AttackInfo attack)
+    {
+        StatEffect? attackEffect = attack.RawAttackEffect as StatEffect;
+        if (attackEffect == null)
+        {
+            return true;
+        }
+
+        int mobCount = attackEffect.getMobCount();
+        if (attack.skill == DawnWarrior.FINAL_ATTACK || attack.skill == WindArcher.FINAL_ATTACK)
+        {
+            // prevent cygnus FA refreshing
+            mobCount = 15;
+        }
+        else if (attack.skill == Page.FINAL_ATTACK_BW
+            || attack.skill == Page.FINAL_ATTACK_SWORD
+            || attack.skill == Fighter.FINAL_ATTACK_SWORD
+            || attack.skill == Fighter.FINAL_ATTACK_AXE
+            || attack.skill == Spearman.FINAL_ATTACK_SPEAR
+            || attack.skill == Spearman.FINAL_ATTACK_POLEARM
+            || attack.skill == Hunter.FINAL_ATTACK
+            || attack.skill == Crossbowman.FINAL_ATTACK)
+        {
+            mobCount = 15;//:(
+        }
+        else if (attack.skill == Aran.HIDDEN_FULL_DOUBLE
+            || attack.skill == Aran.HIDDEN_FULL_TRIPLE
+            || attack.skill == Aran.HIDDEN_OVER_DOUBLE
+            || attack.skill == Aran.HIDDEN_OVER_TRIPLE)
+        {
+            mobCount = 12;
+        }
+
+        if (attack.numAttacked > mobCount)
+        {
+            await player.getAutobanManager().Autoban(AutobanFactory.MOB_COUNT, "Skill: " + attack.skill + "; Count: " + attack.numAttacked + " Max: " + mobCount);
+            return false;
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// 技能释放：应用技能效果并提交技能状态（冷却等）
+    /// <para>返回 false 时调用方不应广播攻击包、也不应结算伤害</para>
+    /// </summary>
+    protected async Task<bool> ApplyAttackSkill(Player player, AttackInfo attack)
+    {
+        if (attack.RawAttackEffect is StatEffect attackEffect)
+        {
+            if (attack.skill == Cleric.HEAL)
+            {
+
+            }
+            else if (attack.skill == Aran.BODY_PRESSURE || attack.skill == Marauder.ENERGY_CHARGE || attack.skill == ThunderBreaker.ENERGY_CHARGE)
+            {
+                // thanks IxianMace for noticing Energy Charge skills refreshing on touch
+                // prevent touch dmg skills refreshing
+            }
+            else if (attack.skill == DawnWarrior.FINAL_ATTACK || attack.skill == WindArcher.FINAL_ATTACK)
+            {
+
+            }
+            else if (attack.skill == NightWalker.POISON_BOMB)
+            {
+                return await attackEffect.applyTo(player, new Point(attack.position.X, attack.position.Y));
+            }
+            else
+            {
+                return await attackEffect.applyTo(player);
+            }
+        }
+        return true;
+    }
+
+    protected async Task applyAttack(AttackInfo attack, Player player)
+    {
+        var map = player.getMap();
         long now = player.Client.CurrentServer.Node.getCurrentTime();
+        StatEffect? attackEffect = attack.RawAttackEffect as StatEffect;
         try
         {
-            if (player.isBanned())
-            {
-                return;
-            }
-            if (attack.skill != 0)
-            {
-                theSkill = SkillFactory.getSkill(attack.skill); // thanks Conrad for noticing some Aran skills not consuming MP
-                attackEffect = await attack.getAttackEffect(player, theSkill); //returns back the player's attack effect so we are gucci
-                if (attackEffect == null)
-                {
-                    await player.SendPacket(PacketCreator.enableActions());
-                    return;
-                }
-
-                if (player.MP < attackEffect.getMpCon())
-                {
-                    await player.getAutobanManager().AddPoint(AutobanFactory.MPCON, "Skill: " + attack.skill + "; Player MP: " + player.MP + "; MP Needed: " + attackEffect.getMpCon());
-                }
-
-                int mobCount = attackEffect.getMobCount();
-                if (attack.skill != Cleric.HEAL)
-                {
-                    if (player.isAlive())
-                    {
-                        if (attack.skill == Aran.BODY_PRESSURE || attack.skill == Marauder.ENERGY_CHARGE || attack.skill == ThunderBreaker.ENERGY_CHARGE)
-                        {
-                            // thanks IxianMace for noticing Energy Charge skills refreshing on touch
-                            // prevent touch dmg skills refreshing
-                        }
-                        else if (attack.skill == DawnWarrior.FINAL_ATTACK || attack.skill == WindArcher.FINAL_ATTACK)
-                        {
-                            // prevent cygnus FA refreshing
-                            mobCount = 15;
-                        }
-                        else if (attack.skill == NightWalker.POISON_BOMB)
-                        {
-                            // Poison Bomb
-                            await attackEffect.applyTo(player, new Point(attack.position.X, attack.position.Y));
-                        }
-                        else
-                        {
-                            await attackEffect.applyTo(player);
-
-                            if (attack.skill == Page.FINAL_ATTACK_BW
-                                || attack.skill == Page.FINAL_ATTACK_SWORD
-                                || attack.skill == Fighter.FINAL_ATTACK_SWORD
-                                || attack.skill == Fighter.FINAL_ATTACK_AXE
-                                || attack.skill == Spearman.FINAL_ATTACK_SPEAR
-                                || attack.skill == Spearman.FINAL_ATTACK_POLEARM
-                                || attack.skill == Hunter.FINAL_ATTACK
-                                || attack.skill == Crossbowman.FINAL_ATTACK)
-                            {
-
-                                mobCount = 15;//:(
-                            }
-                            else if (attack.skill == Aran.HIDDEN_FULL_DOUBLE
-                                || attack.skill == Aran.HIDDEN_FULL_TRIPLE
-                                || attack.skill == Aran.HIDDEN_OVER_DOUBLE
-                                || attack.skill == Aran.HIDDEN_OVER_TRIPLE)
-                            {
-                                mobCount = 12;
-                            }
-                        }
-                    }
-                    else
-                    {
-                        await player.SendPacket(PacketCreator.enableActions());
-                    }
-                }
-
-                if (attack.numAttacked > mobCount)
-                {
-                    await player.getAutobanManager().Autoban(AutobanFactory.MOB_COUNT, "Skill: " + attack.skill + "; Count: " + attack.numAttacked + " Max: " + attackEffect.getMobCount());
-                    return;
-                }
-            }
-            if (!player.isAlive())
-            {
-                return;
-            }
-
             var eaterSkillEffect = player.GetPlayerSkillEffect((player.getJob().getId() - (player.getJob().getId() % 10)) * 10000);
             //WTF IS THIS F3,1
             /*if (attackCount != attack.numDamage && attack.skill != ChiefBandit.MESO_EXPLOSION && attack.skill != NightWalker.VAMPIRE && attack.skill != WindArcher.WIND_SHOT && attack.skill != Aran.COMBO_SMASH && attack.skill != Aran.COMBO_FENRIR && attack.skill != Aran.COMBO_TEMPEST && attack.skill != NightLord.NINJA_AMBUSH && attack.skill != Shadower.NINJA_AMBUSH) {
@@ -594,34 +654,25 @@ public abstract class AbstractDealDamageHandler : ChannelHandlerBase
     protected async Task<AttackInfo> parseDamage(InPacket p, Player chr, bool ranged, bool magic)
     {
         //2C 00 00 01 91 A1 12 00 A5 57 62 FC E2 75 99 10 00 47 80 01 04 01 C6 CC 02 DD FF 5F 00
-        AttackInfo ret = new AttackInfo();
+        AttackInfo ret = new AttackInfo(chr);
         p.readByte();
         ret.numAttackedAndDamage = p.ReadSByte();
         ret.numAttacked = (int)((uint)ret.numAttackedAndDamage >> 4) & 0xF;
         ret.numDamage = ret.numAttackedAndDamage & 0xF;
         ret.targets = new();
-        ret.skill = p.readInt();
+        var skillId = p.readInt();
         ret.ranged = ranged;
         ret.magic = magic;
 
-        if (ret.skill > 0)
-        {
-            ret.skilllevel = chr.getSkillLevel(ret.skill);
-            if (ret.skilllevel == 0 && GameConstants.isPqSkillMap(chr.getMapId()) && GameConstants.isPqSkill(ret.skill))
-            {
-                ret.skilllevel = 1;
-            }
-        }
-
-        if (ret.skill == Evan.ICE_BREATH
-            || ret.skill == Evan.FIRE_BREATH
-            || ret.skill == FPArchMage.BIG_BANG
-            || ret.skill == ILArchMage.BIG_BANG
-            || ret.skill == Bishop.BIG_BANG
-            || ret.skill == Gunslinger.GRENADE
-            || ret.skill == Brawler.CORKSCREW_BLOW
-            || ret.skill == ThunderBreaker.CORKSCREW_BLOW
-            || ret.skill == NightWalker.POISON_BOMB)
+        if (skillId == Evan.ICE_BREATH
+            || skillId == Evan.FIRE_BREATH
+            || skillId == FPArchMage.BIG_BANG
+            || skillId == ILArchMage.BIG_BANG
+            || skillId == Bishop.BIG_BANG
+            || skillId == Gunslinger.GRENADE
+            || skillId == Brawler.CORKSCREW_BLOW
+            || skillId == ThunderBreaker.CORKSCREW_BLOW
+            || skillId == NightWalker.POISON_BOMB)
         {
             ret.charge = p.readInt();
         }
@@ -634,6 +685,9 @@ public abstract class AbstractDealDamageHandler : ChannelHandlerBase
         ret.display = p.ReadSByte();
         ret.direction = p.ReadSByte();
         ret.stance = p.ReadSByte();
+
+        await ret.SetSkill(skillId);
+
         if (ret.skill == ChiefBandit.MESO_EXPLOSION)
         {
             return parseMesoExplosion(p, chr, ret);
@@ -683,12 +737,9 @@ public abstract class AbstractDealDamageHandler : ChannelHandlerBase
             calcDmgMax = chr.calculateMaxBaseDamage(chr.getTotalWatk());
         }
 
-        StatEffect? effect = null;
-        if (ret.skill != 0)
+        StatEffect? effect = ret.RawAttackEffect as StatEffect;
+        if (effect != null)
         {
-            var skill = SkillFactory.GetSkillTrust(ret.skill);
-            effect = skill.getEffect(ret.skilllevel);
-
             if (magic)
             {
                 // Since the skill is magic based, use the magic formula
@@ -850,9 +901,9 @@ public abstract class AbstractDealDamageHandler : ChannelHandlerBase
 
         bool shadowPartner = chr.HasBuff(BuffStat.SHADOWPARTNER);
 
-        if (ret.skill != 0)
+        if (ret.RawAttackEffect is StatEffect skillEffect)
         {
-            int fixedValue = (await ret.getAttackEffect(chr, SkillFactory.getSkill(ret.skill)))?.getFixDamage() ?? 0;
+            int fixedValue = skillEffect.getFixDamage();
             if (fixedValue > 0)
             {
                 calcDmgMax = fixedValue;
@@ -913,7 +964,7 @@ public abstract class AbstractDealDamageHandler : ChannelHandlerBase
                 }
             }
 
-            if (ret.skill != 0)
+            if (effect != null)
             {
                 var skill = SkillFactory.GetSkillTrust(ret.skill);
                 if (skill.getElement() != Element.NEUTRAL && chr.getBuffedValue(BuffStat.ELEMENTAL_RESET) == null)
@@ -957,7 +1008,7 @@ public abstract class AbstractDealDamageHandler : ChannelHandlerBase
                 {
                     if (monster != null)
                     {
-                        await monster.debuffMob(Hermit.SHADOW_MESO);
+                        await monster.RemoveBuffBySkillId(Hermit.SHADOW_MESO);
                     }
                 }
                 else if (ret.skill == Aran.BODY_PRESSURE)

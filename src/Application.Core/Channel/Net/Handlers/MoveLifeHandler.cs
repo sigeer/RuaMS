@@ -56,13 +56,12 @@ public class MoveLifeHandler : AbstractMovementPacketHandler
         int objectid = p.readInt();
         short moveid = p.readShort();
         var mmo = map.getMapObject(objectid);
-        if (mmo == null || mmo.getType() != MapObjectType.MONSTER)
+        if (mmo == null || mmo is not Monster monster || !monster.CanUseSkill())
         {
             return;
         }
 
-        var now = c.CurrentServer.Node.getCurrentTime();
-        var monster = (Monster)mmo;
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         List<Player>? banishPlayers = null;
 
         byte pNibbles = p.readByte();
@@ -91,9 +90,9 @@ public class MoveLifeHandler : AbstractMovementPacketHandler
             if (monster.getStats().MobSkillAnimation.TryGetValue(new MobSkillId((MobSkillType)useSkillId, useSkillLevel), out var animationTime))
             {
                 var toUse = MobSkillFactory.GetMobSkill(useSkillId, useSkillLevel);
-
-                if (toUse != null && monster.canUseSkill(toUse, now, true))
+                if (toUse != null && toUse.Check(monster, now))
                 {
+                    toUse.Commit(monster, now);
                     if (animationTime > 0 && toUse.getType() != MobSkillType.BANISH)
                     {
                         toUse.applyDelayedEffect(player, monster, true, animationTime);
@@ -109,11 +108,15 @@ public class MoveLifeHandler : AbstractMovementPacketHandler
         else if (isAttack)
         {
             int castPos = (rawActivity - 24) / 2;
-            int atkStatus = monster.canUseAttack(castPos, now, isSkill);
-            if (atkStatus < 1)
+            var attackEffect = new MobAttackEffect(castPos);
+            if (!attackEffect.Check(monster, now))
             {
                 rawActivity = -1;
                 pOption = 0;
+            }
+            else
+            {
+                attackEffect.Commit(monster, now);
             }
         }
 
@@ -129,7 +132,7 @@ public class MoveLifeHandler : AbstractMovementPacketHandler
             nextSkillLevel = skillToUse.level;
             nextUse = MobSkillFactory.getMobSkill(skillToUse.type, skillToUse.level);
 
-            if (nextUse == null || !monster.canUseSkill(nextUse, now, false))
+            if (nextUse == null || !nextUse.Check(monster, now))
             {
                 // thanks OishiiKawaiiDesu for noticing mobs trying to cast skills they are not supposed to be able
 

@@ -5,11 +5,7 @@ using Application.Core.Game.Skills;
 using Application.Core.Server;
 using Application.Shared.Battle.Skills;
 using Application.Shared.KeyMaps;
-using client.autoban;
 using net.server;
-using System.Collections;
-using System.Diagnostics;
-using System.Runtime.ConstrainedExecution;
 using tools;
 
 namespace Application.Core.Game.Players
@@ -18,7 +14,15 @@ namespace Application.Core.Game.Players
     {
         public PlayerSkill Skills { get; set; }
         public Dictionary<int, int> TempSkillCache { get; set; } = new();
-
+        /// <summary>
+        /// skillId - Cooldown
+        /// </summary>
+        private Dictionary<int, PlayerCoolDownValueHolder> coolDowns = new();
+        /// <summary>
+        /// 技能内置CD，skillId - 下次可使用时间
+        /// </summary>
+        private readonly Dictionary<int, long> _nextSkill = new();
+        private long _nextSkillGlobal;
         public Dictionary<Skill, SkillEntry> getSkills()
         {
             return Skills.GetDataSource();
@@ -60,9 +64,9 @@ namespace Application.Core.Game.Players
         /// 根据玩家技能等级获取玩家技能效果
         /// </summary>
         /// <param name="skillId"></param>
-        /// <param name="checkJob">验证职业<para>正常途径不会出现跨职业调用技能效果</para></param>
+        /// <param name="checkJob">验证职业。正常途径不会出现跨职业调用技能效果</param>
         /// <returns></returns>
-        public StatEffect? GetPlayerSkillEffect(int skillId, bool checkJob = true)
+        public StatEffect? GetPlayerSkillEffect(int skillId, int clientSkillLevel = -1, bool checkJob = true)
         {
             var skillObj = SkillFactory.getSkill(skillId);
             if (skillObj == null)
@@ -73,7 +77,14 @@ namespace Application.Core.Game.Players
                 var skillLevel = getSkillLevel(skillObj);
                 if (skillLevel == 0)
                     return null;
-                return skillObj.getEffect(skillLevel);
+
+                clientSkillLevel = clientSkillLevel == -1 ? skillLevel : clientSkillLevel;
+                if (clientSkillLevel > skillLevel || clientSkillLevel <= 0)
+                {
+                    return null;
+                }
+
+                return skillObj.getEffect(clientSkillLevel);
             }
 
             return null;
@@ -152,10 +163,6 @@ namespace Application.Core.Game.Players
         #endregion
 
         #region skill cooldown
-        /// <summary>
-        /// skillId - Cooldown
-        /// </summary>
-        private Dictionary<int, PlayerCoolDownValueHolder> coolDowns = new();
         public List<PlayerCoolDownValueHolder> getAllCooldowns()
         {
             return coolDowns.Values.ToList();
@@ -253,136 +260,80 @@ namespace Application.Core.Game.Players
             return JobModel.CheckSkill(buff.Effect.getSourceId());
         }
 
+
         /// <summary>
-        /// 技能释放检测
+        /// 技能释放检测（玩家状态）
         /// </summary>
-        /// <param name="skillId"></param>
-        /// <param name="skillLevel"></param>
-        /// <param name="attackInfo">攻击性技能</param>
         /// <returns></returns>
-        public async Task<bool> SkillUsed(int skillId, int skillLevel, AttackInfo? attackInfo = null)
+        public bool CanUseSkill()
         {
-            StatEffect? skillEffect = null;
-
-            if (skillId > 0)
-            {
-                skillEffect = GetPlayerSkillEffect(skillId, !isGM());
-                if (skillEffect == null)
-                    return false;
-            }
-
-
-            if (attackInfo != null)
-            {
-                // 无法攻击的变身状态
-                if (IsMorphWithoutAttack())
-                {
-                    await Client.Disconnect(false, false);
-                    return false;
-                }
-
-                if (skillId != attackInfo.skill && skillLevel != attackInfo.skilllevel)
-                {
-                    return false;
-                }
-            }
-
-            if (!await InnerCooldownCheck(skillEffect))
+            if (!isAlive())
             {
                 return false;
             }
 
-            if (skillEffect != null)
+            // 无法攻击的变身状态无法使用技能、攻击
+            if (IsMorphWithoutAttack())
             {
-                if (skillLevel > skillEffect.SkillLevel)
-                {
-                    await Client.Disconnect(false, false);
-                    return false;
-                }
-
-                // 技能是否处于CD
-                if (skillEffect.getCooldown() > 0)
-                {
-                    if (skillIsCooling(skillEffect.getBuffSourceId()))
-                    {
-                        return false;
-                    }
-                    else if (skillEffect.getBuffSourceId() != Corsair.BATTLE_SHIP)
-                    {
-                        // 武装 是在被破坏后进入CD
-                        int cooldownTime = skillEffect.getCooldown();
-                        if (StatEffect.isHerosWill(skillEffect.getBuffSourceId()) && YamlConfig.config.server.USE_FAST_REUSE_HERO_WILL)
-                        {
-                            cooldownTime /= 60;
-                        }
-
-                        await SendPacket(PacketCreator.skillCooldown(skillEffect.getBuffSourceId(), cooldownTime));
-                        addCooldown(skillEffect.getBuffSourceId(), Client.CurrentServer.Node.getCurrentTime(), 1000 * cooldownTime);
-                    }
-                }
-            }
-
-            if (attackInfo != null)
-            {
-                if (HasBuff(BuffStat.DARKSIGHT))
-                {
-                    await CancelBuff(BuffStat.DARKSIGHT);
-                }
-            }
-
-            if (MapId.isDojo(MapModel.Id))
-            {
-                var tSkill = skillId % 10000000;
-                if (tSkill == 1009 || tSkill == 1010 || tSkill == 1011)
-                {
-                    if (getDojoEnergy() < 10000)
-                    {
-                        return false;
-                    }
-
-                    setDojoEnergy(0);
-                    await this.Pink("As you used the secret skill, your energy bar has been reset.");
-                }
-                else if (attackInfo?.numAttacked > 0)
-                {
-                    setDojoEnergy(getDojoEnergy() + +YamlConfig.config.server.DOJO_ENERGY_ATK);
-                }
-                await SendPacket(PacketCreator.getEnergy(SessionValues.Energy, getDojoEnergy()));
+                return false;
             }
 
             return true;
         }
-        /// <summary>
-        /// 技能使用记录
-        /// </summary>
-        private readonly Dictionary<int, long> _innerCooldownLastUseTime = new();
-        public async Task<bool> InnerCooldownCheck(StatEffect? skillEffect)
+
+        public bool CheckInnerCooldown(long now, ISkillEffect usedSkill)
         {
-            if (skillEffect != null)
+            // 技能频率检测
+            if (!usedSkill.IgnoreIntervalCheck())
             {
-                var skillObj = skillEffect.GetSkill()!;
-                if (skillObj.SkillTemplate.HasKeydown)
+                if (now < _nextSkill.GetValueOrDefault(usedSkill.SkillId))
                 {
-                    return true;
+                    return false;
                 }
             }
 
-            var innerCooldown = skillEffect == null ? SkillFactory.AttackInnerCooldown : SkillFactory.SkillInnerCooldown;
-            if (innerCooldown > 0)
+            // 全局检测，不同技能之间也有内置cd
+            if (!usedSkill.IgnoreGlobalIntervalCheck())
             {
-                var now = Stopwatch.GetTimestamp();
-                var skillId = skillEffect?.getBuffSourceId() ?? 0;
-                /// 有些技能虽然没有冷却时间，但是也不能瞬间连发，相当于内置cd
-                if (_innerCooldownLastUseTime.TryGetValue(skillId, out var lastUseTime)
-                    && now - lastUseTime < innerCooldown)
+                if (now < _nextSkillGlobal)
                 {
-                    await getAutobanManager().AddPoint(AutobanFactory.FAST_ATTACK, $"无视内置CD {innerCooldown}ms");
                     return false;
                 }
-                _innerCooldownLastUseTime[skillId] = now;
             }
 
             return true;
+        }
+
+        public void CommitInnerCooldown(long now, ISkillEffect usedSkill)
+        {
+            if (!usedSkill.IgnoreIntervalCheck())
+            {
+                _nextSkill[usedSkill.SkillId] = now + usedSkill.InnerCooldown;
+            }
+
+            if (!usedSkill.IgnoreGlobalIntervalCheck())
+            {
+                _nextSkillGlobal = now + GameConstants.GlobalSkillInnerCooldown;
+            }
+        }
+
+        public async Task BeforeApplySkillWhenAttack(AttackInfo attackInfo)
+        {
+            if (HasBuff(BuffStat.DARKSIGHT))
+            {
+                await CancelBuff(BuffStat.DARKSIGHT);
+            }
+
+            if (HasBuff(BuffStat.WIND_WALK))
+            {
+                await CancelBuff(BuffStat.WIND_WALK);
+            }
+
+            if (attackInfo.numAttacked > 0 && MapId.isDojo(MapModel.Id) && (attackInfo.RawAttackEffect is not StatEffect skillEffect || !skillEffect.IsDojoEnergySkill()))
+            {
+                setDojoEnergy(getDojoEnergy() + +YamlConfig.config.server.DOJO_ENERGY_ATK);
+                await SendPacket(PacketCreator.getEnergy(SessionValues.Energy, getDojoEnergy()));
+            }
         }
     }
 }

@@ -12,4 +12,10 @@ namespace Application.Shared.Battle.Skills
         Item,
         MobSkill
     }
+
+    public interface ISkill
+    {
+        int SkillId { get; }
+    }
+
 }

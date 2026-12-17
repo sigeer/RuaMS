@@ -21,6 +21,7 @@
 */
 
 
+using Application.Core.Game.Gameplay;
 using Application.Core.Game.Skills;
 using Application.Core.Server;
 using Microsoft.Extensions.Logging;
@@ -34,23 +35,8 @@ public class CloseRangeDamageHandler : AbstractDealDamageHandler
     {
     }
 
-    public override async Task HandlePacket(InPacket p, IChannelClient c)
+    protected override async Task HandleAttack(Player chr, AttackInfo attack)
     {
-        var chr = c.OnlinedCharacter;
-
-        /*long timeElapsed = currentServerTime() - chr.getAutobanManager().getLastSpam(8);
-        if(timeElapsed < 300) {
-                AutobanFactory.FAST_ATTACK.alert(chr, "Time: " + timeElapsed);
-        }
-        chr.getAutobanManager().spam(8);*/
-
-        var attack = await parseDamage(p, chr, false, false);
-
-        if (!(await chr.SkillUsed(attack.skill, attack.skilllevel, attack)))
-        {
-            return;
-        }
-
         await chr.BroadcastMap(
             PacketCreator.closeRangeAttack(chr, attack.skill, attack.skilllevel, attack.stance, attack.numAttackedAndDamage, attack.targets, attack.speed, attack.direction, attack.display),
             chr.Id);

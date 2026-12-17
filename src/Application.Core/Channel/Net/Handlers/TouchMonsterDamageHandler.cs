@@ -21,6 +21,7 @@
 */
 
 
+using Application.Core.Game.Gameplay;
 using Microsoft.Extensions.Logging;
 using tools;
 
@@ -35,16 +36,25 @@ public class TouchMonsterDamageHandler : AbstractDealDamageHandler
     {
     }
 
+    // 触碰伤害由怪物触发，可能同时受到多只怪物伤害，不受玩家攻速/内置CD限制
+    protected override bool CheckSkillInnerCooldown => false;
+
+    // 触碰伤害不是玩家主动攻击，不应取消隐身类buff或增加道场能量
+    protected override bool ApplyAttackSideEffects => false;
+
     public override async Task HandlePacket(InPacket p, IChannelClient c)
     {
         var chr = c.OnlinedCharacter;
         if (chr.getEnergyBar() == 15000 || chr.getBuffedValue(BuffStat.BODY_PRESSURE) != null)
         {
-            var attackInfo = await parseDamage(p, chr, false, false);
-
-            await chr.BroadcastMap(
-                PacketCreator.BodyAttack(chr, attackInfo.skill, attackInfo.skilllevel, attackInfo.stance, attackInfo.numAttackedAndDamage, attackInfo.targets, attackInfo.speed, attackInfo.direction, attackInfo.display), chr.Id);
-            await applyAttack(attackInfo, c.OnlinedCharacter);
+            await base.HandlePacket(p, c);
         }
+    }
+
+    protected override async Task HandleAttack(Player chr, AttackInfo attackInfo)
+    {
+        await chr.BroadcastMap(
+            PacketCreator.BodyAttack(chr, attackInfo.skill, attackInfo.skilllevel, attackInfo.stance, attackInfo.numAttackedAndDamage, attackInfo.targets, attackInfo.speed, attackInfo.direction, attackInfo.display), chr.Id);
+        await applyAttack(attackInfo, chr);
     }
 }

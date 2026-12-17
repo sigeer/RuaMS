@@ -24,10 +24,11 @@
 using Application.Core.Server;
 using Application.Shared.Battle.Skills;
 using Application.Templates.Skill;
+using System.Collections;
 
 namespace Application.Core.Game.Skills;
 
-public class Skill
+public class Skill: ISkill
 {
     private int id;
     private List<StatEffect> effects = new();
@@ -37,6 +38,9 @@ public class Skill
     private bool action;
 
     public SkillTemplate SkillTemplate { get; }
+
+    public int SkillId => id;
+
     public Skill(SkillTemplate skillTemplate)
     {
         SkillTemplate = skillTemplate;
@@ -116,5 +120,23 @@ public class Skill
     public void addLevelEffect(StatEffect effect)
     {
         effects.Add(effect);
+    }
+
+    /// <summary>
+    /// 跳过全局攻击频率检测
+    /// </summary>
+    /// <returns></returns>
+    public bool IgnoreGlobalCheck()
+    {
+        return SkillTemplate.SkillType == 3     // 终极技能、追加攻击
+            || SkillTemplate.HasKeydown         // 技能长按释放、会连续释放
+            || id == Aran.BODY_PRESSURE         // 受伤触发
+            || id == Marauder.ENERGY_CHARGE
+            || id == ThunderBreaker.ENERGY_CHARGE;
+    }
+
+    public bool IgnoreIntervalCheck()
+    {
+        return SkillTemplate.HasKeydown;
     }
 }

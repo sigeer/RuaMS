@@ -1,11 +1,14 @@
 using Application.Core.Game.Skills;
 using Application.Core.Server;
+using Application.Core.Server.life;
+using Application.Shared.Battle.Skills;
 using client.autoban;
 
 namespace Application.Core.Game.Gameplay
 {
     public class AttackInfo
     {
+        private Player Attacker { get; }
         /// <summary>
         /// 攻击到的怪物数量
         /// </summary>
@@ -15,7 +18,9 @@ namespace Application.Core.Game.Gameplay
         /// </summary>
         public int numDamage { get; set; }
         public int numAttackedAndDamage { get; set; }
-        public int skill, skilllevel, stance, direction, rangedirection, charge, display;
+        public int skill { get; private set; }
+        public int skilllevel { get; set; }
+        public int stance, direction, rangedirection, charge, display;
         public Dictionary<int, AttackTarget?> targets = new();
         public bool ranged, magic;
         public int speed = 4;
@@ -23,34 +28,66 @@ namespace Application.Core.Game.Gameplay
         public List<int> explodedMesos = [];
         public short attackDelay;
 
-        public async Task<StatEffect?> getAttackEffect(Player chr, Skill? theSkill)
+        public AttackInfo(Player attacker)
         {
-            var mySkill = theSkill ?? SkillFactory.getSkill(skill);
+            Attacker = attacker;
+            RawAttackEffect = PlayerAttackEffect.Default;
+        }
+        /// <summary>
+        /// 默认普通攻击
+        /// </summary>
+        public ISkillEffect RawAttackEffect { get; private set; }
+
+        public async Task SetSkill(int skillId)
+        {
+            skill = skillId;
+            var mySkill = SkillFactory.getSkill(skill);
             if (mySkill == null)
             {
-                return null;
+                if (skillId == 0)
+                {
+                    return;
+                }
+
+                await Attacker.getAutobanManager().Autoban(AutobanFactory.PACKET_EDIT, "未知技能，Info: " + ToString());
+                throw new BusinessFatalException();
             }
 
-            int skillLevel = chr.getSkillLevel(mySkill);
-            if (skillLevel == 0 && GameConstants.isPqSkillMap(chr.getMapId()) && GameConstants.isPqSkill(mySkill.getId()))
+            int serverSkillLevel = Attacker.getSkillLevel(mySkill);
+            if (serverSkillLevel == 0 && GameConstants.isPqSkillMap(Attacker.getMapId()) && GameConstants.isPqSkill(mySkill.getId()))
             {
-                skillLevel = 1;
+                serverSkillLevel = 1;
             }
 
-            if (skillLevel == 0)
+            skilllevel = serverSkillLevel;
+
+            if (serverSkillLevel == 0)
             {
-                return null;
+                await Attacker.getAutobanManager().Autoban(AutobanFactory.PACKET_EDIT, "超出实际技能等级，Info: " + ToString());
+                throw new BusinessFatalException();
             }
+
             if (display > 80)
             {
                 //Hmm
                 if (!mySkill.getAction())
                 {
-                    await chr.getAutobanManager().Autoban(AutobanFactory.FAST_ATTACK, "WZ Edit; adding action to a skill: " + display);
-                    return null;
+                    await Attacker.getAutobanManager().Autoban(AutobanFactory.FAST_ATTACK, "WZ Edit; adding action to a skill: " + display);
+                    throw new BusinessFatalException();
                 }
             }
-            return mySkill.getEffect(skillLevel);
+
+            if (!Attacker.isGM() && !Attacker.JobModel.CheckSkill(skillId))
+            {
+                await Attacker.getAutobanManager().Autoban(AutobanFactory.PACKET_EDIT, $"非当前职业可用的技能，Info: " + ToString());
+                throw new BusinessFatalException();
+            }
+            RawAttackEffect = mySkill.getEffect(serverSkillLevel);
+        }
+
+        public override string ToString()
+        {
+            return $"SkillId={skill}, SkillLevel={skilllevel}";
         }
     }
 }

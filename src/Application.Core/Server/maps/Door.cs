@@ -88,6 +88,8 @@ public class Door
 
     public async Task Destroy()
     {
+        dispose();
+
         DoorObject areaDoor = this.getAreaDoor();
         DoorObject townDoor = this.getTownDoor();
 
@@ -126,24 +128,22 @@ public class Door
     public static Task attemptRemoveDoor(Player owner)
     {
         var destroyDoor = owner.getPlayerDoor();
-        if (destroyDoor != null)
+        if (destroyDoor == null || !destroyDoor.dispose())
         {
-            long effectTimeLeft = 3000 - destroyDoor.getElapsedDeployTime();   // portal deployment effect duration
-            if (effectTimeLeft > 0)
-            {
-                IMap town = destroyDoor.getTown();
-                OverallService service = owner.Client.getChannelServer().OverallService;
-                service.registerOverallAction(owner.getMapId(), new RequestRemoveDoorCommand(owner.Id), effectTimeLeft);
-            }
-            else
-            {
-                // 地图 → 频道是向上调用：只投递，不能等待
-                owner.Client.CurrentServer.Post(new InvokeRemoveDoorCommand(owner.Id));
-            }
+            return Task.CompletedTask;
+        }
+
+        var currentServer = owner.Client.CurrentServer;
+        long effectTimeLeft = 3000 - destroyDoor.getElapsedDeployTime();   // portal deployment effect duration
+        if (effectTimeLeft > 0)
+        {
+            OverallService service = owner.Client.getChannelServer().OverallService;
+            service.registerOverallAction(destroyDoor.getTarget().getId(), new InvokeRemoveDoorCommand(owner.Id, destroyDoor), effectTimeLeft);
         }
         else
         {
-            owner.Client.CurrentServer.Post(new RequestRemoveDoorCommand(owner.Id));
+            // 地图 → 频道是向上调用：只投递，不能等待
+            currentServer.Post(new InvokeRemoveDoorCommand(owner.Id, destroyDoor));
         }
 
         return Task.CompletedTask;

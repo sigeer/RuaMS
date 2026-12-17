@@ -22,6 +22,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 
 using Application.Core.Channel.DataProviders;
+using Application.Core.Game.Gameplay;
 using Application.Core.Server;
 using Application.Templates.Skill;
 using client.inventory;
@@ -38,23 +39,10 @@ public class RangedAttackHandler : AbstractDealDamageHandler
     {
     }
 
-    public override async Task HandlePacket(InPacket p, IChannelClient c)
+    protected override bool IsRangedAttack => true;
+
+    protected override async Task HandleAttack(Player chr, AttackInfo attack)
     {
-        var chr = c.OnlinedCharacter;
-
-        /*long timeElapsed = currentServerTime() - chr.getAutobanManager().getLastSpam(8);
-        if(timeElapsed < 300) {
-            AutobanFactory.FAST_ATTACK.alert(chr, "Time: " + timeElapsed);
-        }
-        chr.getAutobanManager().spam(8);*/
-
-        var attack = await parseDamage(p, chr, true, false);
-
-        if (!(await chr.SkillUsed(attack.skill, attack.skilllevel, attack)))
-        {
-            return;
-        }
-
         if (attack.skill == Buccaneer.ENERGY_ORB || attack.skill == ThunderBreaker.SPARK || attack.skill == Shadower.TAUNT || attack.skill == NightLord.TAUNT)
         {
             await chr.BroadcastMap(
@@ -103,11 +91,9 @@ public class RangedAttackHandler : AbstractDealDamageHandler
             short slot = -1;
             int projectile = 0;
             int bulletCount = 0;
-            StatEffect? effect = null;
-            if (attack.skill != 0)
+            if (attack.RawAttackEffect is StatEffect skillEffect)
             {
-                effect = await attack.getAttackEffect(chr, null);
-                if (effect == null || effect.EffectTemplate is not SkillLevelData skillLevelData)
+                if (skillEffect.EffectTemplate is not SkillLevelData skillLevelData)
                 {
                     return;
                 }
@@ -166,13 +152,13 @@ public class RangedAttackHandler : AbstractDealDamageHandler
                 if (usedBullet != null)
                 {
                     // 理论上标飞没有无形箭，这里不作区分
-                    await InventoryManipulator.removeFromSlot(c, InventoryType.USE, slot, (short)bulletCount, false, true);
+                    await InventoryManipulator.removeFromSlot(chr.Client, InventoryType.USE, slot, (short)bulletCount, false, true);
 
                     await InventoryManipulator.RechargeBalanceFury(chr, usedBullet);
                 }
                 else
                 {
-                    await InventoryManipulator.removeById(c, InventoryType.USE, projectile, bulletCount, false, true);
+                    await InventoryManipulator.removeById(chr.Client, InventoryType.USE, projectile, bulletCount, false, true);
                 }
             }
 

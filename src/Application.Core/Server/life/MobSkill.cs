@@ -27,6 +27,7 @@ using Application.Core.Game.Life.Monsters.TemporaryStat;
 using Application.Core.Game.Maps;
 using Application.Core.Game.Maps.Mists;
 using Application.Core.Game.Players.Tickables;
+using Application.Core.Game.Skills;
 using Application.Shared.Battle.Skills;
 using net.server.services.task.channel;
 
@@ -35,7 +36,7 @@ namespace Application.Core.Server.life;
 /**
  * @author Danny (Leifde)
  */
-public class MobSkill : IBuffSource
+public class MobSkill : IBuffSource, ISkillEffect
 {
     private MobSkillId id;
     private int mpCon;
@@ -53,6 +54,12 @@ public class MobSkill : IBuffSource
     private List<int> toSummon;
 
     public BuffSourceType Type => BuffSourceType.MobSkill;
+
+    public int SkillLevel => id.level;
+
+    public int SkillId => id.type.getId();
+
+    public int InnerCooldown { get; } = GameConstants.SkillInnerCooldown;
 
     private MobSkill(MobSkillType type, int level, int mpCon, int spawnEffect, int hp, int x, int y, int count,
                      long duration, long cooltime, float prop, Point? lt, Point? rb, int limit, List<int> toSummon)
@@ -604,5 +611,49 @@ public class MobSkill : IBuffSource
     public int GetEncodeId()
     {
         return id.GetEncodedId();
+    }
+
+    public bool IgnoreGlobalIntervalCheck() => false;
+
+    public bool IgnoreIntervalCheck() => false;
+
+    public bool Check(Monster master, long now)
+    {
+        if (!master.CheckInnerCooldown(now, this))
+        {
+            return false;
+        }
+
+        if (master.isBuffed(MonsterStatus.SEAL_SKILL))
+        {
+            return false;
+        }
+
+        if (master.isReflectSkill(this))
+        {
+            if (master.isBuffed(MonsterStatus.WEAPON_REFLECT) || master.isBuffed(MonsterStatus.MAGIC_REFLECT))
+            {
+                return false;
+            }
+        }
+
+        int mpCon = getMpCon();
+        if (master.getMp() < mpCon)
+        {
+            return false;
+        }
+
+        if (getHP() < (int)(((float)master.getHp() / master.getMaxHp()) * 100))
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    public void Commit(Monster mob, long now)
+    {
+        mob.setMp(mob.getMp() - getMpCon());
+        mob.CommitInnerCooldown(now, this);
     }
 }
