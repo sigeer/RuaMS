@@ -80,7 +80,7 @@ namespace Application.Plugin.Script.Npc
                             await SayNext(this.GetTalkMessage(ScriptMessage.Job_SwordMan_WarriorsWieldSpears));
                             break;
                         case 3:
-                            var select = await AskMenu(this.GetTalkMessage(ScriptMessage.Job_SwordMan_PleaseChoose, jobList.Select(j => c.CurrentCulture.GetJobName(j))));
+                            var select = await AskMenu(this.GetTalkMessage(ScriptMessage.Job_SwordMan_PleaseChoose), jobList.Select(j => c.CurrentCulture.GetJobName(j)));
                             var job = jobList[select];
                             var jobStr = c.CurrentCulture.GetJobName(job);
                             if (await AskYesNo(this.GetTalkMessage(ScriptMessage.Job_SwordMan_SureWant, jobStr)))

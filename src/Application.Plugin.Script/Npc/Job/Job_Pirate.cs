@@ -111,7 +111,7 @@ namespace Application.Plugin.Script.Npc
                             await SayNext(this.GetTalkMessage(ScriptMessage.Job_Pirate_PiratesMasterGuns));
                             break;
                         case 2:
-                            var select = await AskMenu(this.GetTalkMessage(ScriptMessage.Job_Pirate_AlrightHave, jobList.Select(j => c.CurrentCulture.GetJobName(j))));
+                            var select = await AskMenu(this.GetTalkMessage(ScriptMessage.Job_Pirate_AlrightHave), jobList.Select(j => c.CurrentCulture.GetJobName(j)));
                             var job = jobList[select];
                             var jobStr = c.CurrentCulture.GetJobName(job);
                             if (await AskYesNo(this.GetTalkMessage(ScriptMessage.Job_Thief_WantMake, jobStr)))
