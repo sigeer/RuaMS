@@ -22,6 +22,7 @@
 
 
 using Application.Core.Channel.Net.Packets;
+using Application.Core.Game.Gameplay;
 using Application.Core.Game.Items;
 using Application.Core.Game.Life;
 using Application.Core.Game.Life.Monsters.TemporaryStat;
@@ -41,6 +42,7 @@ using Application.Templates.Item.Consume;
 using Application.Templates.Skill;
 using Application.Templates.StatEffectProps;
 using client.autoban;
+using client.inventory;
 using client.inventory.manipulator;
 using System.Collections.Immutable;
 using tools;
@@ -78,7 +80,7 @@ public class StatEffect : IBuffSource, ISkillEffect
     private int itemCon, itemConNo;
     private int damage = 100, attackCount = 1, fixdamage = -1;
     private Point? lt, rb;
-    private short bulletCount = 1, bulletConsume;
+    private short bulletCount;
 
     public int SkillLevel { get; set; }
     public int SkillId => getBuffSourceId();
@@ -345,7 +347,6 @@ public class StatEffect : IBuffSource, ISkillEffect
             damage = skillData.Damage;
             fixdamage = skillData.FixDamage;
             attackCount = skillData.AttackCount;
-            bulletConsume = (short)skillData.BulletConsume;
             bulletCount = (short)skillData.BulletCount;
             mobCount = skillData.MobCount;
             prop = skillData.Prop;
@@ -794,7 +795,7 @@ public class StatEffect : IBuffSource, ISkillEffect
 
     public async Task<bool> applyTo(Player chr, bool useMaxRange = false)
     {
-        return await ApplySkill(chr, null, useMaxRange);
+        return await ApplySkill(chr, null, useMaxRange, null);
     }
 
     public async Task<bool> applyTo(Player chr, Point? pos)
@@ -802,11 +803,16 @@ public class StatEffect : IBuffSource, ISkillEffect
         return await ApplySkill(chr, pos, false);
     }
 
+    public async Task<bool> applyTo(Player chr, AttackInfo? attackInfo)
+    {
+        return await ApplySkill(chr, attackInfo?.position, false, attackInfo);
+    }
+
     /// <summary>
     /// 释放技能/使用物品
     /// <para>1. 校验施法者是否能够释放；2. 计算能够享受效果的玩家（包含施法者）；3. 对列表释放效果；4. 对施法者扣除消耗</para>
     /// </summary>
-    private async Task<bool> ApplySkill(Player applyfrom, Point? pos, bool useMaxRange)
+    private async Task<bool> ApplySkill(Player applyfrom, Point? pos, bool useMaxRange, AttackInfo? attackInfo = null)
     {
         if (skill && (sourceid == GM.HIDE || sourceid == SuperGM.HIDE))
         {
@@ -815,9 +821,10 @@ public class StatEffect : IBuffSource, ISkillEffect
         }
 
         // 1. 校验施法者是否能够释放这个技能
-        int hpCost = CalcHpCost(applyfrom);
-        int mpCost = CalcMpCost(applyfrom);
-        if (!await CanApply(applyfrom, hpCost, mpCost))
+
+
+        var checkResult = await CanApply(applyfrom, attackInfo);
+        if (checkResult == null)
         {
             return false;
         }
@@ -851,43 +858,150 @@ public class StatEffect : IBuffSource, ISkillEffect
         }
 
         // 4. 对施法者扣除消耗
-        await ApplyCasterCost(applyfrom, hpCost, mpCost);
+        await ApplyCasterCost(applyfrom, checkResult);
 
         return true;
     }
-
+    public class CheckItems()
+    {
+        public int HpCost;
+        public int MpCost;
+        public Item? BulletItem;
+        public int BulletCount;
+        public int ItemConsume;
+        public int MesoCost;
+        public bool AranCombo;
+    }
     /// <summary>
     /// 校验施法者是否能够释放这个技能
     /// </summary>
-    private async Task<bool> CanApply(Player applyfrom, int hpCost, int mpCost)
+    private async Task<CheckItems?> CanApply(Player applyfrom, AttackInfo? attackInfo = null)
     {
 
+        var checkingItems = new CheckItems();
         if (isMagicDoor())
         {
             if (!applyfrom.canDoor())
             {
                 await applyfrom.Pink("Please wait 5 seconds before casting Mystic Door again.");
-                return false;
+                return null;
             }
 
             if (FieldLimit.DOOR.check(applyfrom.getMap().getFieldLimit()))
             {
                 await applyfrom.Pink(ClientMessage.MysticDoor_CannotUseHere);
-                return false;
+                return null;
             }
         }
 
         if (itemConNo != 0 && applyfrom.countItem(itemCon) < itemConNo)
         {
             await applyfrom.SendPacket(PacketCreator.enableActions());
-            return false;
+            return null;
+        }
+
+        // WZ 技能顶层 weapon 声明了武器类型（45/46/47/49）时，要求施法者当前装备的武器类型一致
+        if (SourceTemplate is SkillTemplate { Weapon: > 0 } weaponSkillTemplate)
+        {
+            int equippedWeaponType = ItemId.GetWeaponType(
+                applyfrom.getInventory(InventoryType.EQUIPPED).getItem(EquipSlot.Weapon)?.getItemId() ?? 0);
+            if (equippedWeaponType != weaponSkillTemplate.Weapon)
+            {
+                return null;
+            }
+        }
+
+        if (EffectTemplate is SkillLevelData skillLevelData)
+        {
+            if (skillLevelData.ItemConsume > 0)
+            {
+                if (applyfrom.countItem(skillLevelData.ItemConsume) <= 0)
+                {
+                    return null;
+                }
+                checkingItems.ItemConsume = skillLevelData.ItemConsume;
+            }
+
+            int bulletCount = 0;
+            if (skillLevelData.BulletCount > 0 || skillLevelData.BulletConsume > 0)
+            {
+                bool soulArrow = applyfrom.HasBuff(BuffStat.SOULARROW);
+                bool shadowClaw = applyfrom.HasBuff(BuffStat.SHADOW_CLAW);
+
+                bulletCount += skillLevelData.BulletCount;
+                bulletCount += skillLevelData.BulletConsume;
+
+                // 客户端 GetProperBulletPosition (0x949B5D)：SOULARROW / SHADOW_CLAW 跳过消耗校验并需要 1 发；
+                // SHADOWPARTNER 时 v45 *= 2。IsBuff 的技能（当前只有 4121006 暗器伤人）走客户端 sub_949F5C：
+                // 只要求同一 itemId 的 207xxxx 飞镖总持有量 >= bulletConsume，不乘 SHADOWPARTNER，也不受 SOULARROW / SHADOW_CLAW 影响。
+                if (!IsBuff && (soulArrow || shadowClaw))
+                {
+                    bulletCount = 0;
+                }
+
+                if (bulletCount > 0 && !IsBuff && applyfrom.HasBuff(BuffStat.SHADOWPARTNER))
+                {
+                    bulletCount *= 2;
+                }
+            }
+
+            if (bulletCount > 0)
+            {
+                var mainBullet = attackInfo?.RangedInfo != null
+                    ? attackInfo.RangedInfo.GetBulletItem(bulletCount)
+                    : applyfrom.GetProperBulletItem(bulletCount);
+                if (mainBullet == null)
+                {
+                    return null;
+                }
+                checkingItems.BulletItem = mainBullet;
+                checkingItems.BulletCount = bulletCount;
+            }
+
+            int money = skillLevelData.MoneyCon;
+            if (money != 0)
+            {
+                int moneyMod = money / 2;
+                money += Randomizer.nextInt(moneyMod);
+                if (money > applyfrom.getMeso())
+                {
+                    return null;
+                }
+
+                checkingItems.MesoCost = money;
+            }
+
+            if (getSourceId() == Aran.COMBO_SMASH || getSourceId() == Aran.COMBO_DRAIN)
+            {
+                if (applyfrom.getCombo() < 30)
+                {
+                    return null;
+                }
+                checkingItems.AranCombo = true;
+            }
+            if (getSourceId() == Aran.COMBO_FENRIR)
+            {
+                if (applyfrom.getCombo() < 100)
+                {
+                    return null;
+                }
+                checkingItems.AranCombo = true;
+            }
+            if (getSourceId() == Aran.COMBO_TEMPEST || getSourceId() == Aran.COMBO_BARRIER)
+            {
+                if (applyfrom.getCombo() < 200)
+                {
+                    return null;
+                }
+                checkingItems.AranCombo = true;
+            }
         }
 
         // 武陵道场特殊技能能量检测
         if (MapId.isDojo(applyfrom.MapModel.Id) && IsDojoEnergySkill() && applyfrom.getDojoEnergy() < 10000)
         {
             await applyfrom.SendPacket(PacketCreator.enableActions());
-            return false;
+            return null;
         }
 
         // 技能/物品是否处于CD
@@ -895,24 +1009,31 @@ public class StatEffect : IBuffSource, ISkillEffect
         {
             await applyfrom.getAutobanManager().AddPoint(AutobanFactory.FAST_ATTACK, $"技能处于CD SkillId={getBuffSourceId()}");
             await applyfrom.SendPacket(PacketCreator.enableActions());
-            return false;
+            return null;
         }
 
-        // MP 不足时任何玩家（包括 GM）都不能释放
-        if (mpCost > 0 && applyfrom.MP - mpCost < 0)
+        int mpCost = CalcMpCost(applyfrom);
+        if (mpCost > 0)
         {
-            await applyfrom.SendPacket(PacketCreator.enableActions());
-            return false;
+            // MP 不足时任何玩家（包括 GM）都不能释放
+            if (applyfrom.MP - mpCost < 0)
+            {
+                await applyfrom.SendPacket(PacketCreator.enableActions());
+                return null;
+            }
+            checkingItems.MpCost = mpCost;
         }
 
+        int hpCost = CalcHpCost(applyfrom);
         // HP 不足（GM 由 applyHpMpChange 保底为 1）
         if (!applyfrom.isGM() && hpCost > 0 && applyfrom.HP - hpCost <= 0)
         {
             await applyfrom.SendPacket(PacketCreator.enableActions());
-            return false;
+            return null;
         }
+        checkingItems.HpCost = hpCost;
 
-        return true;
+        return checkingItems;
     }
 
     /// <summary>
@@ -1012,10 +1133,6 @@ public class StatEffect : IBuffSource, ISkillEffect
         {
             await applyto.purgeDebuffs();
         }
-        else if (isComboReset())
-        {
-            await applyto.setCombo(0);
-        }
 
         if (EffectTemplate is IStatEffectExpInc expInc && expInc.ExpInc > 0)
         {
@@ -1053,22 +1170,6 @@ public class StatEffect : IBuffSource, ISkillEffect
             else
             {
                 return false;
-            }
-        }
-
-        if (isShadowClaw())
-        {
-            short projectileConsume = this.getBulletConsume();  // noticed by shavit
-            var projectile = applyto.GetProperBulletItem(projectileConsume);
-            if (projectile == null)
-            {
-                return false;
-            }
-            else
-            {
-                await InventoryManipulator.removeFromSlot(applyto.Client, InventoryType.USE, projectile.getPosition(), projectileConsume, false, true);
-
-                await InventoryManipulator.RechargeBalanceFury(applyto, projectile);
             }
         }
 
@@ -1211,11 +1312,11 @@ public class StatEffect : IBuffSource, ISkillEffect
     /// <summary>
     /// 对施法者扣除消耗（HP/MP、冷却、物品等）
     /// </summary>
-    private async Task ApplyCasterCost(Player applyfrom, int hpCost, int mpCost)
+    private async Task ApplyCasterCost(Player applyfrom, CheckItems checkItems)
     {
-        if (hpCost != 0 || mpCost != 0)
+        if (checkItems.HpCost != 0 || checkItems.MpCost != 0)
         {
-            await applyfrom.applyHpMpChange(-hpCost, -mpCost, hpCost > 0);
+            await applyfrom.applyHpMpChange(-checkItems.HpCost, -checkItems.MpCost);
         }
 
         var cooldownTime = getCooldown();
@@ -1245,6 +1346,27 @@ public class StatEffect : IBuffSource, ISkillEffect
         if (itemCon != 0)
         {
             await InventoryManipulator.removeById(applyfrom.Client, ItemConstants.getInventoryType(itemCon), itemCon, itemConNo, false, true);
+        }
+
+        if (checkItems.BulletItem != null && checkItems.BulletCount > 0)
+        {
+            await InventoryManipulator.removeFromSlot(applyfrom.Client, InventoryType.USE, checkItems.BulletItem.getPosition(), (short)checkItems.BulletCount, false, true);
+            await InventoryManipulator.RechargeBalanceFury(applyfrom, checkItems.BulletItem);
+        }
+
+        if (checkItems.ItemConsume > 0)
+        {
+            await InventoryManipulator.removeById(applyfrom.Client, ItemConstants.getInventoryType(checkItems.ItemConsume), checkItems.ItemConsume, 1, false, true);
+        }
+
+        if (checkItems.MesoCost > 0)
+        {
+            await applyfrom.GainMeso(-checkItems.MesoCost);
+        }
+
+        if (checkItems.AranCombo)
+        {
+            await applyfrom.setCombo(0);
         }
     }
 
@@ -1790,11 +1912,6 @@ public class StatEffect : IBuffSource, ISkillEffect
         return skill && (sourceid == Hunter.SOUL_ARROW || sourceid == Crossbowman.SOUL_ARROW || sourceid == WindArcher.SOUL_ARROW);
     }
 
-    private bool isShadowClaw()
-    {
-        return skill && sourceid == NightLord.SHADOW_STARS;
-    }
-
     private bool isCrash()
     {
         return skill && (sourceid == DragonKnight.POWER_CRASH || sourceid == Crusader.ARMOR_CRASH || sourceid == WhiteKnight.MAGIC_CRASH);
@@ -1871,11 +1988,6 @@ public class StatEffect : IBuffSource, ISkillEffect
     private bool isHyperBody()
     {
         return skill && (sourceid == Spearman.HYPER_BODY || sourceid == GM.HYPER_BODY || sourceid == SuperGM.HYPER_BODY);
-    }
-
-    private bool isComboReset()
-    {
-        return sourceid == Aran.COMBO_BARRIER || sourceid == Aran.COMBO_DRAIN;
     }
 
     /// <summary>
@@ -2059,11 +2171,6 @@ public class StatEffect : IBuffSource, ISkillEffect
     public short getBulletCount()
     {
         return bulletCount;
-    }
-
-    public short getBulletConsume()
-    {
-        return bulletConsume;
     }
 
     public int getMoneyCon()

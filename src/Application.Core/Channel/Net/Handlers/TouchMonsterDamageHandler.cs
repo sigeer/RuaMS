@@ -51,10 +51,12 @@ public class TouchMonsterDamageHandler : AbstractDealDamageHandler
         }
     }
 
+    protected override AttackPacketType AttackType => AttackPacketType.TouchMonster;
+
     protected override async Task HandleAttack(Player chr, AttackInfo attackInfo)
     {
         await chr.BroadcastMap(
-            PacketCreator.BodyAttack(chr, attackInfo.skill, attackInfo.skilllevel, attackInfo.stance, attackInfo.numAttackedAndDamage, attackInfo.targets, attackInfo.speed, attackInfo.direction, attackInfo.display), chr.Id);
+            PacketCreator.BodyAttack(attackInfo), chr.Id);
         await applyAttack(attackInfo, chr);
     }
 }

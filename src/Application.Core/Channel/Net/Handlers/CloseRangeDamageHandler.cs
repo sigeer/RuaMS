@@ -35,10 +35,12 @@ public class CloseRangeDamageHandler : AbstractDealDamageHandler
     {
     }
 
+    protected override AttackPacketType AttackType => AttackPacketType.CloseRange;
+
     protected override async Task HandleAttack(Player chr, AttackInfo attack)
     {
         await chr.BroadcastMap(
-            PacketCreator.closeRangeAttack(chr, attack.skill, attack.skilllevel, attack.stance, attack.numAttackedAndDamage, attack.targets, attack.speed, attack.direction, attack.display),
+            PacketCreator.closeRangeAttack(attack),
             chr.Id);
         int numFinisherOrbs = 0;
         var comboBuff = chr.GetBuffStatValue(BuffStat.COMBO);

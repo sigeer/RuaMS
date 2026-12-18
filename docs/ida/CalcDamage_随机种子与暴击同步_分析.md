@@ -2,7 +2,7 @@
 
 > IDA 数据库：`` `Angel.i64 ``（v83，基址 `0x400000`）
 > 服务端：`src/Application.Core/Tools/PacketCreator.cs`（`getCharInfo`）、
-> `src/Application.Core/Channel/Net/Handlers/AbstractDealDamageHandler.cs`（`canCrit` / `isCrit` 推断）
+> `src/Application.Core/Channel/Net/Handlers/AttackDamageValidator.cs`（`canCrit` / `isCrit` 推断）
 > 关联文档：`docs/ida/CUserRemote_OnAttack_暴击伤害编码_分析与实现.md`、
 > `docs/ida/CUserLocal_攻击包_客户端发包结构_分析.md`
 > 客户端补丁工程：`BeiDou-ijl15`
@@ -327,7 +327,7 @@ jmp 0x952B28                ; 原 call Encode4
 远程（0x955425）与魔法（0x957058）结构相同，只是 `edi` 直接指向 `&target[6+i]`，
 且栈帧上的 outPacket 偏移不同。
 
-**服务端**（`DamageLine.Decode`，由 `parseDamage` 调用）——同时兼容两种客户端：
+**服务端**（`DamageLine.Decode`，由 `AttackPacketDecoder.DecodeTargets` 调用）——同时兼容两种客户端：
 
 ```csharp
 if (rawDamage < 0)   // 补丁客户端：bit31 = 暴击位
@@ -339,7 +339,8 @@ return new DamageLine(false, false, rawDamage);   // 原版客户端：伤害恒
 钳制后才写包），因此负数只可能来自补丁客户端。未带标记时退回
 `canCrit && damage > hitDmgMax` 推断，并在原版客户端下保留 SNIPE 的固定伤害生成。
 
-> `MESO_EXPLOSION`（`parseMesoExplosion`）走独立的发包路径，客户端未打补丁，保持原样。
+> `MESO_EXPLOSION` 走 `AttackPacketDecoder.DecodeMesoExplosionTargets` 独立目标段解码，
+> 并在 `AttackDamageValidator.Validate` 的 Meso 分支只做免疫/上限重写，不参与常规暴击推断与伤害公式。
 
 ---
 
@@ -351,7 +352,9 @@ return new DamageLine(false, false, rawDamage);   // 原版客户端：伤害恒
 2. `0x78E948` 判定的四个技能 ID 在 IDA 伪代码里被渲染成指针，实际数值按
    `cmp ebx, imm` 读取为 `0x111AEE / 0x12A18F / 0x14282B / 0x12A191`，未在游戏内验证。
 3. `PDamage` 的 `a11`（第 9 个参数，0x78E647 处 `cmp arg_24, 3`）在客户端的取值来源未确认。
-4. `sub_95F135`（`Update` 内发 `COutPacket(0x2F)` 的攻击）的触发条件未展开。
+4. `sub_95F135`（`Update` 内发 `COutPacket(0x2F)` 的攻击）已确认由 `CUserLocal::Update`（0x94A144）在
+   0x94B493 / 0x94B51A 调用（BodyPressure 21101003 等）；另一个触发技能 id 未确认，详见
+   `CUserLocal_攻击包_客户端发包结构_分析.md` §9。
 5. Sharp Eyes 的 `x`/`y` 与 `SecondaryStat + 0x5DC` 高/低字节的对应关系按汇编确认，
    但 `x`/`y` 在 WZ 里的字段名未核对填充代码。
 

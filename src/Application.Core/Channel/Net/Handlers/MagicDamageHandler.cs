@@ -34,20 +34,13 @@ public class MagicDamageHandler : AbstractDealDamageHandler
     {
     }
 
-    protected override bool IsMagicAttack => true;
+    protected override AttackPacketType AttackType => AttackPacketType.Magic;
 
     protected override async Task HandleAttack(Player chr, AttackInfo attack)
     {
-
         // if ( v70 == 2121001 || v70 == 2221001 || v70 == 2321001 || v70 == 22121000 || v70 == 22151001 )
         // v53 = CInPacket::Decode4(v3);
-        int charge = (attack.skill == Evan.FIRE_BREATH
-            || attack.skill == Evan.ICE_BREATH
-            || attack.skill == FPArchMage.BIG_BANG
-            || attack.skill == ILArchMage.BIG_BANG
-            || attack.skill == Bishop.BIG_BANG) ? attack.charge : -1;
-
-        var packet = PacketCreator.magicAttack(chr, attack.skill, attack.skilllevel, attack.stance, attack.numAttackedAndDamage, attack.targets, charge, attack.speed, attack.direction, attack.display);
+        var packet = PacketCreator.magicAttack(attack);
 
         await chr.BroadcastMap(packet, chr.Id);
 

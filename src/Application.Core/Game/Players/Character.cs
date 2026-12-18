@@ -2765,17 +2765,16 @@ public partial class Player
     /// <summary>
     /// 使用药品、技能带来的（血条蓝条）变化
     /// </summary>
-    /// <param name="hpchange"></param>
+    /// <param name="hpchange">负数视为 HP 消耗，Zombify 下也不能使 HP 归零</param>
     /// <param name="mpchange"></param>
-    /// <param name="isHpCost">true: 本次 HP 减少为技能消耗，Zombify 下也不能使 HP 归零</param>
     /// <returns>ture: 使用成功，false: 使用失败</returns>
-    public async Task<bool> applyHpMpChange(int hpchange, int mpchange, bool isHpCost = false)
+    public async Task<bool> applyHpMpChange(int hpchange, int mpchange)
     {
         bool zombify = hasDisease(BuffStat.ZOMBIFY);
 
 
         int nextHp = HP + hpchange, nextMp = MP + mpchange;
-        bool cannotApplyHp = hpchange != 0 && nextHp <= 0 && (!zombify || isHpCost);
+        bool cannotApplyHp = hpchange != 0 && nextHp <= 0 && (!zombify || hpchange < 0);
         bool cannotApplyMp = mpchange != 0 && nextMp < 0;
 
         if (cannotApplyHp || cannotApplyMp)
