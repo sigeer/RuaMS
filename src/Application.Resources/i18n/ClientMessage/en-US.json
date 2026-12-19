@@ -397,5 +397,6 @@
   "PartyQuest_CannotStart_Req": "You cannot start this party quest yet, because either your party is not in the range size, some of your party members are not eligible to attempt it or they are not in this map.",
   "PartyQuest_CannotStart_ChannelFull": "Someone is already attempting the PQ. Please wait for them to finish, or find another channel.",
   "Expedition_Banned_Self": "[Expedition] You have been banned from this expedition.",
-  "Expedition_Banned_Notice": "[Expedition] {0} has been banned from the expedition."
+  "Expedition_Banned_Notice": "[Expedition] {0} has been banned from the expedition.",
+  "MysticDoor_CannotUseHere": "You cannot use Mystic Door here."
 }

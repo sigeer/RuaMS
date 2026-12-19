@@ -2,7 +2,7 @@ namespace Application.Core.Game.Gameplay
 {
     public record AttackTarget(short delay, List<AttackDamage> damageLines);
 
-    public record AttackDamage(int Damage, bool IsCrit)
+    public record AttackDamage(int Damage, bool IsCrit, bool HasCritFlag = false)
     {
         /// <summary>
         /// 客户端解析时通过bit31解析判定是否暴击
@@ -10,7 +10,11 @@ namespace Application.Core.Game.Gameplay
         /// <returns></returns>
         public int EncodeCritDamage()
         {
-            return IsCrit ? unchecked(Damage + int.MinValue) : Damage;
+            if (IsCrit)
+            {
+                return unchecked(Damage | int.MinValue);
+            }
+            return Damage;
         }
     }
 }

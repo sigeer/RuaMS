@@ -397,5 +397,6 @@
   "PartyQuest_CannotStart_Req": "你还不能开始这个组队任务，因为你的队伍人数可能不在规定范围内，或者你的一些队员不符合参与条件，又或者他们不在这个地图里。",
   "PartyQuest_CannotStart_ChannelFull": "已经有人在尝试这个组队任务了。请等待他们完成，或者寻找其他频道。",
   "Expedition_Banned_Self": "[远征队] 你已被驱逐出远征队。",
-  "Expedition_Banned_Notice": "[远征队] {0} 已被驱逐出远征队。"
+  "Expedition_Banned_Notice": "[远征队] {0} 已被驱逐出远征队。",
+  "MysticDoor_CannotUseHere": "这里不能使用时空门。"
 }

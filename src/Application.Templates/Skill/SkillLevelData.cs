@@ -58,7 +58,7 @@ namespace Application.Templates.Skill
         [WZPath("~/morph")]
         public int Morph { get; set; }
         [WZPath("~/bulletCount")]
-        public int BulletCount { get; set; } = 1;
+        public int BulletCount { get; set; }
         [WZPath("~/bulletConsume")]
         public int BulletConsume { get; set; }
         [WZPath("~/moneyCon")]
@@ -69,6 +69,8 @@ namespace Application.Templates.Skill
         public int ItemConNo { get; set; }
         [WZPath("~/itemConsume")]
         public int ItemConsume { get; set; }
+        [WZPath("~/mastery")]
+        public int Mastery { get; set; }
 
         [GenerateIgnoreProperty]
         public int HPR { get; set; }

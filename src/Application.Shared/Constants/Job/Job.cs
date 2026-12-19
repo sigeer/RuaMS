@@ -46,7 +46,7 @@ namespace Application.Shared.Constants.Job
 
         public static Job CLERIC = new Job(JobId.CLERIC, "牧师", MAGICIAN);
         public static Job PRIEST = new Job(JobId.PRIEST, "祭司",CLERIC);
-        public static Job BISHOP = new Job(JobId.BISHOP, "主教",BISHOP);
+        public static Job BISHOP = new Job(JobId.BISHOP, "主教", PRIEST);
 
 
         public static Job BOWMAN = new Job(JobId.BOWMAN, "弓箭手", BEGINNER);

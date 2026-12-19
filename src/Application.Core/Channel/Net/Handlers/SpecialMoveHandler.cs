@@ -24,7 +24,7 @@
 using Application.Core.Channel.Net.Packets;
 using Application.Core.Game.Skills;
 using Application.Core.Server;
-using System.Collections;
+using client.autoban;
 using tools;
 
 namespace Application.Core.Channel.Net.Handlers;
@@ -40,24 +40,78 @@ public class SpecialMoveHandler : ChannelHandlerBase
         int skillid = p.readInt();
         int clientSkillLevel = p.ReadSByte();
 
-        Point? pos = null;
+        var effect = chr.GetPlayerSkillEffect(skillid, clientSkillLevel, !chr.isGM());
+        if (effect == null)
+        {
+            await chr.getAutobanManager().AddPoint(AutobanFactory.PACKET_EDIT, $"技能不可用 SkillId={skillid}, SkillLevel={clientSkillLevel}");
+            return;
+        }
 
-        if (!(await chr.SkillUsed(skillid, clientSkillLevel)))
+        if (!chr.CanUseSkill())
         {
             return;
         }
 
-        var skill = SkillFactory.getSkill(skillid);
-        StatEffect effect = skill!.getEffect(clientSkillLevel);
 
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        if (!chr.CheckInnerCooldown(now, effect))
+        {
+            await chr.getAutobanManager().AddPoint(AutobanFactory.FAST_ATTACK, $"无视了内置CD");
+            return;
+        }
+
+        var skill = effect.GetSkill()!;
+
+        // 先完整解析包体，再执行技能效果，避免效果失败时已发包/已修改状态
+        List<(int mobOid, byte success)>? magnetTargets = null;
+        byte magnetDirection = 0;
         if (skillid == Hero.MONSTER_MAGNET || skillid == Paladin.MONSTER_MAGNET || skillid == DarkKnight.MONSTER_MAGNET)
-        { 
+        {
             // Monster Magnet
             int num = p.readInt();
+            // 每个目标占 5 字节（mobOid + success），末尾还有 1 字节方向；同时不能超过技能目标数上限
+            if (num < 0 || num > effect.getMobCount() || (long)num * 5 + 1 > p.available())
+            {
+                await chr.getAutobanManager().AddPoint(AutobanFactory.PACKET_EDIT, $"Monster Magnet 目标数量异常 SkillId={skillid}, Count={num}");
+                return;
+            }
+            magnetTargets = new(num);
             for (int i = 0; i < num; i++)
             {
                 int mobOid = p.readInt();
                 byte success = p.readByte();
+                magnetTargets.Add((mobOid, success));
+            }
+            magnetDirection = p.readByte();   // thanks MedicOP for pointing some 3rd-party related issues with Magnet
+        }
+        else if (skillid == SuperGM.HEAL_PLUS_DISPEL)
+        {
+            p.skip(11);
+        }
+        else if (skillid % 10000000 == 1004)
+        {
+            p.readShort();
+        }
+
+        Point? pos = null;
+        if (p.available() == 5)
+        {
+            pos = new Point(p.readShort(), p.readShort());
+        }
+
+        if (!await effect.applyTo(chr, pos))
+        {
+            await c.SendPacket(PacketCreator.enableActions());
+            return;
+        }
+
+        chr.CommitInnerCooldown(now, effect);
+
+        if (magnetTargets != null)
+        {
+            // Monster Magnet
+            foreach (var (mobOid, success) in magnetTargets)
+            {
                 await chr.BroadcastMap(PacketCreator.catchMonster(mobOid, success), chr.Id);
                 var monster = chr.getMap().getMonsterByOid(mobOid);
                 if (monster != null)
@@ -73,8 +127,7 @@ public class SpecialMoveHandler : ChannelHandlerBase
                     }
                 }
             }
-            byte direction = p.readByte();   // thanks MedicOP for pointing some 3rd-party related issues with Magnet
-            await chr.BroadcastMap(EffectPacket.ForeignSkillEffect(chr.Id, skillid, clientSkillLevel, chr.Level, direction), chr.Id);
+            await chr.BroadcastMap(EffectPacket.ForeignSkillEffect(chr.Id, skillid, clientSkillLevel, chr.Level, magnetDirection), chr.Id);
             await c.SendPacket(PacketCreator.enableActions());
         }
         else if (skillid == Brawler.MP_RECOVERY)
@@ -89,57 +142,9 @@ public class SpecialMoveHandler : ChannelHandlerBase
         }
         else if (skillid == SuperGM.HEAL_PLUS_DISPEL)
         {
-            p.skip(11);
             await chr.BroadcastMap(EffectPacket.ForeignSkillEffect(chr.getId(), skillid, clientSkillLevel, chr.Level), chr.Id);
         }
-        else if (skillid % 10000000 == 1004)
-        {
-            p.readShort();
-        }
-
-        if (p.available() == 5)
-        {
-            pos = new Point(p.readShort(), p.readShort());
-        }
-        if (chr.isAlive())
-        {
-            if (skill.getId() != Priest.MYSTIC_DOOR)
-            {
-                if (skill.getId() % 10000000 != 1005)
-                {
-                    await effect.applyTo(chr, pos);
-                }
-                else
-                {
-                    await effect.applyEchoOfHero(chr);
-                }
-            }
-            else
-            {
-                {
-                    await c.tryacquireClient();
-                    try
-                    {
-                        if (chr.canDoor())
-                        {
-                            await chr.CancelBuff(BuffStat.MysticDoor);
-                            await effect.applyTo(chr, pos);
-                        }
-                        else
-                        {
-                            await chr.Pink("Please wait 5 seconds before casting Mystic Door again.");
-                        }
-                    }
-                    finally
-                    {
-                        c.releaseClient();
-                    }
-                }
-
-                await c.SendPacket(PacketCreator.enableActions());
-            }
-        }
-        else
+        else if (skill.getId() == Priest.MYSTIC_DOOR)
         {
             await c.SendPacket(PacketCreator.enableActions());
         }

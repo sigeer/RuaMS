@@ -26,6 +26,10 @@ namespace Application.Shared.Constants
 
         public static string[] DefaultAllianceRankTitles =  { "Master", "Jr. Master", "Member", "Member", "Member" };
 
+        public const int GlobalSkillInnerCooldown = 150;
+        public const int AttackInnerCooldown = 150;
+        public const int SkillInnerCooldown = 150;
+
         public static int getPlayerBonusDropRate(int slot)
         {
             return (DROP_RATE_GAIN[slot]);

@@ -7,7 +7,7 @@ namespace Application.Core.Channel.Net
         public abstract Task HandlePacket(InPacket p, IChannelClient c);
         public virtual bool ValidateState(IChannelClient c)
         {
-            return c.IsOnlined;
+            return c.Character != null && !c.Character.isBanned();
         }
     }
 }

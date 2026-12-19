@@ -1,8 +1,9 @@
 # 攻击包伤害行的 bit31 = 暴击（CUserRemote::OnAttack）分析与服务端对照
 
 > IDA 数据库：`` `Angel.i64 ``（v83，基址 `0x400000`）
-> 服务端：`src/Application.Core/Channel/Net/Handlers/AbstractDealDamageHandler.cs`、
-> `src/Application.Core/Tools/PacketCreator.cs`
+> 服务端：`src/Application.Core/Channel/Net/Handlers/AttackPacketDecoder.cs`、
+> `src/Application.Core/Channel/Net/Handlers/AttackDamageValidator.cs`（由 `AbstractDealDamageHandler` 调用）、
+> `src/Application.Core/tools/PacketCreator.cs`
 > 关联文档：`docs/ida/CUserLocal_攻击包_客户端发包结构_分析.md`（同一组包的**发送侧**）、
 > `docs/ida/CUserRemote_DecodeForRemote_分析与实现.md`、`docs/ida/CMob_OnStatSet_分析.md`
 
@@ -21,8 +22,8 @@
 | 显示侧 | `CMob::ShowDamage`（**0x6691D3**）把"是否暴击"传给 `CAnimationDisplayer::Effect_HP`（**0x437D0F**）的第 6 参，走独立的数字图与 `+0x1E` 偏移 |
 | `DAMAGE_MONSTER`(246) | 走 `CMob::OnDamaged`（**0x66C6C2**），**负数是治疗**，与攻击包的 bit31 语义冲突 |
 
-**判定：服务端用 `damage + int.MinValue` 表示暴击，语义上是对的，与客户端接收侧完全对应；
-但 `AbstractDealDamageHandler.DecodeDamage` 的还原公式与客户端不一致（少 1），且用加法实现有溢出风险。**
+**判定：服务端用 `DamageLine.Decode` 按 `raw & int.MaxValue` 拆分 bit31（由 `AttackPacketDecoder.DecodeTargets` 调用），语义与客户端一致；
+§3.1 记录旧 `DecodeDamage` 曾少算 1 且用加法有溢出风险，已随解码/校验拆分重构删除。**
 
 ---
 
@@ -194,13 +195,14 @@ CMob::ShowDamage(this, v3, 0, 0, 0, ...);
 **因此：bit31 表示暴击只对 186/187/188/189 攻击包成立；246 包里的负数表示治疗，
 两种语义互斥，不能混用。**
 
-### 2.6 服务端包里的两个固定字节：`0x0A` 与 `0x0`
+### 2.6 服务端包里的两个字段：残影档位 `v61`（原 `0x0A`）与受击动作 `0x0`
 
-服务端 `PacketCreator.addAttackBody` 写了两个**固定值**，客户端把它们当普通字段读走：
+服务端 `PacketCreator.addAttackBody` 原本把 `v61` 和受击动作分别写死为 `0x0A` 与 `0x0`；
+现在 `v61` 由 `AttackMasteryResolver` 按客户端规则解析，受击动作仍固定 `0x0`。客户端把它们当普通字段读走：
 
-#### `0x0A` —— 写死在“技能段”里，客户端当作 afterimage 编号
+#### `0x0A` → `v61` —— “技能段”里的 afterimage 编号
 
-服务端顺序（`PacketCreator.cs:2147`）：`display, direction, stance, speed, 0x0A, projectile`。
+服务端顺序（`PacketCreator.cs` `addAttackBody`）：`display, direction, stance, speed, attack.MasteryTier, projectile`。
 客户端 `CUserRemote::OnAttack` 0x9804D7 按 **1 + 2 + 1 + 1 + 4** 读同一块：
 
 | 服务端 | 客户端 | 去向 |
@@ -208,21 +210,49 @@ CMob::ShowDamage(this, v3, 0, 0, 0, ...);
 | `display` | `Decode1 & 0x20` | 仅本函数内判断技能特效 |
 | `direction` + `stance` | `Decode2`：低 15 bit = stance，bit15 = 标志 | `OnMeleeAttack` 的 `a6`/`a7` |
 | `speed` | `Decode1` | `SetAttackAction` / `ShowSkillEffect` |
-| **`0x0A`** | `Decode1` → `v61` | `OnMeleeAttack(..., a8 = v61)` |
+| **`attack.MasteryTier`** | `Decode1` → `v61` | `OnMeleeAttack` / `OnBodyAttack` 的末尾参数；`OnShootAttack` / `OnMagicAttack` 声明但未使用 |
 | `projectile` | `Decode4` | 远程弹道 |
 
-`v61` 进入 `sub_936F34(&v82, a4, a5, v67, v61)`，该函数把参数与字符串池
-`SP_2431_CHARACTER_AFTERIMAGE_` 拼成 `Character/Afterimage/<n>`：
+`v61` 在 `OnMeleeAttack` / `OnBodyAttack` 进入 `sub_936F34(&v82, a4, a5, v67, v61)`，该函数用
+`CUserRemote/CUserLocal +0x508` 的残影名 BSTR 拼出真实资源路径：
 
 ```c
-StringPool::GetBSTR(Instance, &dword_BF122C, SP_2431_CHARACTER_AFTERIMAGE_);
-_itow(a5, &v11, 10);                 // a5 = 该字节
-sub_413878(&dword_BF122C);           // "Character/Afterimage/" + 数字
+// 无技能专属残影时：
+//   SP_2431_CHARACTER_AFTERIMAGE_ ("Character/Afterimage/")
+//   + *(this+0x508)（武器残影名 BSTR，如 swordOL）
+//   + "/"
+//   + _itow(v61, ..., 10)
+// 有技能专属残影（SKILLENTRY+0x8C 非空）时使用技能残影路径，不再拼 v61。
 ```
 
-即 **`0x0A` = 残影图号 10**，服务端写死，旁观者看到的攻击残影固定取 `Character/Afterimage/10`。
-本地客户端在这一位写的是 `v291`（0/1 布尔），两者本就不是同一语义——服务端只需保证
-字节位置对得上。
+**`v61` 的实际语义已由发包侧证实为“武器精通档位（mastery）”**：
+
+- 客户端本地 `TryDoingMeleeAttack`（0x951045 → 0x95109e）、`TryDoingNormalAttack`（0x957443）
+  和 `TryDoingShootAttack`（0x953d48）在调用 `sub_936F34` 前，都会先调用
+  `sub_764795(CharacterData, weaponItemId, a3, skillId, a5, a6)`，并把返回值原样作为 `v61` 传给
+  `sub_936F34`（`0x95107e push eax` 等）。
+- `sub_764795` 按 `get_weapon_type(weaponItemId)`、职业与 `a3`（近战/普通攻击=0、射击=1）选择
+  对应精通技能，再经 `sub_764AFE` 读取该技能当前等级的 `SKILLLEVELDATA`：
+  - `+292`（加密 int，fuse `+300`）为 WZ `mastery` 字段，即返回值；
+  - `+316`（可选输出参数）为 `x` 字段。
+  - 基础精通技能满级（20 级）`mastery = 10`；`Bow Expert` / `Marksman Boost` /
+    `High Mastery` 等进阶精通的 `mastery` 为 `11..16`；无精通技能或受限技能为 `0`。
+  - 返回值与 `Character.wz/Afterimage/*.img` 下的数字目录一一对应（基础武器 `0..10`，
+    `bow`/`poleArm` 等 `0..16`），因此路径实际是
+    `Character/Afterimage/<武器残影名>/<mastery>`。
+- 旧服务端固定写 `0x0A`（十进制 10），恰好等于基础精通满级的 `mastery` 值，因此大多数
+  二转满精通角色显示正常；但它不是对所有武器/技能都成立的残影编号（未学精通、进阶精通
+  11..16、Aran/Beholder 等特殊组合会不一致）。`OnShootAttack` / `OnMagicAttack` 不使用
+  `v61`，所以该字节只影响 Melee/BodyAttack 的旁观者残影显示，不影响协议对齐。
+
+**服务端实现**：`SkillLevelData` 已添加 `[WZPath("~/mastery")] int Mastery`，
+`AttackMasteryResolver.Resolve(player, skillId, isShoot)` 复刻 `sub_764795`/`sub_764AFE`
+（武器类型、职业、技能白名单、精通技能优先级逐项对应；详细分支表见
+`CUserLocal_攻击包_客户端发包结构_分析.md` §7），读取 `player.getSkillLevel(技能)` 对应的
+`SkillTemplate.LevelData[level - 1].Mastery`；`AttackInfo` 在构造与 `SetSkill` 时计算
+`MasteryTier`，`PacketCreator.addAttackBody` 写入 `p.writeByte(attack.MasteryTier)`。
+`TouchMonster` 发包侧未调用 `sub_764795`，服务端按近战 `isShoot=false` 计算；
+`OnShootAttack`/`OnMagicAttack` 不消费 `v61`，服务端仍按当前攻击类型写入解析值。
 
 #### `0x0` —— 目标段 oid 之后那个字节，客户端当作“受击动作”
 
@@ -246,7 +276,8 @@ sub_413878(&dword_BF122C);           // "Character/Afterimage/" + 数字
 ## 3. 与服务端实现的对照
 
 > **2026-11-02 修订**：服务端已重构为「解析期只保留语义、发包期才编码」：
-> `AttackDamage(int Damage, bool IsCrit)` 取代了"用负数承载暴击"的旧做法。
+> `AttackDamage(int Damage, bool IsCrit, bool HasCritFlag = false)` 取代了"用负数承载暴击"的旧做法；
+> `HasCritFlag` 记录客户端是否真的在 bit31 置位，供 `AttackDamageValidator` 区分补丁客户端（真值）与原版客户端（按数值推断）。
 > §3.1–§3.3 记录重构前的问题与最终方案。
 
 ### 3.1 重构前：用"负数"承载暴击，语义泄漏到整个链路
@@ -274,10 +305,10 @@ if (ret.skill == Marksman.SNIPE || (canCrit && damage > hitDmgMax))
 
 ### 3.2 重构后：语义与编码分离
 
-- `AttackTarget.damageLines` 改为 `List<AttackDamage>`，`AttackDamage` = `(int Damage, bool IsCrit)`；
+- `AttackTarget.damageLines` 改为 `List<AttackDamage>`，`AttackDamage` = `(int Damage, bool IsCrit, bool HasCritFlag = false)`；
 - 解析期只置 `isCrit = true`，数值保持客户端显示值，**零还原公式**；
 - 只有在 `PacketCreator.addAttackBody` 写包时调用一次
-  `AttackInfo.EncodeCritDamage` → `IsCrit ? unchecked(Damage + int.MinValue) : Damage`。
+  `AttackDamage.EncodeCritDamage` → `IsCrit ? unchecked(Damage + int.MinValue) : Damage`。
 
 这样与服务端实际处理的数据包结构一致（客户端本身就是"伤害 + 暴击"两个独立字段，见 §2.3），
 并且 `DecodeDamage`、PickPocket 里的重复公式、SACRIFICE 的负数泄漏一并消失。
@@ -300,7 +331,7 @@ if (ret.skill == Marksman.SNIPE || (canCrit && damage > hitDmgMax))
 > **2026-11-04 更新**：已通过客户端补丁
 > （`Client::EnableCritFlagInAttackPacket`）
 > 在发包前把 `target[21+i]` OR 进伤害值的 bit31，服务端相应改为拆位解码
-> （`AbstractDealDamageHandler.parseDamage`）。现在暴击是**客户端给出的真值**，
+> （`AttackPacketDecoder.DecodeTargets` → `AttackDamageValidator.Validate`）。现在暴击是**客户端给出的真值**，
 > 不再需要任何推断。
 
 #### SNIPE（3221007）的真实行为
@@ -335,8 +366,8 @@ if ( a3 != 1121001 && a3 != 1221001 && a3 != 1321001 )
 
 ### 3.5 `damageLines` 的语义
 
-`attack.targets[...].damageLines` 现在是 `AttackDamage(Damage, IsCrit)`，**数值永远是客户端
-显示的非负值**，暴击是独立布尔位。所有拿它做算术的地方都不再需要解码：
+`attack.targets[...].damageLines` 现在是 `AttackDamage(Damage, IsCrit, HasCritFlag)`，**数值永远是客户端
+显示的非负值**，暴击是独立布尔位；`HasCritFlag` 仅表示客户端确实发来了 bit31 标记。所有拿它做算术的地方都不再需要解码：
 
 - `applyAttack` 的 `totDamage` / 吸血 / PickPocket / 连击统计 — 直接用 `Damage`；
 - `CloseRangeDamageHandler`（SACRIFICE 反噬）— 直接用 `Damage`；
@@ -351,7 +382,7 @@ bit31**，因为 `DAMAGE_MONSTER` 的负数是治疗（见 §2.5）。
 
 1. **"用 `damage + int.MinValue` 表示暴击"是正确的**，并且是 v83 客户端唯一能识别的
    暴击传递方式：`CUserRemote::OnAttack` 对每条伤害行做 `>>31` / `& 0x7FFFFFFF` 拆分。
-2. 该编码**只应在发包时施加**。服务端内存里保留 `(Damage, IsCrit)` 两个字段，
+2. 该编码**只应在发包时施加**。服务端内存里保留 `(Damage, IsCrit, HasCritFlag)` 三个字段，
    不要在解析期把标记揉进数值——否则下游每个消费者都要重复一遍解码（旧实现即如此，
    且 `+ int.MaxValue` 的还原公式比客户端少 1）。
 3. 该标记只影响**旁观者**看到的暴击数字，不参与任何伤害结算。

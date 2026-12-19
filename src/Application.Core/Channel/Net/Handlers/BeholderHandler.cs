@@ -71,10 +71,20 @@ public class BeholderHandler : ChannelHandlerBase
         if (skillEffect == null)
             return;
 
-        if (!await c.OnlinedCharacter.InnerCooldownCheck(skillEffect))
+        if (!summon.CanUseSkill())
             return;
 
-        await skillEffect.applyTo(c.OnlinedCharacter);
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        if (!summon.CheckInnerCooldown(now, skillEffect))
+        {
+            await c.OnlinedCharacter.getAutobanManager().AddPoint(AutobanFactory.FAST_ATTACK, $"Summon 无视内置CD");
+            return;
+        }
+
+        if (!await skillEffect.applyTo(c.OnlinedCharacter))
+            return;
+
+        summon.CommitInnerCooldown(now, skillEffect);
         // COutPacket::Encode1(&v19, (v13 << 7) | 6);
         // COutPacket::Encode1(&v44, 11 & 0x7F | (v32 << 7));
         sbyte stance = p.ReadSByte();

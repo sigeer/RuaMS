@@ -14,6 +14,12 @@ namespace Application.Templates.Skill
 
         [WZPath("elemAttr")]
         public string? ElemAttr { get; set; }
+        /// <summary>
+        /// 客户端 Skill.wz 顶层 <c>weapon</c> 节点：使用该技能需要/允许的武器类型（与 ItemId.GetWeaponType 一致），
+        /// 0 表示不限制。
+        /// </summary>
+        [WZPath("weapon")]
+        public int Weapon { get; set; }
         [WZPath("masterLevel")]
         public int MasterLevel { get; set; }
         public int SkillType { get; set; } = -1;

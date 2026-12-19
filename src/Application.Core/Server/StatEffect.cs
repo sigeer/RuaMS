@@ -22,6 +22,7 @@
 
 
 using Application.Core.Channel.Net.Packets;
+using Application.Core.Game.Gameplay;
 using Application.Core.Game.Items;
 using Application.Core.Game.Life;
 using Application.Core.Game.Life.Monsters.TemporaryStat;
@@ -34,11 +35,14 @@ using Application.Core.scripting.Events.Instances;
 using Application.Core.Server.life;
 using Application.Core.Server.maps;
 using Application.Core.Server.partyquest;
+using Application.Resources.Messages;
 using Application.Shared.Battle.Skills;
 using Application.Shared.MapObjects.Summons;
 using Application.Templates.Item.Consume;
 using Application.Templates.Skill;
 using Application.Templates.StatEffectProps;
+using client.autoban;
+using client.inventory;
 using client.inventory.manipulator;
 using System.Collections.Immutable;
 using tools;
@@ -51,7 +55,7 @@ namespace Application.Core.Server;
  * @author Frz
  * @author Ronan
  */
-public class StatEffect : IBuffSource
+public class StatEffect : IBuffSource, ISkillEffect
 {
     private short watk, matk, wdef, mdef;
     private short hp, mp;
@@ -68,6 +72,7 @@ public class StatEffect : IBuffSource
     /// 当前Effect能够加成的buff。理论上不能存在多个相同BuffStat
     /// </summary>
     public ImmutableDictionary<BuffStat, int> Statups { get; }
+    public bool IsBuff { get; private set; }
 
     public ImmutableDictionary<MonsterStatus, int> MonsterStatuses { get; }
     private int x, y, mobCount = 1, moneyCon, cooldown;
@@ -75,10 +80,11 @@ public class StatEffect : IBuffSource
     private int itemCon, itemConNo;
     private int damage = 100, attackCount = 1, fixdamage = -1;
     private Point? lt, rb;
-    private short bulletCount = 1, bulletConsume;
+    private short bulletCount;
 
     public int SkillLevel { get; set; }
-    public int InnerCooldown { get; } = SkillFactory.SkillInnerCooldown;
+    public int SkillId => getBuffSourceId();
+    public int InnerCooldown { get; } = GameConstants.SkillInnerCooldown;
 
     /// <summary>
     /// 对技能而言，来自技能的各等级属性
@@ -162,6 +168,7 @@ public class StatEffect : IBuffSource
             duration = template.Time > 0 ? template.Time : -1;
             overTime = duration > -1;
         }
+        IsBuff = overTime;
 
         if (template is IStatEffectHeal heal)
         {
@@ -324,8 +331,8 @@ public class StatEffect : IBuffSource
             if (YamlConfig.config.server.USE_MAXRANGE_ECHO_OF_HERO
                 && (sourceid == Beginner.ECHO_OF_HERO || sourceid == Noblesse.ECHO_OF_HERO || sourceid == Legend.ECHO_OF_HERO || sourceid == Evan.ECHO_OF_HERO))
             {
-                lt = new Point(int.MinValue, int.MinValue);
-                rb = new Point(int.MaxValue, int.MaxValue);
+                lt = new Point(int.MinValue / 2, int.MinValue / 2);
+                rb = new Point(int.MaxValue / 2, int.MaxValue / 2);
             }
 
             x = skillData.X;
@@ -340,7 +347,6 @@ public class StatEffect : IBuffSource
             damage = skillData.Damage;
             fixdamage = skillData.FixDamage;
             attackCount = skillData.AttackCount;
-            bulletConsume = (short)skillData.BulletConsume;
             bulletCount = (short)skillData.BulletCount;
             mobCount = skillData.MobCount;
             prop = skillData.Prop;
@@ -787,66 +793,335 @@ public class StatEffect : IBuffSource
         }
     }
 
-    public async Task<bool> applyEchoOfHero(Player applyfrom)
-    {
-        var mapPlayers = applyfrom.getMap().getAllPlayers();
-
-        bool hwResult = await applyTo(applyfrom);
-        foreach (Player chr in mapPlayers)
-        {
-            if (chr == applyfrom)
-                continue;
-            // Echo of Hero not buffing players in the map detected thanks to Masterrulax
-            await applyTo(applyfrom, chr, false, null, false, 1);
-        }
-
-        return hwResult;
-    }
-
     public async Task<bool> applyTo(Player chr, bool useMaxRange = false)
     {
-        return await applyTo(chr, chr, true, null, useMaxRange, 1);
+        return await ApplySkill(chr, null, useMaxRange, null);
     }
 
     public async Task<bool> applyTo(Player chr, Point? pos)
     {
-        return await applyTo(chr, chr, true, pos, false, 1);
+        return await ApplySkill(chr, pos, false);
     }
 
-    // primary: the player caster of the buff
-    private async Task<bool> applyTo(Player applyfrom, Player applyto, bool primary, Point? pos, bool useMaxRange, int affectedPlayers)
+    public async Task<bool> applyTo(Player chr, AttackInfo? attackInfo)
+    {
+        return await ApplySkill(chr, attackInfo?.position, false, attackInfo);
+    }
+
+    /// <summary>
+    /// 释放技能/使用物品
+    /// <para>1. 校验施法者是否能够释放；2. 计算能够享受效果的玩家（包含施法者）；3. 对列表释放效果；4. 对施法者扣除消耗</para>
+    /// </summary>
+    private async Task<bool> ApplySkill(Player applyfrom, Point? pos, bool useMaxRange, AttackInfo? attackInfo = null)
     {
         if (skill && (sourceid == GM.HIDE || sourceid == SuperGM.HIDE))
         {
-            await applyto.toggleHide(false);
+            await applyfrom.toggleHide(false);
             return true;
         }
 
-        if (primary && isHeal())
+        // 1. 校验施法者是否能够释放这个技能
+
+
+        var checkResult = await CanApply(applyfrom, attackInfo);
+        if (checkResult == null)
         {
-            affectedPlayers = await applyBuff(applyfrom, useMaxRange);
+            return false;
         }
 
-        int hpchange = calcHPChange(applyfrom, primary, affectedPlayers);
-        int mpchange = calcMPChange(applyfrom, primary);
-        if (primary)
+        // 2. 计算能够享受效果的玩家列表（包含施法者）
+        List<Player> affectedPlayers = GetAffectedPlayers(applyfrom, useMaxRange);
+
+        // 3. 对列表释放效果
+        foreach (Player applyto in affectedPlayers)
         {
-            if (itemConNo != 0)
+            bool isCaster = applyto == applyfrom;
+            if (!await ApplyEffect(applyfrom, applyto, isCaster, isCaster ? pos : null, affectedPlayers.Count))
             {
-                if (!applyto.getAbstractPlayerInteraction().hasItem(itemCon, itemConNo))
+                if (isCaster)
                 {
-                    await applyto.SendPacket(PacketCreator.enableActions());
                     return false;
                 }
-                await InventoryManipulator.removeById(applyto.Client, ItemConstants.getInventoryType(itemCon), itemCon, itemConNo, false, true);
+                continue;
+            }
+
+            if (!isCaster)
+            {
+                await applyto.SendPacket(EffectPacket.SkillAffect(sourceid, SkillLevel));
+                await applyto.BroadcastMap(EffectPacket.ForeignSkillAffect(applyto.getId(), sourceid, SkillLevel), applyto.Id);
             }
         }
-        else
+
+        if (isMonsterBuff())
         {
-            if (isResurrection())
+            await applyMonsterBuff(applyfrom);
+        }
+
+        // 4. 对施法者扣除消耗
+        await ApplyCasterCost(applyfrom, checkResult);
+
+        return true;
+    }
+    public class CheckItems()
+    {
+        public int HpCost;
+        public int MpCost;
+        public Item? BulletItem;
+        public int BulletCount;
+        public int ItemConsume;
+        public int MesoCost;
+        public bool AranCombo;
+    }
+    /// <summary>
+    /// 校验施法者是否能够释放这个技能
+    /// </summary>
+    private async Task<CheckItems?> CanApply(Player applyfrom, AttackInfo? attackInfo = null)
+    {
+
+        var checkingItems = new CheckItems();
+        if (isMagicDoor())
+        {
+            if (!applyfrom.canDoor())
             {
-                hpchange = applyto.ActualMaxHP;
-                await applyto.broadcastStance(applyto.isFacingLeft() ? 5 : 4);
+                await applyfrom.Pink("Please wait 5 seconds before casting Mystic Door again.");
+                return null;
+            }
+
+            if (FieldLimit.DOOR.check(applyfrom.getMap().getFieldLimit()))
+            {
+                await applyfrom.Pink(ClientMessage.MysticDoor_CannotUseHere);
+                return null;
+            }
+        }
+
+        if (itemConNo != 0 && applyfrom.countItem(itemCon) < itemConNo)
+        {
+            await applyfrom.SendPacket(PacketCreator.enableActions());
+            return null;
+        }
+
+        // WZ 技能顶层 weapon 声明了武器类型（45/46/47/49）时，要求施法者当前装备的武器类型一致
+        if (SourceTemplate is SkillTemplate { Weapon: > 0 } weaponSkillTemplate)
+        {
+            int equippedWeaponType = ItemId.GetWeaponType(
+                applyfrom.getInventory(InventoryType.EQUIPPED).getItem(EquipSlot.Weapon)?.getItemId() ?? 0);
+            if (equippedWeaponType != weaponSkillTemplate.Weapon)
+            {
+                return null;
+            }
+        }
+
+        if (EffectTemplate is SkillLevelData skillLevelData)
+        {
+            if (skillLevelData.ItemConsume > 0)
+            {
+                if (applyfrom.countItem(skillLevelData.ItemConsume) <= 0)
+                {
+                    return null;
+                }
+                checkingItems.ItemConsume = skillLevelData.ItemConsume;
+            }
+
+            int bulletCount = 0;
+            if (skillLevelData.BulletCount > 0 || skillLevelData.BulletConsume > 0)
+            {
+                bool soulArrow = applyfrom.HasBuff(BuffStat.SOULARROW);
+                bool shadowClaw = applyfrom.HasBuff(BuffStat.SHADOW_CLAW);
+
+                bulletCount += skillLevelData.BulletCount;
+                bulletCount += skillLevelData.BulletConsume;
+
+                // 客户端 GetProperBulletPosition (0x949B5D)：SOULARROW / SHADOW_CLAW 跳过消耗校验并需要 1 发；
+                // SHADOWPARTNER 时 v45 *= 2。IsBuff 的技能（当前只有 4121006 暗器伤人）走客户端 sub_949F5C：
+                // 只要求同一 itemId 的 207xxxx 飞镖总持有量 >= bulletConsume，不乘 SHADOWPARTNER，也不受 SOULARROW / SHADOW_CLAW 影响。
+                if (!IsBuff && (soulArrow || shadowClaw))
+                {
+                    bulletCount = 0;
+                }
+
+                if (bulletCount > 0 && !IsBuff && applyfrom.HasBuff(BuffStat.SHADOWPARTNER))
+                {
+                    bulletCount *= 2;
+                }
+            }
+
+            if (bulletCount > 0)
+            {
+                var mainBullet = attackInfo?.RangedInfo != null
+                    ? attackInfo.RangedInfo.GetBulletItem(bulletCount)
+                    : applyfrom.GetProperBulletItem(bulletCount);
+                if (mainBullet == null)
+                {
+                    return null;
+                }
+                checkingItems.BulletItem = mainBullet;
+                checkingItems.BulletCount = bulletCount;
+            }
+
+            int money = skillLevelData.MoneyCon;
+            if (money != 0)
+            {
+                int moneyMod = money / 2;
+                money += Randomizer.nextInt(moneyMod);
+                if (money > applyfrom.getMeso())
+                {
+                    return null;
+                }
+
+                checkingItems.MesoCost = money;
+            }
+
+            if (getSourceId() == Aran.COMBO_SMASH || getSourceId() == Aran.COMBO_DRAIN)
+            {
+                if (applyfrom.getCombo() < 30)
+                {
+                    return null;
+                }
+                checkingItems.AranCombo = true;
+            }
+            if (getSourceId() == Aran.COMBO_FENRIR)
+            {
+                if (applyfrom.getCombo() < 100)
+                {
+                    return null;
+                }
+                checkingItems.AranCombo = true;
+            }
+            if (getSourceId() == Aran.COMBO_TEMPEST || getSourceId() == Aran.COMBO_BARRIER)
+            {
+                if (applyfrom.getCombo() < 200)
+                {
+                    return null;
+                }
+                checkingItems.AranCombo = true;
+            }
+        }
+
+        // 武陵道场特殊技能能量检测
+        if (MapId.isDojo(applyfrom.MapModel.Id) && IsDojoEnergySkill() && applyfrom.getDojoEnergy() < 10000)
+        {
+            await applyfrom.SendPacket(PacketCreator.enableActions());
+            return null;
+        }
+
+        // 技能/物品是否处于CD
+        if (getCooldown() > 0 && applyfrom.skillIsCooling(getBuffSourceId()))
+        {
+            await applyfrom.getAutobanManager().AddPoint(AutobanFactory.FAST_ATTACK, $"技能处于CD SkillId={getBuffSourceId()}");
+            await applyfrom.SendPacket(PacketCreator.enableActions());
+            return null;
+        }
+
+        int mpCost = CalcMpCost(applyfrom);
+        if (mpCost > 0)
+        {
+            // MP 不足时任何玩家（包括 GM）都不能释放
+            if (applyfrom.MP - mpCost < 0)
+            {
+                await applyfrom.SendPacket(PacketCreator.enableActions());
+                return null;
+            }
+            checkingItems.MpCost = mpCost;
+        }
+
+        int hpCost = CalcHpCost(applyfrom);
+        // HP 不足（GM 由 applyHpMpChange 保底为 1）
+        if (!applyfrom.isGM() && hpCost > 0 && applyfrom.HP - hpCost <= 0)
+        {
+            await applyfrom.SendPacket(PacketCreator.enableActions());
+            return null;
+        }
+        checkingItems.HpCost = hpCost;
+
+        return checkingItems;
+    }
+
+    /// <summary>
+    /// 计算能够享受效果的玩家列表（包含施法者）
+    /// </summary>
+    private List<Player> GetAffectedPlayers(Player applyfrom, bool useMaxRange)
+    {
+        // 一般是组队BUFF，队伍最多6人
+        List<Player> affectedPlayers = new(6) { applyfrom };
+
+        if (isPartyBuff() && (applyfrom.Party > 0 || isGmBuff()))
+        {
+            Rectangle bounds = calculateBoundingBox(applyfrom.getPosition(), applyfrom.isFacingLeft());
+
+            List<Player> affecteds =
+                (useMaxRange ? applyfrom.getMap().getAllPlayers() : applyfrom.getMap().getMapObjectsInBox(bounds, [MapObjectType.PLAYER]).OfType<Player>().ToList());
+
+            foreach (Player affected in affecteds)
+            {
+                if (affected != applyfrom && (isGmBuff() || applyfrom.getPartyId() == affected.getPartyId()))
+                {
+                    if (isResurrection() ^ affected.isAlive())
+                    {
+                        affectedPlayers.Add(affected);
+                    }
+                }
+            }
+        }
+
+        return affectedPlayers;
+    }
+
+    /// <summary>
+    /// 对单个目标释放效果
+    /// </summary>
+    private async Task<bool> ApplyEffect(Player applyfrom, Player applyto, bool isCaster, Point? pos, int affectedPlayers)
+    {
+        int hpRecovery = CalcHpRecovery(applyfrom, isCaster, affectedPlayers);
+        int mpRecovery = CalcMpRecovery(applyfrom, isCaster);
+
+        if (!isCaster && isResurrection())
+        {
+            hpRecovery = applyto.ActualMaxHP;
+            await applyto.broadcastStance(applyto.isFacingLeft() ? 5 : 4);
+        }
+
+        if (hpRecovery != 0 || mpRecovery != 0)
+        {
+            if (!await applyto.applyHpMpChange(hpRecovery, mpRecovery))
+            {
+                await applyto.SendPacket(PacketCreator.enableActions());
+                return false;
+            }
+        }
+
+        if (isCaster && isMagicDoor())
+        {
+            // 先取消旧门 buff，避免新 buff 注册时旧 buff 的 OnUnmounted 按 ownerId 移除刚创建的新门
+            await applyto.CancelBuff(BuffStat.MysticDoor);
+
+            // Magic Door
+            int y = applyto.getFh();
+            if (y == 0)
+            {
+                y = applyto.getMap().getGroundBelow(applyto.getPosition()).Y;    // thanks Lame for pointing out unusual cases of doors sending players on ground below
+            }
+            Point doorPosition = new Point(applyto.getPosition().X, y);
+
+            var (createDoorCode, door) = await Door.TryCreateDoor(applyto, doorPosition);
+            if (createDoorCode == 0 && door != null)
+            {
+                applyto.applyPartyDoor(door);
+
+                await door.getTarget().spawnDoor(door.getAreaDoor());
+                await door.getTown().spawnDoor(door.getTownDoor());
+            }
+            else
+            {
+                if (createDoorCode == -2)
+                {
+                    await applyto.Pink("Mystic Door cannot be cast on a slope, try elsewhere.");
+                }
+                else if (createDoorCode == -1)
+                {
+                    await applyto.Pink("There are no door portals available for the town at this moment. Try again later.");
+                }
+
+                return false;
             }
         }
 
@@ -858,26 +1133,13 @@ public class StatEffect : IBuffSource
         {
             await applyto.purgeDebuffs();
         }
-        else if (isComboReset())
-        {
-            await applyto.setCombo(0);
-        }
-        /*if (applyfrom.getMp() < getMpCon()) {
-         AutobanFactory.MPCON.addPoint(applyfrom.getAutobanManager(), "mpCon hack for skill:" + sourceid + "; Player MP: " + applyto.getMp() + " MP Needed: " + getMpCon());
-         } */
-
-        if (!await applyto.applyHpMpChange(hpCon, hpchange, mpchange))
-        {
-            await applyto.SendPacket(PacketCreator.enableActions());
-            return false;
-        }
 
         if (EffectTemplate is IStatEffectExpInc expInc && expInc.ExpInc > 0)
         {
             await applyto.gainExp(expInc.ExpInc);
         }
 
-        if (EffectTemplate is TownScrollItemTemplate townScroll)
+        if (isCaster && EffectTemplate is TownScrollItemTemplate townScroll)
         {
             if (townScroll.MoveTo != applyto.getMapId())
             {
@@ -910,45 +1172,18 @@ public class StatEffect : IBuffSource
                 return false;
             }
         }
-        if (isShadowClaw())
-        {
-            short projectileConsume = this.getBulletConsume();  // noticed by shavit
-            var projectile = applyto.GetProperBulletItem(projectileConsume);
-            if (projectile == null)
-            {
-                return false;
-            }
-            else
-            {
-                await InventoryManipulator.removeFromSlot(applyto.Client, InventoryType.USE, projectile.getPosition(), projectileConsume, false, true);
 
-                await InventoryManipulator.RechargeBalanceFury(applyto, projectile);
-            }
-        }
         SkillSummonData? summonData = SourceTemplate is SkillTemplate skillTemplate ? skillTemplate.SummonNode : null;
 
         if (overTime || isCygnusFA() || summonData != null)
         {
-            if (summonData != null && pos != null)
+            if (isCaster && summonData != null && pos != null)
             {
                 await applyto.CancelBuff(SummonMovementTypeExtensions.GetSummonMovementType(summonData) == SummonMovementType.STATIONARY ? BuffStat.PUPPET : BuffStat.SUMMON);
                 await applyto.SendPacket(PacketCreator.enableActions());
             }
 
-            await applyBuffEffect(applyfrom, applyto, primary);
-        }
-
-        if (primary)
-        {
-            if (overTime)
-            {
-                await applyBuff(applyfrom, useMaxRange);
-            }
-
-            if (isMonsterBuff())
-            {
-                await applyMonsterBuff(applyfrom);
-            }
+            await applyBuffEffect(applyfrom, applyto, isCaster);
         }
 
         if (EffectTemplate is MonsterCardItemTemplate monsterCardItem)
@@ -1024,52 +1259,22 @@ public class StatEffect : IBuffSource
             applyto.MountModel.setTiredness(applyto.MountModel.getTiredness() + mountFatigue.IncFatigue);
         }
 
-        if (summonData != null && pos != null)
+        if (isCaster && summonData != null && pos != null)
         {
             Summon tosummon = new Summon(applyfrom, this, pos.Value);
             await applyfrom.getMap().spawnSummon(tosummon);
             applyfrom.addSummon(sourceid, tosummon);
             tosummon.addHP(x);
         }
-        if (isMagicDoor() && !FieldLimit.DOOR.check(applyto.getMap().getFieldLimit()))
+
+        if (isMist())
         {
-            // Magic Door
-            int y = applyto.getFh();
-            if (y == 0)
+            if (isCaster)
             {
-                y = applyto.getMap().getGroundBelow(applyto.getPosition()).Y;    // thanks Lame for pointing out unusual cases of doors sending players on ground below
+                Rectangle bounds = calculateBoundingBox(sourceid == NightWalker.POISON_BOMB ? pos!.Value : applyfrom.getPosition(), applyfrom.isFacingLeft());
+                var mist = new PlayerMist(bounds, applyfrom, this);
+                await applyfrom.getMap().spawnMist(mist, getDuration(), mist.isPoisonMist(), false, mist.isRecoveryMist());
             }
-            Point doorPosition = new Point(applyto.getPosition().X, y);
-
-            var (createDoorCode, door) = await Door.TryCreateDoor(applyto, doorPosition);
-            if (createDoorCode == 0 && door != null)
-            {
-                applyto.applyPartyDoor(door);
-
-                await door.getTarget().spawnDoor(door.getAreaDoor());
-                await door.getTown().spawnDoor(door.getTownDoor());
-            }
-            else
-            {
-                await applyto.GainItem(ItemId.MAGIC_ROCK, 1);
-
-                if (createDoorCode == -2)
-                {
-                    await applyto.Pink("Mystic Door cannot be cast on a slope, try elsewhere.");
-                }
-                else if (createDoorCode == -1)
-                {
-                    await applyto.Pink("There are no door portals available for the town at this moment. Try again later.");
-                }
-
-                await applyto.CancelBuff(BuffStat.MysticDoor);  // cancel door buff
-            }
-        }
-        else if (isMist())
-        {
-            Rectangle bounds = calculateBoundingBox(sourceid == NightWalker.POISON_BOMB ? pos.Value : applyfrom.getPosition(), applyfrom.isFacingLeft());
-            var mist = new PlayerMist(bounds, applyfrom, this);
-            await applyfrom.getMap().spawnMist(mist, getDuration(), mist.isPoisonMist(), false, mist.isRecoveryMist());
         }
         else if (isTimeLeap())
         {
@@ -1077,9 +1282,9 @@ public class StatEffect : IBuffSource
         }
         else if (cureDebuffs.Count > 0)
         {
-            await applyfrom.DispelDebuffs(cureDebuffs);
+            await applyto.DispelDebuffs(cureDebuffs);
         }
-        else if (EffectTemplate is IItemStatEffectMobSkill mobSkillEffect && mobSkillEffect.MobSkill != null)
+        else if (isCaster && EffectTemplate is IItemStatEffectMobSkill mobSkillEffect && mobSkillEffect.MobSkill != null)
         {
             MobSkillType mobSkillType = MobSkillTypeUtils.from(mobSkillEffect.MobSkill.MobSkill);
             MobSkill ms = MobSkillFactory.getMobSkillOrThrow(mobSkillType, mobSkillEffect.MobSkill.Level);
@@ -1100,43 +1305,69 @@ public class StatEffect : IBuffSource
                 await applyto.giveDebuff(dis, ms);
             }
         }
+
         return true;
     }
 
-    private async Task<int> applyBuff(Player applyfrom, bool useMaxRange)
+    /// <summary>
+    /// 对施法者扣除消耗（HP/MP、冷却、物品等）
+    /// </summary>
+    private async Task ApplyCasterCost(Player applyfrom, CheckItems checkItems)
     {
-        int affectedc = 1;
-
-        if (isPartyBuff() && (applyfrom.Party > 0 || isGmBuff()))
+        if (checkItems.HpCost != 0 || checkItems.MpCost != 0)
         {
-            Rectangle bounds = (!useMaxRange)
-                ? calculateBoundingBox(applyfrom.getPosition(), applyfrom.isFacingLeft())
-                : new Rectangle(int.MinValue / 2, int.MinValue / 2, int.MaxValue, int.MaxValue);
+            await applyfrom.applyHpMpChange(-checkItems.HpCost, -checkItems.MpCost);
+        }
 
-            List<IMapObject> affecteds = applyfrom.getMap().getMapObjectsInBox(bounds, [MapObjectType.PLAYER]);
-            List<Player> affectedp = new(affecteds.Count);
-            foreach (var affectedmo in affecteds)
+        var cooldownTime = getCooldown();
+        // 武装 是在被破坏后进入CD
+        if (cooldownTime > 0 && getBuffSourceId() != Corsair.BATTLE_SHIP)
+        {
+            if (isHerosWill(getBuffSourceId()) && YamlConfig.config.server.USE_FAST_REUSE_HERO_WILL)
             {
-                Player affected = (Player)affectedmo;
-                if (affected != applyfrom && (isGmBuff() || (applyfrom.getPartyId() == affected.getPartyId())))
-                {
-                    if (isResurrection() ^ affected.isAlive())
-                    {
-                        affectedp.Add(affected);
-                    }
-                }
+                cooldownTime /= 60;
             }
 
-            affectedc += affectedp.Count;   // used for heal
-            foreach (Player affected in affectedp)
+            await applyfrom.SendPacket(PacketCreator.skillCooldown(getBuffSourceId(), cooldownTime));
+            applyfrom.addCooldown(getBuffSourceId(), applyfrom.Client.CurrentServer.Node.getCurrentTime(), 1000 * cooldownTime);
+        }
+
+        // 武陵道场 特殊技能重置能量条
+        if (MapId.isDojo(applyfrom.MapModel.Id))
+        {
+            if (IsDojoEnergySkill())
             {
-                await applyTo(applyfrom, affected, false, null, useMaxRange, affectedc);
-                await affected.SendPacket(EffectPacket.SkillAffect(sourceid, SkillLevel));
-                await affected.BroadcastMap(EffectPacket.ForeignSkillAffect(affected.getId(), sourceid, SkillLevel), affected.Id);
+                applyfrom.setDojoEnergy(0);
+                await applyfrom.Pink("As you used the secret skill, your energy bar has been reset.");
+                await applyfrom.SendPacket(PacketCreator.getEnergy(SessionValues.Energy, applyfrom.getDojoEnergy()));
             }
         }
 
-        return affectedc;
+        if (itemCon != 0)
+        {
+            await InventoryManipulator.removeById(applyfrom.Client, ItemConstants.getInventoryType(itemCon), itemCon, itemConNo, false, true);
+        }
+
+        if (checkItems.BulletItem != null && checkItems.BulletCount > 0)
+        {
+            await InventoryManipulator.removeFromSlot(applyfrom.Client, InventoryType.USE, checkItems.BulletItem.getPosition(), (short)checkItems.BulletCount, false, true);
+            await InventoryManipulator.RechargeBalanceFury(applyfrom, checkItems.BulletItem);
+        }
+
+        if (checkItems.ItemConsume > 0)
+        {
+            await InventoryManipulator.removeById(applyfrom.Client, ItemConstants.getInventoryType(checkItems.ItemConsume), checkItems.ItemConsume, 1, false, true);
+        }
+
+        if (checkItems.MesoCost > 0)
+        {
+            await applyfrom.GainMeso(-checkItems.MesoCost);
+        }
+
+        if (checkItems.AranCombo)
+        {
+            await applyfrom.setCombo(0);
+        }
     }
 
     private async Task applyMonsterBuff(Player applyfrom)
@@ -1149,16 +1380,15 @@ public class StatEffect : IBuffSource
             .Where(x => bounds.Contains(x.getPosition()) && x.getType() == MapObjectType.MONSTER)
             .OrderBy(x => x.getPosition().distanceSq(curPos))
             .OfType<Monster>()
+            .Take(mobCount)
             .ToList();
 
-        var skill_ = SkillFactory.GetSkillTrust(sourceid);
         var now = applyfrom.Client.CurrentServer.Node.getCurrentTime();
-        int i = 0;
         foreach (var monster in affected)
         {
             if (isDispel())
             {
-                await monster.debuffMob(skill_.getId());
+                await monster.RemoveBuffBySkillId(sourceid);
             }
             else if (isSeal() && monster.isBoss())
             {  // thanks IxianMace for noticing seal working on bosses
@@ -1171,14 +1401,9 @@ public class StatEffect : IBuffSource
                     await monster.RegisterDebuff(applyfrom, this, ToMonsterDebuff(monster, applyfrom, now));
                     if (isCrash())
                     {
-                        await monster.debuffMob(skill_.getId());
+                        await monster.RemoveBuffBySkillId(sourceid);
                     }
                 }
-            }
-            i++;
-            if (i >= mobCount)
-            {
-                break;
             }
         }
     }
@@ -1234,7 +1459,7 @@ public class StatEffect : IBuffSource
         }
     }
 
-    public async Task applyBuffEffect(Player applyfrom, Player applyto, bool primary, int extra0 = 0)
+    public async Task applyBuffEffect(Player applyfrom, Player applyto, bool isCaster, int extra0 = 0)
     {
         // 不需要在这里移除旧BUFF，会通过RegisterEffect处理
         //if (!isMonsterRiding() && !isCouponBuff() && !isMysticDoor() && !isHyperBody() && !isCombo())
@@ -1304,7 +1529,7 @@ public class StatEffect : IBuffSource
             localDuration = int.MaxValue;
         }
 
-        if (primary)
+        if (isCaster)
         {
             localDuration = alchemistModifyVal(applyfrom, localDuration, false);
             await applyto.BroadcastMap(EffectPacket.ForeignSkillEffect(applyto.Id, sourceid, SkillLevel, applyto.Level), applyto.Id);
@@ -1338,24 +1563,20 @@ public class StatEffect : IBuffSource
         }
     }
 
-    private int calcHPChange(Player applyfrom, bool primary, int affectedPlayers)
+    /// <summary>
+    /// 计算 HP 回复量（不含 hpCon 消耗）
+    /// </summary>
+    private int CalcHpRecovery(Player applyfrom, bool isCaster, int affectedPlayers)
     {
-        int hpchange = 0;
+        int hpRecovery = 0;
         if (hp != 0)
         {
             if (!skill)
             {
-                if (primary)
-                {
-                    hpchange += alchemistModifyVal(applyfrom, hp, true);
-                }
-                else
-                {
-                    hpchange += hp;
-                }
+                hpRecovery += isCaster ? alchemistModifyVal(applyfrom, hp, true) : hp;
                 if (applyfrom.hasDisease(BuffStat.ZOMBIFY))
                 {
-                    hpchange /= 2;
+                    hpRecovery /= 2;
                 }
             }
             else
@@ -1365,35 +1586,46 @@ public class StatEffect : IBuffSource
                 if (sourceid == Cleric.HEAL)
                     hpHeal = (applyfrom.ActualMaxHP * (float)hp / (100.0f * affectedPlayers));
 
-                hpchange += (int)hpHeal;
+                hpRecovery += (int)hpHeal;
                 if (applyfrom.hasDisease(BuffStat.ZOMBIFY))
                 {
-                    hpchange = -hpchange;
-                    hpCon = 0;
+                    hpRecovery = -hpRecovery;
                 }
             }
         }
         if (hpR != 0)
         {
-            hpchange += (int)(applyfrom.ActualMaxHP * hpR) / (applyfrom.hasDisease(BuffStat.ZOMBIFY) ? 2 : 1);
-        }
-        if (primary)
-        {
-            if (hpCon != 0)
-            {
-                hpchange -= hpCon;
-            }
+            hpRecovery += (int)(applyfrom.ActualMaxHP * hpR) / (applyfrom.hasDisease(BuffStat.ZOMBIFY) ? 2 : 1);
         }
         if (isChakra())
         {
-            hpchange += makeHealHP(getY() / 100.0, applyfrom.getTotalLuk(), 2.3, 3.5);
+            hpRecovery += makeHealHP(getY() / 100.0, applyfrom.getTotalLuk(), 2.3, 3.5);
         }
         else if (sourceid == SuperGM.HEAL_PLUS_DISPEL)
         {
-            hpchange += applyfrom.ActualMaxHP;
+            hpRecovery += applyfrom.ActualMaxHP;
         }
 
-        return hpchange;
+        return hpRecovery;
+    }
+
+    /// <summary>
+    /// 计算 HP 消耗量
+    /// </summary>
+    private int CalcHpCost(Player applyfrom)
+    {
+        if (hpCon == 0)
+        {
+            return 0;
+        }
+
+        // 治疗技能在僵尸状态下不会消耗 HP
+        if (skill && hp != 0 && applyfrom.hasDisease(BuffStat.ZOMBIFY))
+        {
+            return 0;
+        }
+
+        return hpCon;
     }
 
     private int makeHealHP(double rate, double stat, double lowerfactor, double upperfactor)
@@ -1401,60 +1633,64 @@ public class StatEffect : IBuffSource
         return (int)((Randomizer.nextDouble() * ((int)(stat * upperfactor * rate) - (int)(stat * lowerfactor * rate) + 1)) + (int)(stat * lowerfactor * rate));
     }
 
-    private int calcMPChange(Player applyfrom, bool primary)
+    /// <summary>
+    /// 计算 MP 回复量（不含 mpCon 消耗）
+    /// </summary>
+    private int CalcMpRecovery(Player applyfrom, bool isCaster)
     {
-        int mpchange = 0;
+        int mpRecovery = 0;
         if (mp != 0)
         {
-            if (primary)
-            {
-                mpchange += alchemistModifyVal(applyfrom, mp, true);
-            }
-            else
-            {
-                mpchange += mp;
-            }
+            mpRecovery += isCaster ? alchemistModifyVal(applyfrom, mp, true) : mp;
         }
         if (mpR != 0)
         {
-            mpchange += (int)(applyfrom.ActualMaxMP * mpR);
-        }
-        if (primary)
-        {
-            if (mpCon != 0)
-            {
-                double mod = 1.0;
-                bool isAFpMage = applyfrom.getJob().isA(Job.FP_MAGE);
-                bool isCygnus = applyfrom.getJob().isA(Job.BLAZEWIZARD2);
-                bool isEvan = applyfrom.getJob().isA(Job.EVAN7);
-                if (isAFpMage || isCygnus || isEvan || applyfrom.getJob().isA(Job.IL_MAGE))
-                {
-                    Skill amp = isAFpMage ? SkillFactory.GetSkillTrust(FPMage.ELEMENT_AMPLIFICATION) : (isCygnus ? SkillFactory.GetSkillTrust(BlazeWizard.ELEMENT_AMPLIFICATION) : (isEvan ? SkillFactory.GetSkillTrust(Evan.MAGIC_AMPLIFICATION) : SkillFactory.GetSkillTrust(ILMage.ELEMENT_AMPLIFICATION)));
-                    int ampLevel = applyfrom.getSkillLevel(amp);
-                    if (ampLevel > 0)
-                    {
-                        mod = amp.getEffect(ampLevel).getX() / 100.0;
-                    }
-                }
-                mpchange -= (int)(mpCon * mod);
-
-                int? curBuffValue;
-                if ((curBuffValue = applyfrom.getBuffedValue(BuffStat.INFINITY)) != null)
-                {
-                    mpchange = 0;
-                }
-                else if ((curBuffValue = applyfrom.getBuffedValue(BuffStat.CONCENTRATE)) != null)
-                {
-                    mpchange -= (int)(mpchange * (curBuffValue.Value / 100.0));
-                }
-            }
+            mpRecovery += (int)(applyfrom.ActualMaxMP * mpR);
         }
         if (sourceid == SuperGM.HEAL_PLUS_DISPEL)
         {
-            mpchange += applyfrom.ActualMaxMP;
+            mpRecovery += applyfrom.ActualMaxMP;
         }
 
-        return mpchange;
+        return mpRecovery;
+    }
+
+    /// <summary>
+    /// 计算 MP 消耗量
+    /// </summary>
+    private int CalcMpCost(Player applyfrom)
+    {
+        if (mpCon == 0)
+        {
+            return 0;
+        }
+
+        double mod = 1.0;
+        bool isAFpMage = applyfrom.getJob().isA(Job.FP_MAGE);
+        bool isCygnus = applyfrom.getJob().isA(Job.BLAZEWIZARD2);
+        bool isEvan = applyfrom.getJob().isA(Job.EVAN7);
+        if (isAFpMage || isCygnus || isEvan || applyfrom.getJob().isA(Job.IL_MAGE))
+        {
+            Skill amp = isAFpMage ? SkillFactory.GetSkillTrust(FPMage.ELEMENT_AMPLIFICATION) : (isCygnus ? SkillFactory.GetSkillTrust(BlazeWizard.ELEMENT_AMPLIFICATION) : (isEvan ? SkillFactory.GetSkillTrust(Evan.MAGIC_AMPLIFICATION) : SkillFactory.GetSkillTrust(ILMage.ELEMENT_AMPLIFICATION)));
+            int ampLevel = applyfrom.getSkillLevel(amp);
+            if (ampLevel > 0)
+            {
+                mod = amp.getEffect(ampLevel).getX() / 100.0;
+            }
+        }
+        int mpCost = (int)(mpCon * mod);
+
+        int? curBuffValue;
+        if (applyfrom.HasBuff(BuffStat.INFINITY))
+        {
+            mpCost = 0;
+        }
+        else if ((curBuffValue = applyfrom.getBuffedValue(BuffStat.CONCENTRATE)) != null)
+        {
+            mpCost -= (int)(mpCost * (curBuffValue.Value / 100.0));
+        }
+
+        return mpCost;
     }
 
     private int alchemistModifyVal(Player chr, int val, bool withX)
@@ -1642,11 +1878,6 @@ public class StatEffect : IBuffSource
         return isAriantShield(itemid);
     }
 
-    private bool isMysticDoor()
-    {
-        return skill && sourceid == Priest.MYSTIC_DOOR;
-    }
-
     public bool isMonsterRiding()
     {
         return skill && (sourceid % 10000000 == 1004 || sourceid == Corsair.BATTLE_SHIP || sourceid == Beginner.SPACESHIP || sourceid == Noblesse.SPACESHIP
@@ -1679,11 +1910,6 @@ public class StatEffect : IBuffSource
     private bool isSoulArrow()
     {
         return skill && (sourceid == Hunter.SOUL_ARROW || sourceid == Crossbowman.SOUL_ARROW || sourceid == WindArcher.SOUL_ARROW);
-    }
-
-    private bool isShadowClaw()
-    {
-        return skill && sourceid == NightLord.SHADOW_STARS;
     }
 
     private bool isCrash()
@@ -1764,9 +1990,18 @@ public class StatEffect : IBuffSource
         return skill && (sourceid == Spearman.HYPER_BODY || sourceid == GM.HYPER_BODY || sourceid == SuperGM.HYPER_BODY);
     }
 
-    private bool isComboReset()
+    /// <summary>
+    /// 武陵道场内的特殊技能
+    /// </summary>
+    /// <returns></returns>
+    public bool IsDojoEnergySkill()
     {
-        return sourceid == Aran.COMBO_BARRIER || sourceid == Aran.COMBO_DRAIN;
+        if (isSkill())
+        {
+            var tSkill = sourceid % 10000000;
+            return tSkill == 1009 || tSkill == 1010 || tSkill == 1011;
+        }
+        return false;
     }
 
     private int getMorph(Player chr)
@@ -1938,11 +2173,6 @@ public class StatEffect : IBuffSource
         return bulletCount;
     }
 
-    public short getBulletConsume()
-    {
-        return bulletConsume;
-    }
-
     public int getMoneyCon()
     {
         return moneyCon;
@@ -2016,5 +2246,15 @@ public class StatEffect : IBuffSource
             }
             return new MonsterDebuff(mob, chr.getObjectId(), x.Key, this, x.Value, now, now + duration);
         });
+    }
+
+    public bool IgnoreGlobalIntervalCheck()
+    {
+        return GetSkill()?.IgnoreGlobalCheck() ?? false;
+    }
+
+    public bool IgnoreIntervalCheck()
+    {
+        return GetSkill()?.SkillTemplate.HasKeydown ?? false;
     }
 }

@@ -2108,67 +2108,76 @@ public class PacketCreator
     }
     */
 
-    public static Packet BodyAttack(Player chr, int skill, int skilllevel, int stance, int numAttackedAndDamage, Dictionary<int, AttackTarget?> damage, int speed, int direction, int display)
+    public static Packet BodyAttack(AttackInfo attack)
     {
         OutPacket p = OutPacket.create(SendOpcode.ENERGY_ATTACK);
-        addAttackBody(p, chr, skill, skilllevel, stance, numAttackedAndDamage, 0, damage, speed, direction, display);
+        addAttackBody(p, attack);
         return p;
     }
 
-    public static Packet closeRangeAttack(Player chr, int skill, int skilllevel, int stance, int numAttackedAndDamage, Dictionary<int, AttackTarget?> damage, int speed, int direction, int display)
+    public static Packet closeRangeAttack(AttackInfo attack)
     {
         OutPacket p = OutPacket.create(SendOpcode.CLOSE_RANGE_ATTACK);
-        addAttackBody(p, chr, skill, skilllevel, stance, numAttackedAndDamage, 0, damage, speed, direction, display);
+        addAttackBody(p, attack);
         return p;
     }
 
-    public static Packet rangedAttack(Player chr, int skill, int skilllevel, int stance, int numAttackedAndDamage, int projectile, Dictionary<int, AttackTarget?> damage, int speed, int direction, int display)
+    public static Packet rangedAttack(AttackInfo attack)
     {
         OutPacket p = OutPacket.create(SendOpcode.RANGED_ATTACK);
-        addAttackBody(p, chr, skill, skilllevel, stance, numAttackedAndDamage, projectile, damage, speed, direction, display);
-        // v54 = CInPacket::Decode2(v3);
-        // v56 = CInPacket::Decode2(v3);
-        p.writeInt(0);
+        addAttackBody(p, attack);
+        // CUserRemote::OnAttack 在 opcode 187 分支末尾固定读 v54 = Decode2, v56 = Decode2（共 4 字节）。
+        // 客户端 OnShootAttack 仅对 SPARK (15111006) 把 v54/v56 当作射击起点坐标（对应发包侧尾段 v222/v223），
+        // 其它技能会忽略这两个值并使用角色自身位置。
+        p.writeShort(attack.RangedInfo?.ShotOrigin.X ?? 0);
+        p.writeShort(attack.RangedInfo?.ShotOrigin.Y ?? 0);
         return p;
     }
 
-    public static Packet magicAttack(Player chr, int skill, int skilllevel, int stance, int numAttackedAndDamage, Dictionary<int, AttackTarget?> damage, int charge, int speed, int direction, int display)
+    public static Packet magicAttack(AttackInfo attack)
     {
         OutPacket p = OutPacket.create(SendOpcode.MAGIC_ATTACK);
-        addAttackBody(p, chr, skill, skilllevel, stance, numAttackedAndDamage, 0, damage, speed, direction, display);
-        if (charge != -1)
+        addAttackBody(p, attack);
+        // OnAttack 对 BIG_BANG/ICE_BREATH/FIRE_BREATH 末尾的 v53 = Decode4
+        if (SkillIds.IsMagicKeydownSkill(attack.skill))
         {
-            p.writeInt(charge);
+            p.writeInt(attack.charge);
         }
         return p;
     }
 
-    private static void addAttackBody(OutPacket p, Player chr, int skill, int skilllevel, int stance, int numAttackedAndDamage, int projectile, Dictionary<int, AttackTarget?> damage, int speed, int direction, int display)
+    private static void addAttackBody(OutPacket p, AttackInfo attack)
     {
-        p.writeInt(chr.getId());
+        p.writeInt(attack.Attacker.getId());
         // v5 = CInPacket::Decode1(a3);
-        p.writeByte(numAttackedAndDamage);
+        p.writeByte(attack.numAttackedAndDamage);
         // *(this + 10976) = CInPacket::Decode1(v3);
-        p.writeByte(chr.Level);//? chr.Level
+        p.writeByte(attack.Attacker.Level);//? chr.Level
         // v7 = CInPacket::Decode1(v3);
-        p.writeByte(skilllevel);
-        if (skilllevel > 0)
+        p.writeByte(attack.skilllevel);
+        if (attack.skilllevel > 0)
         {
             // v70 = CInPacket::Decode4(v3);
-            p.writeInt(skill);
+            p.writeInt(attack.skill);
         }
         // v45 = CInPacket::Decode1(v3) & 0x20;
-        p.writeByte(display);
-        // v12 = CInPacket::Decode2(v3); v63 = (v12 >> 15) & 1;v12 & 0x7FFF;
-        p.writeByte(direction); 
-        p.writeByte(stance);
-        // 50 = CInPacket::Decode1(v3);
-        p.writeByte(speed);
-        // v61 = CInPacket::Decode1(v3);
-        p.writeByte(0x0A);
+        // 转发客户端包头 flags G 字节（客户端→服务端 bit6 控制是否写 BulletItemId）
+        p.writeByte(attack.display);
+        // v12 = CInPacket::Decode2(v3); v63 = (v12 >> 15) & 1; v66 = v12 & 0x7FFF;
+        // 客户端按小端解码，这里先写低字节 direction 再写高字节 stance，恢复原始 16 位值
+        p.writeByte(attack.direction);
+        p.writeByte(attack.stance);
+        // v50 = CInPacket::Decode1(v3); 客户端用于 SetAttackAction 的速度档位
+        p.writeByte(attack.speed);
+        // v61 = CInPacket::Decode1(v3); OnMeleeAttack/OnBodyAttack 会传给 sub_936F34，
+        // 与 CUser+0x508 的武器残影名拼成 Character/Afterimage/<武器残影名>/<v61>。
+        // 客户端本地 v61 来自 sub_764795：经 sub_764AFE 读取 SKILLLEVELDATA+292（WZ mastery，
+        // 武器精通档位 0..10，进阶精通 11..16）。服务端由 AttackMasteryResolver 按
+        // sub_764795 的分支规则计算（AttackInfo.MasteryTier）。
+        p.writeByte(attack.MasteryTier);
         // v44 = CInPacket::Decode4(v3);
-        p.writeInt(projectile);
-        foreach (var oned in damage)
+        p.writeInt(attack.RangedInfo?.DisplayBulletItemId ?? 0);
+        foreach (var oned in attack.targets)
         {
             var onedList = oned.Value;
             if (onedList != null)
@@ -2177,7 +2186,7 @@ public class PacketCreator
                 p.writeInt(oned.Key);
                 // v16 = CInPacket::Decode1(v3);
                 p.writeByte(0x0);
-                if (skill == ChiefBandit.MESO_EXPLOSION)
+                if (attack.skill == ChiefBandit.MESO_EXPLOSION)
                 {
                     // v18 = CInPacket::Decode1(v3);
                     p.writeByte(onedList.damageLines.Count);

@@ -30,6 +30,7 @@ using Application.Core.Game.Life.Monsters;
 using Application.Core.Game.Life.Monsters.TemporaryStat;
 using Application.Core.Game.Maps;
 using Application.Core.Game.Maps.AnimatedObjects;
+using Application.Core.Game.Skills;
 using Application.Core.Server;
 using Application.Core.Server.life;
 using Application.Resources.Messages;
@@ -1350,7 +1351,7 @@ public class Monster : AbstractLifeObject, ICombatantObject, ILoopTickable
             }
         }
 
-        await debuffMobStat(toCancel);
+        await RemoveBuff(toCancel);
     }
 
 
@@ -1385,7 +1386,7 @@ public class Monster : AbstractLifeObject, ICombatantObject, ILoopTickable
         await aggroUpdateController();
     }
 
-    private async Task debuffMobStat(IEnumerable<MonsterStatus> buffs)
+    private async Task RemoveBuff(IEnumerable<MonsterStatus> buffs)
     {
         foreach (var item in buffs)
         {
@@ -1396,22 +1397,22 @@ public class Monster : AbstractLifeObject, ICombatantObject, ILoopTickable
         await BroadcastMap(packet);
     }
 
-    public async Task debuffMob(int skillid)
+    public async Task RemoveBuffBySkillId(int skillid)
     {
         MonsterStatus[] statups = { MonsterStatus.WEAPON_ATTACK_UP, MonsterStatus.WEAPON_DEFENSE_UP, MonsterStatus.MAGIC_ATTACK_UP, MonsterStatus.MAGIC_DEFENSE_UP };
 
         if (skillid == Hermit.SHADOW_MESO)
         {
-            await debuffMobStat([statups[1], statups[3]]);
+            await RemoveBuff([statups[1], statups[3]]);
         }
         else if (skillid == Priest.DISPEL)
         {
-            await debuffMobStat(statups);
+            await RemoveBuff(statups);
         }
         else
         {    // is a crash skill
             int i = (skillid == Crusader.ARMOR_CRASH ? 1 : (skillid == WhiteKnight.MAGIC_CRASH ? 2 : 0));
-            await debuffMobStat([statups[i]]);
+            await RemoveBuff([statups[i]]);
 
             if (YamlConfig.config.server.USE_ANTI_IMMUNITY_CRASH)
             {
@@ -1419,25 +1420,25 @@ public class Monster : AbstractLifeObject, ICombatantObject, ILoopTickable
                 {
                     if (!isBuffed(MonsterStatus.WEAPON_REFLECT))
                     {
-                        await debuffMobStat([MonsterStatus.WEAPON_IMMUNITY]);
+                        await RemoveBuff([MonsterStatus.WEAPON_IMMUNITY]);
                     }
                     if (!isBuffed(MonsterStatus.MAGIC_REFLECT))
                     {
-                        await debuffMobStat([MonsterStatus.MAGIC_IMMUNITY]);
+                        await RemoveBuff([MonsterStatus.MAGIC_IMMUNITY]);
                     }
                 }
                 else if (skillid == WhiteKnight.MAGIC_CRASH)
                 {
                     if (!isBuffed(MonsterStatus.MAGIC_REFLECT))
                     {
-                        await debuffMobStat([MonsterStatus.MAGIC_IMMUNITY]);
+                        await RemoveBuff([MonsterStatus.MAGIC_IMMUNITY]);
                     }
                 }
                 else
                 {
                     if (!isBuffed(MonsterStatus.WEAPON_REFLECT))
                     {
-                        await debuffMobStat([MonsterStatus.WEAPON_IMMUNITY]);
+                        await RemoveBuff([MonsterStatus.WEAPON_IMMUNITY]);
                     }
                 }
             }
@@ -1464,58 +1465,7 @@ public class Monster : AbstractLifeObject, ICombatantObject, ILoopTickable
         return MapModel.getAggroCoordinator();
     }
 
-    public HashSet<MobSkillId> getSkills()
-    {
-        return stats.getSkills();
-    }
-
-    public bool canUseSkill(MobSkill? toUse, long now, bool apply)
-    {
-        if (toUse == null || isBuffed(MonsterStatus.SEAL_SKILL))
-        {
-            return false;
-        }
-
-        if (isReflectSkill(toUse))
-        {
-            if (this.isBuffed(MonsterStatus.WEAPON_REFLECT) || this.isBuffed(MonsterStatus.MAGIC_REFLECT))
-            {
-                return false;
-            }
-        }
-
-        if (usedSkills.TryGetValue(toUse.getId(), out var cd) && cd > now)
-        {
-            return false;
-        }
-
-        int mpCon = toUse.getMpCon();
-        if (mp < mpCon)
-        {
-            return false;
-        }
-
-        if (toUse.getHP() < (int)(((float)getHp() / getMaxHp()) * 100))
-        {
-            return false;
-        }
-
-        /*
-        if (!this.applyAnimationIfRoaming(-1, toUse)) {
-            return false;
-        }
-        */
-
-        if (apply)
-        {
-            mp -= toUse.getMpCon();
-
-            usedSkills[toUse.getId()] = now + toUse.getCoolTime();
-        }
-        return true;
-    }
-
-    private bool isReflectSkill(MobSkill mobSkill)
+    public bool isReflectSkill(MobSkill mobSkill)
     {
         return (mobSkill.getType()) switch
         {
@@ -1526,41 +1476,6 @@ public class Monster : AbstractLifeObject, ICombatantObject, ILoopTickable
         };
     }
 
-    public int canUseAttack(int attackPos, long now, bool isSkill)
-    {
-
-        /*
-        if (usedAttacks.Contains(attackPos)) {
-            return -1;
-        }
-        */
-
-        var attackInfo = AttackInfoHolders.GetValueOrDefault(attackPos);
-        if (attackInfo == null)
-        {
-            return -1;
-        }
-
-        if (usedAttacks.TryGetValue(attackPos, out var cd) && now < cd)
-        {
-            return -1;
-        }
-
-        if (mp < attackInfo.ConMP)
-        {
-            return -1;
-        }
-
-        /*
-        if (!this.applyAnimationIfRoaming(attackPos, null)) {
-            return -1;
-        }
-        */
-
-        mp -= attackInfo.ConMP;
-        usedAttacks[attackPos] = now + attackInfo.AttackAfter;
-        return 1;
-    }
     public bool hasAnySkill()
     {
         return this.stats.getNoSkills() > 0;
@@ -2420,5 +2335,51 @@ public class Monster : AbstractLifeObject, ICombatantObject, ILoopTickable
     {
         disposeMapObject();
         await base.OnUnmounted();
+    }
+
+    public bool CanUseSkill()
+    {
+        return isAlive();
+    }
+
+    public bool CheckInnerCooldown(long now, ISkillEffect usedSkill)
+    {
+        if (usedSkill is MobSkill toUse)
+        {
+            if (now < usedSkills.GetValueOrDefault(toUse.getId()))
+            {
+                return false;
+            }
+            return true;
+        }
+
+        else if (usedSkill is MobAttackEffect attack)
+        {
+            if (now < usedAttacks.GetValueOrDefault(attack.SkillId))
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
+    public void CommitInnerCooldown(long now, ISkillEffect usedSkill)
+    {
+        if (usedSkill is MobSkill toUse)
+        {
+            usedSkills[toUse.getId()] = now + toUse.getCoolTime();
+        }
+
+        else if (usedSkill is MobAttackEffect attack)
+        {
+            var attackInfo = AttackInfoHolders.GetValueOrDefault(attack.SkillId);
+            if (attackInfo != null)
+            {
+                usedAttacks[attack.SkillId] = now + attackInfo.AttackAfter;
+            }
+        }
     }
 }
