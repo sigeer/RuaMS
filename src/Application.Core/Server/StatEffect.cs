@@ -1046,10 +1046,10 @@ public class StatEffect : IBuffSource, ISkillEffect
 
         if (isPartyBuff() && (applyfrom.Party > 0 || isGmBuff()))
         {
-            Rectangle bounds = calculateBoundingBox(applyfrom.getPosition(), applyfrom.isFacingLeft());
-
             List<Player> affecteds =
-                (useMaxRange ? applyfrom.getMap().getAllPlayers() : applyfrom.getMap().getMapObjectsInBox(bounds, [MapObjectType.PLAYER]).OfType<Player>().ToList());
+                (useMaxRange 
+                ? applyfrom.getMap().getAllPlayers() 
+                : applyfrom.getMap().GetPlayersInBox(calculateBoundingBox(applyfrom.getPosition(), applyfrom.isFacingLeft())).ToList());
 
             foreach (Player affected in affecteds)
             {
@@ -1102,10 +1102,11 @@ public class StatEffect : IBuffSource, ISkillEffect
             }
             Point doorPosition = new Point(applyto.getPosition().X, y);
 
-            var (createDoorCode, door) = await Door.TryCreateDoor(applyto, doorPosition);
+            var (createDoorCode, door) = Door.TryCreateDoor(applyto, doorPosition);
             if (createDoorCode == 0 && door != null)
             {
-                applyto.applyPartyDoor(door);
+                applyto.Door = door;
+                applyto.silentPartyUpdate();
 
                 await door.getTarget().spawnDoor(door.getAreaDoor());
                 await door.getTown().spawnDoor(door.getTownDoor());
@@ -1273,7 +1274,7 @@ public class StatEffect : IBuffSource, ISkillEffect
             {
                 Rectangle bounds = calculateBoundingBox(sourceid == NightWalker.POISON_BOMB ? pos!.Value : applyfrom.getPosition(), applyfrom.isFacingLeft());
                 var mist = new PlayerMist(bounds, applyfrom, this);
-                await applyfrom.getMap().spawnMist(mist, getDuration(), mist.isPoisonMist(), false, mist.isRecoveryMist());
+                await applyfrom.getMap().spawnMist(mist, getDuration(), false);
             }
         }
         else if (isTimeLeap())

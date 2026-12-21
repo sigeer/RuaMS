@@ -916,11 +916,6 @@ namespace Application.Core.Channel.InProgress
             return await _server.Send(ctx => ctx.CharacterManager.UnjailPlayer(request), nameof(UnjailPlayer));
         }
 
-        public async Task SendRemoveDoor(int ownerId)
-        {
-            await _server.Send(ctx => ctx.Transport.BroadcastMessageN(ChannelRecvCode.OnDoorRemoved), nameof(SendRemoveDoor));
-        }
-
         public async Task AntiMacroNotify(ProtoModel.AntiMacroNotifyMessageProto message)
         {
             await _server.ProcessAntiMacroPenalty(message);

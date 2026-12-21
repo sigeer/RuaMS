@@ -314,6 +314,11 @@ namespace Application.Core.Channel.Net
                 chr.closePartySearchInteractions();
 
                 await chr.unregisterChairBuff();
+
+                // 时空门只在当前频道存在：离开频道时取消对应的 buff（门本身由 Door 销毁），
+                // 避免带着时空门 buff 切到下一个频道
+                await chr.CancelBuff(BuffStat.MysticDoor);
+
                 if (saveBuff)
                 {
                     CurrentServer.NodeService.DataService.SaveBuff(chr);

@@ -91,7 +91,6 @@ namespace Application.Shared.Message
         LoadDueyPackage,
         TakeDueyPackage,
         TakeDueyPackageCallback,
-        RemoveDoor,
 
         AntiMacroNotify
     }

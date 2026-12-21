@@ -1200,7 +1200,7 @@ public class MapleMap : IMap, INamedInstance
         await AddMapObject(summon, c => c.SendPacket(SummonPackets.SpawnSummon(summon, true)));
     }
 
-    public async Task spawnMist(Mist mist, int duration, bool poison, bool fake, bool recovery)
+    public async Task spawnMist(Mist mist, int duration, bool fake)
     {
         await AddMapObject(mist, c => c.SendPacket(fake ? mist.makeFakeSpawnData(30) : mist.makeSpawnData()));
     }
@@ -1665,14 +1665,14 @@ public class MapleMap : IMap, INamedInstance
     {
         return QueryMapObjects().AsValueEnumerable()
             .Where(x => x.getType() == type)
-            .Cast<TObject>()
+            .OfType<TObject>()
             .ToList();
     }
     public List<TObject> GetRequiredMapObjects<TObject>(MapObjectType type, Func<TObject, bool> func) where TObject : IMapObject
     {
         return QueryMapObjects().AsValueEnumerable()
             .Where(x => x.getType() == type)
-            .Cast<TObject>()
+            .OfType<TObject>()
             .Where(func)
             .ToList();
     }
@@ -1684,21 +1684,17 @@ public class MapleMap : IMap, INamedInstance
         return GetMapObjects(x => MapGlobalData.IsObjectInRange(x, from, rangeSq) && types.Contains(x.getType()));
     }
 
-    public List<IMapObject> getMapObjectsInBox(Rectangle box, HashSet<MapObjectType> types)
+    public IEnumerable<Monster> GetMonsterInBox(Rectangle box)
     {
-        List<IMapObject> ret = new();
+        return QueryMapObjects().AsValueEnumerable()
+            .OfType<Monster>()
+            .Where(x => box.Contains(x.getPosition()))
+            .ToList();
+    }
 
-        foreach (IMapObject l in getMapObjects())
-        {
-            if (types.Contains(l.getType()))
-            {
-                if (box.Contains(l.getPosition()))
-                {
-                    ret.Add(l);
-                }
-            }
-        }
-        return ret;
+    public IEnumerable<Player> GetPlayersInBox(Rectangle box)
+    {
+        return getAllPlayers().Where(x => box.Contains(x.getPosition()));
     }
 
     public IPortal? getPortal(string portalname)

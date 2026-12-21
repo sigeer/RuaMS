@@ -86,7 +86,6 @@ namespace Application.Shared.Message
         DeleteDueyPackage ,
         LoginNotifyDueyPackage ,
         LoadDueyPackage ,
-        OnDoorRemoved,
 
         AntiMacroNotify,
 

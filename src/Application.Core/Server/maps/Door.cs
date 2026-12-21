@@ -37,10 +37,9 @@ namespace Application.Core.Server.maps;
 public class Door
 {
     WorldChannel _channelServer;
-    public int ownerId;
+    public Player Owner { get; }
+    public int ownerId => Owner.Id;
 
-
-    private KeyValuePair<string, int>? posStatus = null;
     private long deployTime;
     private bool active;
 
@@ -50,13 +49,13 @@ public class Door
     Door(Player owner)
     {
         _channelServer = owner.Client.CurrentServer;
-        this.ownerId = owner.getId();
+        Owner = owner;
 
         this.deployTime = _channelServer.Node.getCurrentTime();
         this.active = true;
     }
 
-    public static async Task<(int State, Door? Door)> TryCreateDoor(Player chr, Point areaPos)
+    public static (int State, Door? Door) TryCreateDoor(Player chr, Point areaPos)
     {
         var townMap = chr.MapModel.getReturnMap();
         if (!CanDeployDoor(chr.MapModel, areaPos))
@@ -70,7 +69,7 @@ public class Door
         }
 
         var door = new Door(chr);
-        await door.CreateDoorObject(chr.MapModel, areaPos, townMap, townPortal);
+        door.CreateDoorObject(chr.MapModel, areaPos, townMap, townPortal);
         return (0, door);
     }
 
@@ -80,15 +79,24 @@ public class Door
         return toStep != null && toStep.Value.distance(pos) <= 42;
     }
 
-    public async Task CreateDoorObject(IMap areaMap, Point areaPos, IMap townMap, MysticDoorPortal townDoorPortal)
+    public void CreateDoorObject(IMap areaMap, Point areaPos, IMap townMap, MysticDoorPortal townDoorPortal)
     {
         this.areaDoor = new DoorObject(this, areaMap, areaPos, townMap);
         this.townDoor = new DoorObject(this, townMap, townDoorPortal, areaMap);
     }
 
-    public async Task Destroy()
+    /// <summary>
+    /// 销毁地图上的门实体
+    /// </summary>
+    /// <param name="cancelBuff">门仍是该玩家的当前门时，是否同步取消施法者的时空门buff</param>
+    public async Task Destroy(bool cancelBuff = false)
     {
         dispose();
+
+        if (cancelBuff)
+        {
+            await Owner.CancelBuff(BuffStat.MysticDoor);
+        }
 
         DoorObject areaDoor = this.getAreaDoor();
         DoorObject townDoor = this.getTownDoor();
@@ -99,14 +107,10 @@ public class Door
         await target.RemoveMapObject(areaDoor, chr => areaDoor.sendDestroyData(chr.Client));
         await town.RemoveMapObject(townDoor, chr => townDoor.sendDestroyData(chr.Client));
 
-        var ownerActor = target.ChannelServer.getPlayerStorage().GetCharacterActor(ownerId);
-        if (ownerActor != null)
-        {
-            await ownerActor.Send(m =>
-            {
-                m.getCharacterById(ownerId)?.silentPartyUpdate();
-            });
-        }
+        // 客户端 PARTYDATA 按队伍槽位缓存了成员的门坐标（AddPartyStatus 下发），
+        // 关闭门后必须刷新队伍数据，否则不在当前地图/城镇的队友客户端会残留旧门信息。
+        // 玩家离开频道时已从 PlayerStorage 摘除，按 id 回查会落空，所以通过 Door 持有的 Owner 直接通知队伍
+        Owner.silentPartyUpdate();
 
 
 
@@ -125,12 +129,12 @@ public class Door
         //}
     }
 
-    public static Task attemptRemoveDoor(Player owner)
+    public static void attemptRemoveDoor(Player owner)
     {
-        var destroyDoor = owner.getPlayerDoor();
+        var destroyDoor = owner.Door;
         if (destroyDoor == null || !destroyDoor.dispose())
         {
-            return Task.CompletedTask;
+            return;
         }
 
         var currentServer = owner.Client.CurrentServer;
@@ -138,15 +142,15 @@ public class Door
         if (effectTimeLeft > 0)
         {
             OverallService service = owner.Client.getChannelServer().OverallService;
-            service.registerOverallAction(destroyDoor.getTarget().getId(), new InvokeRemoveDoorCommand(owner.Id, destroyDoor), effectTimeLeft);
+            service.registerOverallAction(destroyDoor.getTarget().getId(), new InvokeRemoveDoorCommand(destroyDoor), effectTimeLeft);
         }
         else
         {
             // 地图 → 频道是向上调用：只投递，不能等待
-            currentServer.Post(new InvokeRemoveDoorCommand(owner.Id, destroyDoor));
+            currentServer.Post(new InvokeRemoveDoorCommand(destroyDoor));
         }
 
-        return Task.CompletedTask;
+        return;
     }
 
     private IPortal? getTownDoorPortal(int doorid)
@@ -156,7 +160,7 @@ public class Door
 
     public int getOwnerId()
     {
-        return ownerId;
+        return Owner.Id;
     }
 
     public DoorObject getTownDoor()
@@ -179,10 +183,6 @@ public class Door
         return townDoor.getTo();
     }
 
-    public KeyValuePair<string, int>? getDoorStatus()
-    {
-        return posStatus;
-    }
 
     public long getElapsedDeployTime()
     {

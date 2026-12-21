@@ -34,7 +34,7 @@ namespace Application.Core.Game.Maps;
 public class DoorObject : AbstractMapObject
 {
     public Door Door { get; }
-    public int OwnerId => Door.ownerId;
+    public int OwnerId => Door.Owner.Id;
     private IMap from;
     private IMap to;
     public bool InTown => TownPortal != null;
@@ -77,7 +77,7 @@ public class DoorObject : AbstractMapObject
     public async Task warp(Player chr)
     {
         var party = chr.getParty();
-        if (chr.getId() == OwnerId || party != null && party.containsMembers(OwnerId))
+        if (chr.getId() == OwnerId || Door.Owner.IsSameParty(chr))
         {
             await chr.SendPacket(PacketCreator.playPortalSound());
 
@@ -107,9 +107,9 @@ public class DoorObject : AbstractMapObject
         var chr = client.OnlinedCharacter;
         if (getFrom().getId() == chr.getMapId())
         {
-            var party = chr.getParty();
-            if (party != null && (OwnerId == chr.getId() || party.containsMembers(OwnerId)))
+            if (Door.Owner.IsSameParty(chr))
             {
+                var party = chr.getParty()!;
                 int slot = GetPartySlot(party);
                 if (slot >= 0)
                 {
@@ -135,13 +135,13 @@ public class DoorObject : AbstractMapObject
         var chr = client.OnlinedCharacter;
         if (from.getId() == chr.getMapId())
         {
-            var party = chr.getParty();
-            if (party != null && (OwnerId == chr.getId() || party.containsMembers(OwnerId)))
+            if (Door.Owner.IsSameParty(chr))
             {
+                var party = chr.getParty()!;
                 int slot = GetPartySlot(party);
                 if (slot >= 0)
                 {
-                    await client.SendPacket(TeamPacketCreator.partyPortal(slot, MapId.NONE, MapId.NONE, new Point(0, 0)));
+                    await client.SendPacket(TeamPacketCreator.partyPortal(slot, MapId.NONE, MapId.NONE, Point.Empty));
                 }
             }
             await client.SendPacket(PacketCreator.removeDoor(getObjectId(), InTown));

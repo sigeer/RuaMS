@@ -1,4 +1,3 @@
-using Application.Core.Channel.Commands;
 using Application.Shared.Message;
 using Google.Protobuf;
 
@@ -67,22 +66,6 @@ namespace Application.Core.Channel.Internal.Handlers
             }
 
             protected override ProtoModel.PlayerFieldChange Parse(ByteString data) => ProtoModel.PlayerFieldChange.Parser.ParseFrom(data);
-        }
-
-        public class RemoveDoor : InternalSessionChannelHandler<ProtoService.RemoveDoorResponse>
-        {
-            public RemoveDoor(WorldChannelServer server) : base(server)
-            {
-            }
-
-            public override int MessageId => (int)ChannelRecvCode.OnDoorRemoved;
-
-            protected override Task HandleMessage(ProtoService.RemoveDoorResponse res)
-            {
-                return _server.PushChannelCommandAsync(new InvokeRemoveDoorCommand(res.OwnerId));
-            }
-
-            protected override ProtoService.RemoveDoorResponse Parse(ByteString data) => ProtoService.RemoveDoorResponse.Parser.ParseFrom(data);
         }
     }
 }

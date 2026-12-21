@@ -935,11 +935,6 @@ namespace Application.Core.ServerTransports
             return await _jailClient.UnjailAsync(request);
         }
 
-        public async Task SendRemoveDoor(int ownerId)
-        {
-            await InternalSession.SendAsync(ChannelSendCode.RemoveDoor);
-        }
-
         public async Task<ProtoModel.GetRewardsResponse> GetActiveRewards(ProtoModel.GetRewardsRequest request)
         {
             return await _gameClient.GetActiveRewardsAsync(request);

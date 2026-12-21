@@ -92,8 +92,7 @@ namespace Application.Core.Game.Maps.Mists
                         return;
                     }
 
-                    var effect = getSourceSkill().getEffect(owner.getSkillLevel(getSourceSkill()));
-                    var affectedMonsters = getMap().getMapObjectsInBox(getBox(), [MapObjectType.MONSTER]).OfType<Monster>();
+                    var affectedMonsters = MapModel.GetMonsterInBox(getBox());
                     foreach (var mo in affectedMonsters)
                     {
                         if (makeChanceResult())
@@ -105,15 +104,16 @@ namespace Application.Core.Game.Maps.Mists
 
                 else if (_isRecoveryMist)
                 {
-                    List<IMapObject> players = getMap().getMapObjectsInBox(getBox(), [MapObjectType.PLAYER]);
-                    foreach (IMapObject mo in players)
+                    foreach (var chr in MapModel.GetPlayersInBox(getBox()))
                     {
                         if (makeChanceResult())
                         {
-                            Player chr = (Player)mo;
                             if (OwnerId == chr.getId() || (chr.getParty()?.containsMembers(OwnerId) ?? false))
                             {
-                                chr.ChangeMP(Source.getX() * chr.MP / 100);
+                                await chr.UpdateStatsChunk(() =>
+                                {
+                                    chr.ChangeMP(Source.getX() * chr.MP / 100);
+                                });
                             }
                         }
                     }

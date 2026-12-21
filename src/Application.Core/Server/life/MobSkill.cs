@@ -333,11 +333,11 @@ public class MobSkill : IBuffSource, ISkillEffect
     {
         if (lt != null && rb != null && skill)
         {
-            var objects = getObjectsInRange(monster, MapObjectType.MONSTER);
+            var objects = getObjectsInRange(monster);
             int hps = (getX() / 1000) * (int)(950 + 1050 * Randomizer.nextDouble());
             foreach (var mons in objects)
             {
-                await ((Monster)mons).heal(hps, getY());
+                await mons.heal(hps, getY());
             }
         }
         else
@@ -379,7 +379,7 @@ public class MobSkill : IBuffSource, ISkillEffect
         Rectangle mistArea = calculateBoundingBox(monster.getPosition());
         var mist = new MobMist(mistArea, monster, this);
         int mistDuration = x * 100;
-        await monster.getMap().spawnMist(mist, mistDuration, false, false, false);
+        await monster.getMap().spawnMist(mist, mistDuration, false);
     }
 
     private async Task summonMonsters(Monster monster)
@@ -489,9 +489,9 @@ public class MobSkill : IBuffSource, ISkillEffect
     {
         if (lt != null && rb != null && skill)
         {
-            foreach (var mons in getObjectsInRange(monster, MapObjectType.MONSTER))
+            foreach (var mons in getObjectsInRange(monster))
             {
-                await ((Monster)mons).applyMonsterBuff(stats, getDuration(), this);
+                await mons.applyMonsterBuff(stats, getDuration(), this);
             }
         }
         else
@@ -603,9 +603,9 @@ public class MobSkill : IBuffSource, ISkillEffect
         return bounds;
     }
 
-    private List<IMapObject> getObjectsInRange(Monster monster, MapObjectType objectType)
+    private IEnumerable<Monster> getObjectsInRange(Monster monster)
     {
-        return monster.getMap().getMapObjectsInBox(calculateBoundingBox(monster.getPosition()), [objectType]);
+        return monster.getMap().GetMonsterInBox(calculateBoundingBox(monster.getPosition()));
     }
 
     public int GetEncodeId()

@@ -118,7 +118,6 @@ public partial class WorldChannel : ISocketServer, IMessageBroadcaster<Player>, 
     public MapOwnershipManager MapOwnershipManager { get; }
     public ServerMessageManager ServerMessageManager { get; }
     public InviteChannelHandlerRegistry InviteChannelHandlerRegistry { get; }
-    public Dictionary<int, Door?> PlayerDoors { get; }
 
     public List<ITickable> SubTickables { get; }
 
@@ -142,7 +141,6 @@ public partial class WorldChannel : ISocketServer, IMessageBroadcaster<Player>, 
         this.world = 0;
 
         Players = new ChannelPlayerStorage();
-        PlayerDoors = new();
 
         this.mapManager = new MapManager(null, this);
         this.Port = config.Port;

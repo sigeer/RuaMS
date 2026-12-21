@@ -12,11 +12,15 @@ public class MaxSkillCommand : CommandBase
     public override async Task Execute(IChannelClient c, string[] paramsValue)
     {
         var player = c.OnlinedCharacter;
-        foreach (var skillId in c.CurrentCulture.StringProvider.GetSubProvider(Templates.String.StringCategory.Skill).LoadAll().Select(x => x.TemplateId))
+        foreach (var skillId in c.CurrentCulture.StringProvider.GetSubProvider(Templates.String.StringCategory.Skill)!.LoadAll().Select(x => x.TemplateId))
         {
             try
             {
-                Skill skill = SkillFactory.GetSkillTrust(skillId);
+                var skill = SkillFactory.getSkill(skillId);
+                if (skill == null)
+                {
+                    continue;
+                }
                 await player.changeSkillLevel(skill, (sbyte)skill.getMaxLevel(), skill.getMaxLevel(), -1);
             }
             catch (Exception nfe)

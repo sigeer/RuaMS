@@ -11,7 +11,7 @@ namespace Application.Core.Channel.Net.Packets
             p.writeByte(8);
             p.writeInt(teamId);
 
-            var door = creator.getPlayerDoor();
+            var door = creator.Door;
             if (door != null)
             {
                 DoorObject mdo = door.getAreaDoor();
@@ -135,12 +135,15 @@ namespace Application.Core.Channel.Net.Packets
                 p.writeInt(partychar.ChannelPlayer?.getMapId() ?? 0);
             }
 
+            // 客户端 PARTYDATA 为每个队伍槽位固定保留 16 字节的门信息：
+            // { int 城镇地图id, int 区域地图id, int X, int Y }（无门时写 NONE/NONE/0/0）。
+            // 客户端用它在当前地图绘制/移除该成员的时空门入口，因此队员的门状态变化都要刷新这部分。
             foreach (var partychar in members)
             {
                 var memberChr = partychar.Item2;
                 if (memberChr != null)
                 {
-                    var door = memberChr.getPlayerDoor();
+                    var door = memberChr.Door;
                     if (door != null)
                     {
                         DoorObject mdo = door.getTownDoor();

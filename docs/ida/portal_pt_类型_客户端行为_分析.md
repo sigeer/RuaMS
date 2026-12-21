@@ -261,7 +261,7 @@ Encode2  targetPortalY
 写 `this+2758/2759/2760/2761/2762` 并设 **120ms** 冷却（`this+2763`）。
 
 服务端 `InnerPortalHandler` 目前只打日志，**未实现**。
-（与之相对的 `0xCF`(207) `OnTeleport` 是**服务端 → 客户端**的强制传送：`Decode1` 清节流、`Decode1` 取 portal 索引后调同一个 `TryRegisterTeleport`。）
+（与之相对的 `0xCF`(207) `OnTeleport` 是**服务端 → 客户端**的强制传送：`Decode1` 清节流、`Decode1` 取 portal 索引后调同一个 `TryRegisterTeleport`。注意同一个数值 `0xCF` 在 **客户端 → 服务端**方向也有发送：`CField::Init` 结束时发的空确认包，即 `RecvOpcode.PLAYER_MAP_TRANSFER`，见 [CField_Init_PLAYER_MAP_TRANSFER_分析.md](./CField_Init_PLAYER_MAP_TRANSFER_分析.md)。）
 
 ### 4.4 `0x85` USE_DOOR
 
@@ -271,6 +271,9 @@ Encode2  targetPortalY
 Encode4 mapId / portalId
 Encode1 0 或 1
 ```
+
+> 队伍成员的门如何从 `PARTYDATA` 映射到 `pt=6` 落点、以及 `OnTownPortalChanged` / `GetTownPortalPos` 的完整调用链见
+> [Door_PARTYDATA_时空门客户端行为_分析.md](./Door_PARTYDATA_时空门客户端行为_分析.md)。
 发送前置 `ctx+2089=1`、`ctx+2090=now`（`CanSendExclRequest` 的忽略 HP 变量在此被借用为"门使用中"）。
 
 ---

@@ -293,7 +293,6 @@ namespace Application.Core.ServerTransports
         /// <summary>解除监狱：一元拿回结果；被释放者的通知由 master 推送。</summary>
         Task<ProtoService.CreateUnjailResponse> UnjailPlayer(ProtoService.CreateUnjailRequest request);
 
-        Task SendRemoveDoor(int ownerId);
         Task<ProtoModel.GetRewardsResponse> GetActiveRewards(ProtoModel.GetRewardsRequest request);
         Task<ProtoService.UseCdkResponse> TakeReward(ProtoService.UseIdRequest request);
     }

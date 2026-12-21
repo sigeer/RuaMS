@@ -94,8 +94,9 @@ namespace Application.Core.Game.Maps
         IEnumerable<IMapObject> QueryMapObjects();
         List<IMapObject> getMapObjects();
         List<IMapObject> GetMapObjects(Func<IMapObject, bool> func);
-        List<IMapObject> getMapObjectsInBox(Rectangle box, HashSet<MapObjectType> types);
         List<IMapObject> getMapObjectsInRange(Point from, double rangeSq, HashSet<MapObjectType> types);
+        IEnumerable<Monster> GetMonsterInBox(Rectangle box);
+        IEnumerable<Player> GetPlayersInBox(Rectangle box);
         List<TObject> GetRequiredMapObjects<TObject>(MapObjectType type, Func<TObject, bool> func) where TObject : IMapObject;
         /// <summary>
         /// 清理掉落物、怪物、反应堆
@@ -289,7 +290,7 @@ namespace Application.Core.Game.Maps
         Task spawnDoor(DoorObject door);
         Task spawnKite(Kite kite);
         Task spawnMesoDrop(int meso, Point position, IMapObject dropper, Player owner, bool playerDrop, DropType droptype, short delay = 0);
-        Task spawnMist(Mist mist, int duration, bool poison, bool fake, bool recovery);
+        Task spawnMist(Mist mist, int duration, bool fake);
 
 
         Task spawnSummon(Summon summon);

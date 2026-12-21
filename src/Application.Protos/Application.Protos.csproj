@@ -28,7 +28,6 @@
 		<Protobuf Include="Service\CreatePackageRequest.proto" GrpcServices="None" />
 		<Protobuf Include="Service\DBLife.proto" GrpcServices="None" />
 		<Protobuf Include="Service\DataService.proto" GrpcServices="Both" />
-		<Protobuf Include="Service\Door.proto" GrpcServices="None" />
 		<Protobuf Include="Service\Drop.proto" GrpcServices="None" />
 		<Protobuf Include="Service\DropMessage.proto" GrpcServices="None" />
 		<Protobuf Include="Service\DueyService.proto" GrpcServices="Both" />

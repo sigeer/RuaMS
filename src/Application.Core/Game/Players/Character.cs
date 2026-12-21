@@ -167,8 +167,6 @@ public partial class Player
 
     private bool useCS;  //chaos scroll upon crafting item.
 
-    private sbyte extraHpRec = 0, extraMpRec = 0;
-    private short extraRecInterval;
     private int targetHpBarHash = 0;
     private long targetHpBarTime = 0;
     private long nextWarningTime = 0;
@@ -474,7 +472,7 @@ public partial class Player
 
     public bool canDoor()
     {
-        var door = getPlayerDoor();
+        var door = Door;
         return door == null || (door.isActive() && door.getElapsedDeployTime() > 5000);
     }
 
@@ -1041,8 +1039,6 @@ public partial class Player
 
     private async Task startExtraTaskInternal(sbyte healHP, sbyte healMP, short healInterval)
     {
-        extraRecInterval = healInterval;
-
         extraRecoveryTask = await Client.CurrentServer.TimerManager.register(() =>
         {
             MapModel.Send(async m =>
@@ -1416,16 +1412,7 @@ public partial class Player
         return Rings.Where(x => x.ItemId > 1112012 && !ItemId.isWeddingRing(x.ItemId)).ToList();
     }
 
-    public Door? getPlayerDoor()
-    {
-        return Client.CurrentServer.PlayerDoors.GetValueOrDefault(Id);
-    }
-
-    public void applyPartyDoor(Door door)
-    {
-        Client.CurrentServer.PlayerDoors[Id] = door;
-        silentPartyUpdate();
-    }
+    public Door? Door { get; set; }
 
 
     public int getEnergyBar()
