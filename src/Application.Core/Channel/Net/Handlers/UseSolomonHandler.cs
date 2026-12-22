@@ -22,8 +22,7 @@
 
 
 using Application.Templates.Item.Consume;
-using client.inventory.manipulator;
-using tools;
+using client.inventory;
 
 namespace Application.Core.Channel.Net.Handlers;
 
@@ -34,39 +33,14 @@ namespace Application.Core.Channel.Net.Handlers;
  */
 public class UseSolomonHandler : UseItemHandlerBase
 {
-
-    public override async Task HandlePacket(InPacket p, IChannelClient c)
+    protected override async Task<bool> ApplyItemEffect(Player chr, Item invItem)
     {
-        p.readInt();
-        short slot = p.readShort();
-        int itemId = p.readInt();
+        if (invItem.SourceTemplate is not SolomenItemTemplate itemTemplate
+              || chr.getLevel() > itemTemplate.MaxLevel
+              || itemTemplate.Exp + chr.getGachaExp() > int.MaxValue)
+            return false;
 
-        {
-            await c.tryacquireClient();
-            try
-            {
-                var chr = c.OnlinedCharacter;
-
-                if (!TryGetItem(chr, slot , itemId, 1, out var slotItem))
-                {
-                    return;
-                }
-
-                if (slotItem.SourceTemplate is not SolomenItemTemplate itemTemplate
-                    || chr.getLevel() > itemTemplate.MaxLevel
-                    || itemTemplate.Exp + chr.getGachaExp() > int.MaxValue)
-                    return;
-
-                await chr.addGachaExp(itemTemplate.Exp);
-
-                await RemoveItemStrictly(chr, slotItem);
-            }
-            finally
-            {
-                c.releaseClient();
-            }
-        }
-
-        await c.SendPacket(PacketCreator.enableActions());
+        await chr.addGachaExp(itemTemplate.Exp);
+        return true;
     }
 }

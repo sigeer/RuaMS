@@ -19,6 +19,7 @@
 - `IsAbleToConsume`（`0xa10579`）
 - `sub_4F1176`（`0x4f1176`）检查目标背包是否有空槽
 - 发包后置：`this+2089 = 1`，`this+2090 = get_update_time()`
+  - 这两个字段（字节偏移 `CWvsContext+0x20A4/+0x20A8`）对应的 `INVENTORY_OPERATION` 首字节 `updateTick`（原服务端参数名 `fromDrop`，现已重命名）行为见 [CWvsContext_OnInventoryOperation_updateTick_分析.md](CWvsContext_OnInventoryOperation_updateTick_分析.md)。
 - 发包统一走 `CClientSocket::SendPacket(dword_BE7914, ...)`
 - `dword_BE7910` 非 0 时通常提示 "Not available"
 - `dword_BE7918` = `CWvsContext*`（`this = *dword_BE7918`）

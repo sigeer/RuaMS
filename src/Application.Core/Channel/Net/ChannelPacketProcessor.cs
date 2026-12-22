@@ -62,7 +62,7 @@ namespace Application.Core.Channel.Net
                 {(short)RecvOpcode.USE_GACHA_EXP, sp.GetRequiredService<UseGachaExpHandler>()},
                 {(short)RecvOpcode.USE_ITEM_REWARD, sp.GetRequiredService<ItemRewardHandler>()},
                 {(short)RecvOpcode.USE_REMOTE, sp.GetRequiredService<RemoteGachaponHandler>()},
-    {(short)RecvOpcode.USE_DEATHITEM, sp.GetRequiredService<UseDeathItemHandler>()},
+                {(short)RecvOpcode.USE_DEATHITEM, sp.GetRequiredService<UseDeathItemHandler>()},
                 {(short)RecvOpcode.USE_MAPLELIFE, sp.GetRequiredService<UseMapleLifeHandler>()},
                 {(short)RecvOpcode.USE_CATCH_ITEM, sp.GetRequiredService<UseCatchItemHandler>()},
 

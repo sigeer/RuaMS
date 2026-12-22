@@ -23,46 +23,29 @@
 
 using Application.Core.Server.life;
 using Application.Templates.Item.Consume;
-using client.inventory.manipulator;
-using tools;
+using client.inventory;
 
 namespace Application.Core.Channel.Net.Handlers;
 
 /**
  * @author AngelSL
  */
-public class UseSummonBagHandler : ChannelHandlerBase
+public class UseSummonBagHandler : UseItemHandlerBase
 {
 
-    public override async Task HandlePacket(InPacket p, IChannelClient c)
+    protected override async Task<bool> ApplyItemEffect(Player chr, Item invItem)
     {
-        //[4A 00][6C 4C F2 02][02 00][63 0B 20 00]
-        if (!c.OnlinedCharacter.isAlive())
-        {
-            await c.SendPacket(PacketCreator.enableActions());
-            return;
-        }
-        p.readInt();
-        short slot = p.readShort();
-        int itemId = p.readInt();
+        if (invItem.SourceTemplate is not SummonMobItemTemplate itemTemplate)
+            return false;
 
-        var toUse = c.OnlinedCharacter.getInventory(InventoryType.USE).getItem(slot);
-        if (toUse != null && toUse.getQuantity() > 0 && toUse.getItemId() == itemId)
+        foreach (var item in itemTemplate.SummonData)
         {
-            if (toUse.SourceTemplate is not SummonMobItemTemplate itemTemplate)
-                return;
-
-            foreach (var item in itemTemplate.SummonData)
+            if (Randomizer.nextInt(100) < item.Prob)
             {
-                if (Randomizer.nextInt(100) < item.Prob)
-                {
-                    await c.OnlinedCharacter.getMap().spawnMonsterOnGroundBelow(LifeFactory.Instance.GetMonsterTrust(item.Mob), c.OnlinedCharacter.getPosition());
-                }
+                await chr.getMap().spawnMonsterOnGroundBelow(LifeFactory.Instance.GetMonsterTrust(item.Mob), chr.getPosition());
             }
-
-            await InventoryManipulator.removeFromSlot(c, InventoryType.USE, slot, 1, false);
-
         }
-        await c.SendPacket(PacketCreator.enableActions());
+
+        return true;
     }
 }

@@ -1,5 +1,4 @@
 using Application.Resources.Messages;
-using client.inventory.manipulator;
 
 namespace Application.Core.Game.Commands.Gm2;
 
@@ -57,15 +56,6 @@ public class ClearSlotCommand : CommandBase
 
     private async Task RemovePlayerSlot(IChannelClient c, InventoryType type)
     {
-        bool isFromDrop = false;
-        for (short i = 0; i < 101; i++)
-        {
-            var tempItem = c.OnlinedCharacter.getInventory(type).getItem(i);
-            if (tempItem == null)
-            {
-                continue;
-            }
-            await InventoryManipulator.removeFromSlot(c, type, i, tempItem.getQuantity(), isFromDrop, false);
-        }
+        await c.OnlinedCharacter.Bag.RemoveFromInventory(type, updateTick: false);
     }
 }

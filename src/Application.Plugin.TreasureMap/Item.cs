@@ -116,7 +116,7 @@ namespace Application.Plugin.TreasureMap
                     await SayOK("这里什么也没有...");
                     break;
             }
-            await InventoryManipulator.removeFromSlot(c, _item.getInventoryType(), _item.getPosition(), _item.getQuantity(), true);
+            await getPlayer().Bag.RemoveFromInventory(_item, _item.getQuantity());
         }
 
         static int[] equipItemIds = ProviderSource.Instance.GetProvider(ProviderType.Equip).LoadAll().OfType<EquipTemplate>()
@@ -197,7 +197,7 @@ namespace Application.Plugin.TreasureMap
                     .LoadAll().OfType<ScrollItemTemplate>().Where(x => x.Req.Length == 0 && !x.Recover && !x.RandStat).Where(x => x.IncMAD > 0 || x.IncPDD > 0)
                     .Select(x => new LotteryMachinItem<int>(x.TemplateId, x.Cursed > 0 ? 5 : x.Success)).ToArray());
             }
-            else if (mapId == MapId.SLEEPYWOOD)
+            else if (mapId == MapId.HENESYS_PARK)
             {
                 // 移动 气血
                 return _scrollPool[mapId] = new LotteryMachine<int>(ProviderSource.Instance.GetProvider<IItemProvider>(ProviderType.Item)

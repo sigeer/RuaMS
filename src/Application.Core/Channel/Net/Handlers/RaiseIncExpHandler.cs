@@ -1,7 +1,6 @@
 using Application.Core.Channel.DataProviders;
 using client;
-using client.inventory.manipulator;
-using tools;
+using client.inventory;
 
 namespace Application.Core.Channel.Net.Handlers;
 
@@ -11,58 +10,43 @@ namespace Application.Core.Channel.Net.Handlers;
  * @author Xari
  * @author Ronan - added concurrency protection and quest progress limit
  */
-public class RaiseIncExpHandler : ChannelHandlerBase
+public class RaiseIncExpHandler : UseItemHandlerBase
 {
+    protected override bool ConsumeOnUse => true;
 
-    public override async Task HandlePacket(InPacket p, IChannelClient c)
+    protected override (short slot, int itemId) ReadPacket(InPacket p)
     {
-        sbyte inventorytype = p.ReadSByte();//nItemIT
-        short slot = p.readShort();//nSlotPosition
-        int itemid = p.readInt();//nItemID
+        p.ReadSByte(); // nItemIT
+        return (p.readShort(), p.readInt());
+    }
 
+    protected override async Task<bool> ApplyItemEffect(Player chr, Item invItem)
+    {
+        ItemInformationProvider ii = ItemInformationProvider.getInstance();
+        var consItem = ii.getQuestConsumablesInfo(invItem.getItemId());
+        if (consItem == null)
         {
-            await c.tryacquireClient();
-            try
-            {
-                ItemInformationProvider ii = ItemInformationProvider.getInstance();
-                var consItem = ii.getQuestConsumablesInfo(itemid);
-                if (consItem == null)
-                {
-                    return;
-                }
-
-                int infoNumber = consItem.questid;
-                Dictionary<int, int> consumables = consItem.items;
-
-                var chr = c.OnlinedCharacter;
-                var quest = QuestFactory.Instance.GetInstanceFromInfoNumber(infoNumber);
-                if (!chr.getQuest(quest).getStatus().Equals(QuestStatus.Status.STARTED))
-                {
-                    await c.SendPacket(PacketCreator.enableActions());
-                    return;
-                }
-
-                int consId;
-                var inv = chr.getInventory(InventoryTypeUtils.getByType(inventorytype));
-
-                consId = inv.getItem(slot)!.getItemId();
-                if (!consumables.ContainsKey(consId) || !chr.haveItem(consId))
-                {
-                    return;
-                }
-
-                await InventoryManipulator.removeFromSlot(c, InventoryTypeUtils.getByType(inventorytype), slot, 1, false, true);
-
-                int questid = quest.getId();
-                int nextValue = Math.Min(consumables.GetValueOrDefault(consId) + c.OnlinedCharacter.GetQuestProgressInt(questid, infoNumber), consItem.exp * consItem.grade);
-                await c.OnlinedCharacter.SetQuestProgress(questid, infoNumber, nextValue);
-
-                await c.SendPacket(PacketCreator.enableActions());
-            }
-            finally
-            {
-                c.releaseClient();
-            }
+            return false;
         }
+
+        int infoNumber = consItem.questid;
+        Dictionary<int, int> consumables = consItem.items;
+
+        var quest = QuestFactory.Instance.GetInstanceFromInfoNumber(infoNumber);
+        if (!chr.getQuest(quest).getStatus().Equals(QuestStatus.Status.STARTED))
+        {
+            return false;
+        }
+
+        int consId = invItem.getItemId();
+        if (!consumables.ContainsKey(consId) || !chr.haveItem(consId))
+        {
+            return false;
+        }
+
+        int questid = quest.getId();
+        int nextValue = Math.Min(consumables.GetValueOrDefault(consId) + chr.GetQuestProgressInt(questid, infoNumber), consItem.exp * consItem.grade);
+        await chr.SetQuestProgress(questid, infoNumber, nextValue);
+        return true;
     }
 }

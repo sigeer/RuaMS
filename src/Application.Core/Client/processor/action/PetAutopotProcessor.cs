@@ -162,7 +162,7 @@ public class PetAutopotProcessor
                 while (true)
                 {
                     short qtyToUse = (short)Math.Min(qtyCount, toUse.getQuantity());
-                    await InventoryManipulator.removeFromSlot(c, InventoryType.USE, slot, qtyToUse, false);
+                    await chr.Bag.RemoveFromInventory(toUse!, qtyToUse, false, false);
 
                     curHp += (int)(incHp * qtyToUse);
                     curMp += (int)(incMp * qtyToUse);

@@ -25,9 +25,7 @@ using Application.Core.Channel.DataProviders;
 using Application.Core.Channel.Net.Packets;
 using Application.Templates.Item;
 using Application.Templates.StatEffectProps;
-using client.inventory.manipulator;
-using System.ComponentModel.DataAnnotations;
-using tools;
+using client.inventory;
 
 namespace Application.Core.Channel.Net.Handlers;
 
@@ -39,57 +37,52 @@ namespace Application.Core.Channel.Net.Handlers;
  */
 public class ItemRewardHandler : UseItemHandlerBase
 {
-    public override async Task HandlePacket(InPacket p, IChannelClient c)
+    protected override (short slot, int itemId) ReadPacket(InPacket p)
     {
-        var slot = p.readShort();
-        var itemId = p.readInt(); // will load from xml I don't care.
-
-        if (!TryGetItem(c.OnlinedCharacter, slot, itemId, 1, out var it))
+        return (p.readShort(), p.readInt());
+    }
+    protected override async Task<bool> ApplyItemEffect(Player chr, Item invItem)
+    {
+        if (invItem.SourceTemplate is not IStatEffectReward template || template.Reward.Length == 0)
         {
-            return;
-        }
-
-        if (it.SourceTemplate is not IStatEffectReward template || template.Reward.Length == 0)
-        {
-            return;
+            return false;
         }
 
         // 已持有的唯一道具不会再获得，先剔除，避免抽中后 GainItem 静默失败但仍消耗奖励箱
-        var pool = template.Reward.Where(x => c.OnlinedCharacter.CanHoldUniquesOnly(x.ItemID)).ToArray();
+        var pool = template.Reward.Where(x => chr.CanHoldUniquesOnly(x.ItemID)).ToArray();
         if (pool.Length == 0)
         {
-            await c.SendPacket(MessagePacket.CannotGetNewItem());
-            return;
+            await chr.SendPacket(MessagePacket.CannotGetNewItem());
+            return false;
         }
 
         ItemInformationProvider ii = ItemInformationProvider.getInstance();
         var invSlotRequired = pool.GroupBy(x => ItemConstants.getInventoryType(x.ItemID))
-            .ToDictionary(x => x.Key, x => x.Max(y => (int)Math.Ceiling((float)y.Count / ii.getSlotMax(c, y.ItemID))));
+            .ToDictionary(x => x.Key, x => x.Max(y => (int)Math.Ceiling((float)y.Count / ii.getSlotMax(chr.Client, y.ItemID))));
 
-        if (!c.OnlinedCharacter.CanHold(invSlotRequired))
+        if (!chr.CanHold(invSlotRequired))
         {
-            await c.SendPacket(MessagePacket.CannotGetNewItem());
-            return;
+            await chr.SendPacket(MessagePacket.CannotGetNewItem());
+            return false;
         }
 
         var reward = new LotteryMachine<RewardData, int>(pool, x => x.Prob).GetRandomItem();
 
-        await c.OnlinedCharacter.GainItem(reward.ItemID, reward.Count, expires: reward.Period * 60 * 60 * 10);
-        await InventoryManipulator.removeById(c, InventoryType.USE, itemId, 1, false, false);
+        await chr.GainItem(reward.ItemID, reward.Count, expires: reward.Period * 60 * 60 * 10);
 
         if (!string.IsNullOrEmpty(reward.Effect))
         {
-            await c.OnlinedCharacter.SendPacket(EffectPacket.UIEffect(reward.Effect));
+            await chr.SendPacket(EffectPacket.UIEffect(reward.Effect));
         }
 
         if (!string.IsNullOrEmpty(reward.WorldMessage))
         {
             string msg = reward.WorldMessage;
-            msg = msg.Replace("/name", c.OnlinedCharacter.getName());
-            msg = msg.Replace("/item", c.CurrentCulture.GetItemName(reward.ItemID));
-            c.CurrentServer.NodeService.SendDropMessage(6, msg);
+            msg = msg.Replace("/name", chr.getName());
+            msg = msg.Replace("/item", chr.Client.CurrentCulture.GetItemName(reward.ItemID));
+            chr.Client.CurrentServer.NodeService.SendDropMessage(6, msg);
         }
 
-        await c.SendPacket(PacketCreator.enableActions());
+        return true;
     }
 }

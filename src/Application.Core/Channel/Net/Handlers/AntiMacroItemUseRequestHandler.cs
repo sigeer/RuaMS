@@ -58,7 +58,7 @@ public class AntiMacroItemUseRequestHandler : ChannelHandlerBase
         // ---- 发包 + 超时检测 ----
         await _antiMacro.SendAntiMacroAsync(chr, target, AntiMacroType.Item, onSuccess: async () =>
         {
-            await InventoryManipulator.removeFromSlot(c, InventoryType.USE, slot, 1, false);
+            await chr.Bag.RemoveFromInventory(item, 1, false, false);
         });
 
         await c.SendPacket(PacketCreator.enableActions());

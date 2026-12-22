@@ -299,29 +299,6 @@ public class InventoryManipulator
     }
 
     /// <summary>
-    /// 
-    /// </summary>
-    /// <param name="c"></param>
-    /// <param name="type"></param>
-    /// <param name="slot"></param>
-    /// <param name="quantity"></param>
-    /// <param name="fromDrop">不明</param>
-    /// <param name="consume">true：数量0时不会移除</param>
-    public static async Task removeFromSlot(IChannelClient c, InventoryType type, short slot, short quantity, bool fromDrop, bool consume = false)
-    {
-        Player chr = c.OnlinedCharacter;
-        var inv = chr.getInventory(type);
-        var item = inv.getItem(slot)!;
-
-        bool allowZero = consume && ItemConstants.isRechargeable(item.getItemId());
-        var (removeRes, _) = await inv.removeItem(slot, quantity, allowZero);
-        if (removeRes != null && type != InventoryType.CANHOLD)
-        {
-            await chr.SyncClientInventory(removeRes, fromDrop);
-        }
-    }
-
-    /// <summary>
     /// 自动补充平衡之怒
     /// </summary>
     /// <param name="chr"></param>
@@ -335,9 +312,18 @@ public class InventoryManipulator
         }
     }
 
-    public static async Task removeById(IChannelClient c, InventoryType type, int itemId, int quantity, bool fromDrop, bool consume)
+    /// <summary>
+    /// 按物品 ID 从指定背包中移除物品
+    /// </summary>
+    /// <param name="c"></param>
+    /// <param name="type"></param>
+    /// <param name="itemId"></param>
+    /// <param name="quantity"></param>
+    /// <param name="updateTick">写入客户端 INVENTORY_OPERATION 包的首字节。true：清除客户端独占请求门闩并刷新冷却时间戳；false：保持不变。</param>
+    /// <param name="consume"></param>
+    public static async Task removeById(IChannelClient c, InventoryType type, int itemId, int quantity, bool updateTick, bool consume)
     {
-        await c.OnlinedCharacter.Bag.RemoveFromInventory(type, quantity, i => i.getItemId() == itemId || i.getCashId() == itemId, fromDrop, consume);
+        await c.OnlinedCharacter.Bag.RemoveFromInventory(type, quantity, i => i.getItemId() == itemId || i.getCashId() == itemId, updateTick, consume);
     }
 
     private static bool isSameOwner(Item source, Item target)

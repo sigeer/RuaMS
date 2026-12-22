@@ -212,7 +212,7 @@ public class Shop
         if (canSell(item, quantity))
         {
             quantity = getSellingQuantity(item, quantity);
-            await InventoryManipulator.removeFromSlot(c, type, (byte)slot, quantity, false);
+            await c.OnlinedCharacter.Bag.RemoveFromInventory(item, quantity, false, false);
 
             ItemInformationProvider ii = ItemInformationProvider.getInstance();
             int recvMesos = ii.getPrice(item.getItemId(), quantity);

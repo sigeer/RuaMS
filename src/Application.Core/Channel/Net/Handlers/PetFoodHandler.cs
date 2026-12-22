@@ -21,75 +21,37 @@
  */
 
 
+using Application.Core.Game.Maps.AnimatedObjects;
+using Application.Templates.Item.Consume;
 using client.autoban;
-using client.inventory.manipulator;
-using tools;
+using client.inventory;
 
 namespace Application.Core.Channel.Net.Handlers;
 
-public class PetFoodHandler : ChannelHandlerBase
+public class PetFoodHandler : UseItemHandlerBase
 {
-    public override async Task HandlePacket(InPacket p, IChannelClient c)
+    protected override async Task<bool> ApplyItemEffect(Player chr, Item invItem)
     {
-        var chr = c.OnlinedCharacter;
-        AutobanManager abm = chr.getAutobanManager();
-        if (abm.getLastSpam(2) + 500 > c.CurrentServer.Node.getCurrentTime())
+        if (invItem.SourceTemplate is not PetFoodItemTemplate petFoodItemTemplate)
         {
-            await c.SendPacket(PacketCreator.enableActions());
-            return;
+            return false;
+        }
+
+        AutobanManager abm = chr.getAutobanManager();
+        if (abm.getLastSpam(2) + 500 > chr.Client.CurrentServer.Node.getCurrentTime())
+        {
+            return false;
         }
         abm.spam(2);
-        p.readInt(); // timestamp issue detected thanks to Masterrulax
-        abm.setTimestamp(1, c.CurrentServer.Node.getCurrentTimestamp(), 3);
-        if (chr.getNoPets() == 0)
-        {
-            await c.SendPacket(PacketCreator.enableActions());
-            return;
-        }
-        int previousFullness = 100;
-        sbyte slot = 0;
-        var pets = chr.getPets();
-        for (sbyte i = 0; i < 3; i++)
-        {
-            var petObj = pets[i];
-            if (petObj != null)
-            {
-                if (petObj.Fullness < previousFullness)
-                {
-                    slot = i;
-                    previousFullness = petObj.Fullness;
-                }
-            }
-        }
+        abm.setTimestamp(1, chr.Client.CurrentServer.Node.getCurrentTimestamp(), 3);
 
-        var pet = chr.GetPetByIndex(slot);
+        var pet = chr.getPets().OfType<MapPet>().OrderBy(x => x.Fullness).FirstOrDefault();
         if (pet == null)
         {
-            return;
+            return false;
         }
 
-        short pos = p.readShort();
-        int itemId = p.readInt();
-
-        {
-            await c.tryacquireClient();
-            try
-            {
-                var useInv = chr.getInventory(InventoryType.USE);
-
-                var use = useInv.getItem(pos);
-                if (use == null || (itemId / 10000) != 212 || use.getItemId() != itemId || use.getQuantity() < 1)
-                {
-                    return;
-                }
-
-                await pet.gainTamenessFullness(slot, (pet.Fullness <= 75) ? 1 : 0, 30, 1);   // 25+ "emptyness" to get +1 tameness
-                await InventoryManipulator.removeFromSlot(c, InventoryType.USE, pos, 1, false);
-            }
-            finally
-            {
-                c.releaseClient();
-            }
-        }
+        await pet.gainTamenessFullness(pet.PetSlot, (pet.Fullness <= 75) ? 1 : 0, petFoodItemTemplate.PetfoodInc, 1);   // 25+ "emptyness" to get +1 tameness
+        return true;
     }
 }

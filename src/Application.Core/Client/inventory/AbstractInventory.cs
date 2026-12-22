@@ -281,7 +281,8 @@ namespace Application.Core.Client.inventory
         protected virtual Task OnItemLeave(Item item)
         {
             _timedItems.RemoveWhere(x => x.Item == item);
-            item.Store = null;
+            if (ReferenceEquals(item.Store, this))
+                item.Store = null;
             return Task.CompletedTask;
         }
 

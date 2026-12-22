@@ -78,11 +78,11 @@ namespace Application.Core.Channel.DueyService
 
                     if (ItemConstants.isRechargeable(item.getItemId()))
                     {
-                        await InventoryManipulator.removeFromSlot(c, invType, itemPos, item.getQuantity(), true);
+                        await c.OnlinedCharacter.Bag.RemoveFromInventory(item, item.getQuantity(), false, true);
                     }
                     else
                     {
-                        await InventoryManipulator.removeFromSlot(c, invType, itemPos, amount, true, false);
+                        await c.OnlinedCharacter.Bag.RemoveFromInventory(item, amount, false, true, false);
                     }
 
                     item = item.copy();

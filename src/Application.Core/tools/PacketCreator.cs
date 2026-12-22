@@ -2328,6 +2328,10 @@ public class PacketCreator
     //}
 
     // CWvsContext::OnInventoryOperation
+    // 首字节 updateTick 对应客户端 OnInventoryOperation 开头的 Decode1：
+    // true  -> [CWvsContext+0x20A4] = 0; [CWvsContext+0x20A8] = get_update_time()（清除独占请求门闩并刷新时间戳）
+    // false -> 不修改上述字段
+    // 详细分析见 docs/ida/CWvsContext_OnInventoryOperation_updateTick_分析.md
     public static Packet InventoryOperation(bool updateTick, IEnumerable<IInventoryOperationCommand> commands)
     {
         OutPacket p = OutPacket.create(SendOpcode.INVENTORY_OPERATION);

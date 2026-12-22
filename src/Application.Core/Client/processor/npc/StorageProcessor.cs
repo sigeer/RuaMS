@@ -77,9 +77,9 @@ public class StorageProcessor
 
         Item? item;
 
-        item = inv.getItem(slot);
-        if (item != null && item.getItemId() == itemId
-                && (item.getQuantity() >= quantity || ItemConstants.isRechargeable(itemId)))
+        var invItem = inv.getItem(slot);
+        if (invItem != null && invItem.getItemId() == itemId
+                && (invItem.getQuantity() >= quantity || ItemConstants.isRechargeable(itemId)))
         {
             if (ItemId.isWeddingRing(itemId) || ItemId.isWeddingToken(itemId))
             {
@@ -89,12 +89,16 @@ public class StorageProcessor
 
             if (ItemConstants.isRechargeable(itemId))
             {
-                quantity = item.getQuantity();
+                quantity = invItem.getQuantity();
             }
 
-            item = item.copy();
+            item = invItem.copy();
             item.setQuantity(quantity);
-            await InventoryManipulator.removeFromSlot(storage.Owner.Client, invType, slot, quantity, false);
+            if (!await storage.Owner.Client.OnlinedCharacter.Bag.RemoveFromInventory(invItem, quantity, false, false))
+            {
+                await storage.Owner.SendPacket(PacketCreator.enableActions());
+                return;
+            }
         }
         else
         {

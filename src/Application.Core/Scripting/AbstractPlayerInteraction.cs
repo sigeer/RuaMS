@@ -589,7 +589,7 @@ public class AbstractPlayerInteraction : IClientMessenger
             {
                 await InventoryManipulator.addFromDrop(getClient(), pet, false);
                 await getPlayer().SummonPet(pet, slot, true);
-                await InventoryManipulator.removeFromSlot(c, InventoryType.CASH, target.PetItem.getPosition(), 1, false);
+                await getPlayer().Bag.RemoveFromInventory(target.PetItem, 1, false, false);
                 return pet;
             }
         }
@@ -729,7 +729,11 @@ public class AbstractPlayerInteraction : IClientMessenger
 
     public async Task RemoveFirstSlot(InventoryType type)
     {
-        await InventoryManipulator.removeFromSlot(getClient(), type, 1, 1, true);
+        var item = c.OnlinedCharacter.getInventory(type).getItem(1);
+        if (item != null)
+        {
+            await c.OnlinedCharacter.Bag.RemoveFromInventory(item, 1, false, true);
+        }
     }
 
 
@@ -798,7 +802,7 @@ public class AbstractPlayerInteraction : IClientMessenger
         if (tempItem == null)
             return;
 
-        await InventoryManipulator.removeFromSlot(c, InventoryType.EQUIPPED, slot, tempItem.getQuantity(), false, false);
+        await c.OnlinedCharacter.Bag.RemoveFromInventory(tempItem, tempItem.getQuantity(), false, false);
     }
 
 

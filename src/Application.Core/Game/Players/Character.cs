@@ -496,7 +496,7 @@ public partial class Player
             {
                 if (InventoryManipulator.isSandboxItem(item))
                 {
-                    await InventoryManipulator.removeFromSlot(Client, invType, item.getPosition(), item.getQuantity(), false);
+                    await Bag.RemoveFromInventory(item, item.getQuantity(), false, false);
                     await this.Pink("[" + Client.CurrentCulture.GetItemName(item.getItemId()) + "] has passed its trial conditions and will be removed from your inventory.");
                 }
             }
@@ -1173,6 +1173,15 @@ public partial class Player
         await SyncClientInventory([new InventoryAdd(item.getInventoryType(), item, item.getPosition())]);
     }
 
+    /// <summary>
+    /// 同步客户端背包操作
+    /// </summary>
+    /// <param name="op"></param>
+    /// <param name="updateTick">
+    /// 写入 INVENTORY_OPERATION 包的首字节，对应客户端 CWvsContext::OnInventoryOperation 的首字节。
+    /// true：清除客户端独占请求门闩并刷新冷却时间戳；
+    /// false：保持客户端门闩和时间戳不变。
+    /// </param>
     public async Task SyncClientInventory(IInventoryOperationCommand? op, bool updateTick = true)
     {
         if (op == null)
@@ -1181,6 +1190,15 @@ public partial class Player
         await SyncClientInventory([op], updateTick);
     }
 
+    /// <summary>
+    /// 同步客户端背包操作
+    /// </summary>
+    /// <param name="ops"></param>
+    /// <param name="updateTick">
+    /// 写入 INVENTORY_OPERATION 包的首字节，对应客户端 CWvsContext::OnInventoryOperation 的首字节。
+    /// true：清除客户端独占请求门闩并刷新冷却时间戳；
+    /// false：保持客户端门闩和时间戳不变。
+    /// </param>
     public async Task SyncClientInventory(IEnumerable<IInventoryOperationCommand> ops, bool updateTick = true)
     {
         if (ops.Count() == 0)
@@ -2904,7 +2922,7 @@ public partial class Player
 
         if (quantity <= iQuant && iQuant > 0)
         {
-            await InventoryManipulator.removeFromSlot(Client, type, (byte)slot, quantity, false);
+            await Bag.RemoveFromInventory(item, quantity, false, false);
             int recvMesos = ii.getPrice(itemid, quantity);
             if (recvMesos > 0)
             {

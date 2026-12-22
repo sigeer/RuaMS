@@ -1351,7 +1351,7 @@ public class StatEffect : IBuffSource, ISkillEffect
 
         if (checkItems.BulletItem != null && checkItems.BulletCount > 0)
         {
-            await InventoryManipulator.removeFromSlot(applyfrom.Client, InventoryType.USE, checkItems.BulletItem.getPosition(), (short)checkItems.BulletCount, false, true);
+            await applyfrom.Bag.RemoveFromInventory(checkItems.BulletItem, (short)checkItems.BulletCount, checkQuantity: false, updateTick: false, consume: true);
             await InventoryManipulator.RechargeBalanceFury(applyfrom, checkItems.BulletItem);
         }
 

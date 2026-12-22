@@ -22,54 +22,37 @@
 
 
 using Application.Core.Channel.DataProviders;
-using client.inventory.manipulator;
-using tools;
+using client.inventory;
 
 namespace Application.Core.Channel.Net.Handlers;
 
 /**
  * @author Matze
  */
-public class UseItemHandler : ChannelHandlerBase
+public class UseItemHandler : UseItemHandlerBase
 {
-    public override async Task HandlePacket(InPacket p, IChannelClient c)
+    protected override async Task<bool> ApplyItemEffect(Player chr, Item toUse)
     {
-        var chr = c.OnlinedCharacter;
-
-        if (!chr.isAlive())
+        var itemEffect = ItemInformationProvider.getInstance().getItemEffect(toUse.getItemId());
+        if (itemEffect == null)
         {
-            await c.SendPacket(PacketCreator.enableActions());
-            return;
+            return false;
         }
-        ItemInformationProvider ii = ItemInformationProvider.getInstance();
-        p.readInt();
-        short slot = p.readShort();
-        int itemId = p.readInt();
-        var toUse = chr.getInventory(InventoryType.USE).getItem(slot);
-        if (toUse != null && toUse.getQuantity() > 0 && toUse.getItemId() == itemId)
+
+        if (toUse.getItemId() != ItemId.HAPPY_BIRTHDAY)
         {
-            var itemEffect = ii.GetItemEffectTrust(toUse.getItemId());
-            if (toUse.getItemId() != ItemId.HAPPY_BIRTHDAY)
+            if (!await itemEffect.applyTo(chr))
             {
-                if (await itemEffect.applyTo(chr))
-                {
-                    await remove(c, slot);
-                }
-            }
-            else
-            {
-                foreach (var player in chr.getMap().getAllPlayers())
-                {
-                    await itemEffect.applyTo(player);
-                }
-                await remove(c, slot);
+                return false;
             }
         }
-    }
-
-    private async Task remove(IChannelClient c, short slot)
-    {
-        await InventoryManipulator.removeFromSlot(c, InventoryType.USE, slot, 1, false);
-        await c.SendPacket(PacketCreator.enableActions());
+        else
+        {
+            foreach (var player in chr.getMap().getAllPlayers())
+            {
+                await itemEffect.applyTo(player);
+            }
+        }
+        return true;
     }
 }

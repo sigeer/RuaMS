@@ -91,7 +91,7 @@ public class WeddingHandler : ChannelHandlerBase
                                                         newItem = item.copy();
                                                         newItem.setQuantity(quantity);
                                                         marriage.addGiftItem(groomWishlist, newItem);
-                                                        await InventoryManipulator.removeFromSlot(c, type, slot, quantity, false, false);
+                                                        await chr.Bag.RemoveFromInventory(item, quantity, fromDrop: false);
 
                                                         KarmaManipulator.toggleKarmaFlagToUntradeable(newItem);
                                                         marriage.setIntProperty(groomWishlistProp, giftCount + 1);

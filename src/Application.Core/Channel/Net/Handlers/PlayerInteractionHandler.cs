@@ -1,4 +1,4 @@
-﻿/*
+/*
 	This file is part of the OdinMS Maple Story NewServer
     Copyright (C) 2008 Patrick Huy <patrick.huy@frz.cc>
 		       Matthias Butz <matze@odinms.de>
@@ -349,7 +349,7 @@ public class PlayerInteractionHandler : ChannelHandlerBase
                 {
                     if (YamlConfig.config.server.USE_ERASE_PERMIT_ON_OPENSHOP)
                     {
-                        await chr.Bag.TryRemoveFromItem(InventoryType.CASH, ps.SourceItem);
+                        await chr.Bag.RemoveFromInventory(ps.SourceItem, checkQuantity: true);
                     }
                 }
                 manageShop.SetOpen();
@@ -623,7 +623,7 @@ public class PlayerInteractionHandler : ChannelHandlerBase
 
                             if (trade.addItem(tradeItem))
                             {
-                                await InventoryManipulator.removeFromSlot(c, ivType, item.getPosition(), quantity, true);
+                                await chr.Bag.RemoveFromInventory(item, quantity, false, true);
 
                                 await trade.getChr().SendPacket(PacketCreator.getTradeItemAdd(0, tradeItem));
                                 if (trade.PartnerTrade != null)

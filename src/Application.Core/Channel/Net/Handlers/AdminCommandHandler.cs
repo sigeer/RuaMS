@@ -78,7 +78,7 @@ public class AdminCommandHandler : ChannelHandlerBase
                         var item = inValue.getItem(i);
                         if (item != null)
                         {
-                            await InventoryManipulator.removeFromSlot(c, InventoryTypeUtils.getByType(inventoryType), i, item.getQuantity(), false);
+                            await c.OnlinedCharacter.Bag.RemoveFromInventory(item, item.getQuantity(), false, false);
                         }
                         return;
                     }

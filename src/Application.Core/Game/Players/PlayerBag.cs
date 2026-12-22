@@ -92,7 +92,21 @@ namespace Application.Core.Game.Players
             Dispose(disposing: true);
         }
 
-        async Task RemoveItemInternal(AbstractInventory inv, Item invItem, short quantity = 1, bool fromDrop = true, bool consume = false, bool showMessage = false)
+        private bool CheckItemForRemove(Item invItem, short quantity, bool checkQuantity, out AbstractInventory inv)
+        {
+            if (invItem.Store is AbstractInventory store && this[store.Type] == store)
+            {
+                inv = store;
+                if (!checkQuantity || invItem.getQuantity() >= quantity)
+                {
+                    return true;
+                }
+            }
+            inv = null!;
+            return false;
+        }
+
+        private async Task<bool> RemoveItemCore(AbstractInventory inv, Item invItem, short quantity, bool updateTick, bool consume, bool showMessage)
         {
             bool allowZero = consume && ItemConstants.isRechargeable(invItem.getItemId());
             var (removeRes, actualRemoved) = await inv.removeItem(invItem.getPosition(), quantity, allowZero);
@@ -100,66 +114,83 @@ namespace Application.Core.Game.Players
             {
                 if (inv.getType() != InventoryType.CANHOLD)
                 {
-                    await Owner.SyncClientInventory(removeRes, fromDrop);
+                    await Owner.SyncClientInventory(removeRes, updateTick);
                 }
 
                 if (showMessage && actualRemoved > 0)
                     await Owner.SendPacket(PacketCreator.getShowItemGain(invItem.getItemId(), (short)-actualRemoved, true));
+
+                return true;
             }
+            return false;
         }
 
         /// <summary>
-        /// 移除type栏中slot上的物品quantity个
+        /// 移除背包中的物品
         /// </summary>
-        /// <param name="type"></param>
-        /// <param name="slot"></param>
+        /// <param name="invItem"></param>
         /// <param name="quantity"></param>
-        /// <param name="fromDrop"></param>
+        /// <param name="checkQuantity">检查数量是否足够移除</param>
+        /// <param name="updateTick">
+        /// 写入客户端 INVENTORY_OPERATION 包的首字节。
+        /// true：清除客户端独占请求门闩并刷新冷却时间戳；
+        /// false：保持客户端门闩和时间戳不变。
+        /// </param>
         /// <param name="consume"></param>
+        /// <param name="showMessage"></param>
         /// <returns></returns>
-        public async Task<bool> TryRemoveFromSlot(InventoryType type, short slot, short quantity = 1, bool fromDrop = true, bool consume = false, bool showMessage = false)
+        public async Task<bool> RemoveFromInventory(Item invItem, short quantity = 1, bool checkQuantity = true, bool updateTick = true, bool consume = false, bool showMessage = false)
         {
-            var inv = this[type];
-            var item = inv.getItem(slot);
-            if (item == null)
+            if (!CheckItemForRemove(invItem, quantity, checkQuantity, out var inv))
+            {
                 return false;
-
-            return await TryRemoveFromItem(type, item, quantity, fromDrop, consume, showMessage);
+            }
+            return await RemoveItemCore(inv, invItem, quantity, updateTick, consume, showMessage);
         }
 
         /// <summary>
-        /// 移除type栏中的物品，数量不足则移除失败
+        /// 执行使用道具的逻辑，成功后再移除道具
         /// </summary>
-        /// <param name="type"></param>
-        /// <param name="invItem">必须来自<see cref="Inventory"/></param>
+        /// <param name="invItem"></param>
+        /// <param name="task">返回是否消耗道具</param>
         /// <param name="quantity"></param>
-        /// <param name="fromDrop"></param>
+        /// <param name="updateTick">
+        /// 写入客户端 INVENTORY_OPERATION 包的首字节。
+        /// true：清除客户端独占请求门闩并刷新冷却时间戳；
+        /// false：保持客户端门闩和时间戳不变。
+        /// </param>
         /// <param name="consume"></param>
+        /// <param name="showMessage"></param>
         /// <returns></returns>
-        public async Task<bool> TryRemoveFromItem(InventoryType type, Item invItem, short quantity = 1, bool fromDrop = true, bool consume = false, bool showMessage = false)
+        public async Task<bool> TryUseItem(Item invItem, Func<Task<bool>> task, short quantity = 1, bool updateTick = true, bool consume = false, bool showMessage = false)
         {
-            var inv = this[type];
-            if (invItem.getQuantity() < quantity)
+            if (!CheckItemForRemove(invItem, quantity, true, out _))
+            {
                 return false;
+            }
 
-            if (!inv.Contains(invItem))
+            if (!await task())
+            {
                 return false;
+            }
 
-            await RemoveItemInternal(inv, invItem, quantity, fromDrop, consume, showMessage);
-
-            return true;
+            return await RemoveFromInventory(invItem, quantity, checkQuantity: true, updateTick: updateTick, consume: consume, showMessage: showMessage);
         }
 
         /// <summary>
-        /// 
+        /// 批量移除指定类型背包中的物品
         /// </summary>
         /// <param name="invType"></param>
         /// <param name="toRemoveCount">须为正数</param>
         /// <param name="filter"></param>
-        /// <param name="fromDrop"></param>
+        /// <param name="updateTick">
+        /// 写入客户端 INVENTORY_OPERATION 包的首字节。
+        /// true：清除客户端独占请求门闩并刷新冷却时间戳；
+        /// false：保持客户端门闩和时间戳不变。
+        /// </param>
         /// <param name="consume"></param>
-        /// <param name="showMessage"></param>
-        public async Task RemoveFromInventory(InventoryType invType, int toRemoveCount = int.MaxValue, Func<Item, bool>? filter = null, bool fromDrop = true, bool consume = false, GainItemShow show = GainItemShow.NotShown)
+        /// <param name="show"></param>
+        public async Task RemoveFromInventory(InventoryType invType, int toRemoveCount = int.MaxValue, Func<Item, bool>? filter = null, bool updateTick = true, bool consume = false, GainItemShow show = GainItemShow.NotShown)
         {
             var inv = this[invType];
 
@@ -187,7 +218,7 @@ namespace Application.Core.Game.Players
 
             if (invType != InventoryType.CANHOLD)
             {
-                await Owner.SyncClientInventory(ops, fromDrop);
+                await Owner.SyncClientInventory(ops, updateTick);
             }
 
             if (show != GainItemShow.NotShown)
@@ -207,7 +238,7 @@ namespace Application.Core.Game.Players
         public async Task ClearPartyQuestItems()
         {
             InventoryType[] includedInv = [InventoryType.USE, InventoryType.ETC];
-            await BatchRemoveFromInventory(includedInv, item => (item.SourceTemplate as ItemTemplateBase)?.PartyQuest ?? false, showMessage: true);
+            await BatchRemoveFromInventory(includedInv, item => (item.SourceTemplate as ItemTemplateBase)?.PartyQuest ?? false, updateTick: false, showMessage: true);
         }
 
         /// <summary>
@@ -216,14 +247,26 @@ namespace Application.Core.Game.Players
         public async Task ClearWhenLogout()
         {
             InventoryType[] includedInv = [InventoryType.EQUIP, InventoryType.EQUIPPED, InventoryType.SETUP, InventoryType.ETC];
-            await BatchRemoveFromInventory(includedInv, item => item.SourceTemplate.ExpireOnLogout, showMessage: true);
+            await BatchRemoveFromInventory(includedInv, item => item.SourceTemplate.ExpireOnLogout, updateTick: false, showMessage: true);
         }
 
-        public async Task BatchRemoveFromInventory(InventoryType[] inventoryTypes, Func<Item, bool>? filter = null, bool fromDrop = true, bool consume = false, bool showMessage = false)
+        /// <summary>
+        /// 批量移除多个类型背包中的物品
+        /// </summary>
+        /// <param name="inventoryTypes"></param>
+        /// <param name="filter"></param>
+        /// <param name="updateTick">
+        /// 写入客户端 INVENTORY_OPERATION 包的首字节。
+        /// true：清除客户端独占请求门闩并刷新冷却时间戳；
+        /// false：保持客户端门闩和时间戳不变。
+        /// </param>
+        /// <param name="consume"></param>
+        /// <param name="showMessage"></param>
+        public async Task BatchRemoveFromInventory(InventoryType[] inventoryTypes, Func<Item, bool>? filter = null, bool updateTick = true, bool consume = false, bool showMessage = false)
         {
             foreach (var type in inventoryTypes)
             {
-                await RemoveFromInventory(type, int.MaxValue, filter, fromDrop, consume, showMessage ? GainItemShow.ShowInChat : GainItemShow.NotShown);
+                await RemoveFromInventory(type, int.MaxValue, filter, updateTick, consume, showMessage ? GainItemShow.ShowInChat : GainItemShow.NotShown);
             }
         }
 

@@ -100,9 +100,9 @@ public class ScrollHandler : ChannelHandlerBase
                     return;
                 }
 
-                await c.OnlinedCharacter.Bag.TryRemoveFromSlot(InventoryType.USE, scroll.getPosition(), 1, false);
+                await c.OnlinedCharacter.Bag.RemoveFromInventory(scroll, updateTick: false);
                 if (wscroll != null)
-                    await c.OnlinedCharacter.Bag.TryRemoveFromSlot(InventoryType.USE, wscroll.getPosition(), 1, false);
+                    await c.OnlinedCharacter.Bag.RemoveFromInventory(wscroll, updateTick: false);
 
                 if (scrollResult == Equip.ScrollResult.CURSE)
                 {

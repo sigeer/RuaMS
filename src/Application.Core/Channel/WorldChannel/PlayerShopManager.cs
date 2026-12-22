@@ -189,11 +189,11 @@ namespace Application.Core.Channel
 
             if (ItemConstants.isRechargeable(shopItem.getItem().getItemId()))
             {
-                await InventoryManipulator.removeFromSlot(chr.Client, ivType, ivItem.getPosition(), ivItem.getQuantity(), true);
+                await chr.Bag.RemoveFromInventory(ivItem, ivItem.getQuantity(), false, true);
             }
             else
             {
-                await InventoryManipulator.removeFromSlot(chr.Client, ivType, ivItem.getPosition(), (short)(bundles * perBundle), true);
+                await chr.Bag.RemoveFromInventory(ivItem, (short)(bundles * perBundle), false, true);
             }
 
             if (shop is PlayerShop ps)

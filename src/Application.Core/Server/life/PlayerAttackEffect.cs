@@ -40,7 +40,7 @@ public class PlayerAttackEffect : ISkillEffect
 
         if (bulletCount > 0)
         {
-            await InventoryManipulator.removeFromSlot(attackInfo.Attacker.Client, InventoryType.USE, usedBullet.getPosition(), (short)bulletCount, false, true);
+            await attackInfo.Attacker.Bag.RemoveFromInventory(usedBullet, (short)bulletCount, false, false, true);
             await InventoryManipulator.RechargeBalanceFury(attackInfo.Attacker, usedBullet);
         }
 

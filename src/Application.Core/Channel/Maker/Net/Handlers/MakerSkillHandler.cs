@@ -1,5 +1,5 @@
 using Application.Core.Channel.Net;
-using client.inventory.manipulator;
+using client.inventory;
 using Microsoft.Extensions.Logging;
 using tools;
 
@@ -24,6 +24,7 @@ namespace Application.Core.Channel.Maker.Net.Handlers
                     int type = p.readInt();
                     int toCreate = p.readInt();
                     int toDisassemble = -1, pos = -1;
+                    Item? toDisassembleItem = null;
                     bool makerSucceeded = true;
 
                     MakerItemCreateEntry? recipe = null;
@@ -49,8 +50,8 @@ namespace Application.Core.Channel.Maker.Net.Handlers
                         p.readInt(); // 1... probably inventory type
                         pos = p.readInt();
 
-                        var it = c.OnlinedCharacter.getInventory(InventoryType.EQUIP).getItem((short)pos);
-                        if (it != null && it.getItemId() == toCreate)
+                        toDisassembleItem = c.OnlinedCharacter.getInventory(InventoryType.EQUIP).getItem((short)pos);
+                        if (toDisassembleItem != null && toDisassembleItem.getItemId() == toCreate)
                         {
                             toDisassemble = toCreate;
 
@@ -178,7 +179,7 @@ namespace Application.Core.Channel.Maker.Net.Handlers
                         default:
                             if (toDisassemble != -1)
                             {
-                                await InventoryManipulator.removeFromSlot(c, InventoryType.EQUIP, (short)pos, 1, false);
+                                await c.OnlinedCharacter.Bag.RemoveFromInventory(toDisassembleItem!, 1, false, false);
                             }
                             else
                             {

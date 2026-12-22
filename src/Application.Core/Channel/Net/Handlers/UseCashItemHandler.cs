@@ -224,7 +224,7 @@ public class UseCashItemHandler : ChannelHandlerBase
                 }
                 if (await getIncubatedItem(c, itemId))
                 {
-                    await InventoryManipulator.removeFromSlot(c, InventoryTypeUtils.getByType(inventory2), slot2, 1, false);
+                    await player.Bag.RemoveFromInventory(item2, 1, false, false);
                     await remove(c, position, itemId);
                 }
                 return;
@@ -625,7 +625,7 @@ public class UseCashItemHandler : ChannelHandlerBase
             await c.SendPacket(PacketCreator.sendVegaScroll(result == ScrollResult.SUCCESS ? 0x41 : 0x43));
             //opcodes 0x42, 0x44: "this item cannot be used"; 0x39, 0x45: crashes
 
-            await InventoryManipulator.removeFromSlot(c, InventoryType.USE, uSlot, 1, false);
+            await player.Bag.RemoveFromInventory(uitem, 1, false, false);
             await remove(c, position, itemId);
 
             IChannelClient client = c;
@@ -644,7 +644,7 @@ public class UseCashItemHandler : ChannelHandlerBase
 
                     if (result == ScrollResult.CURSE)
                     {
-                        await InventoryManipulator.removeFromSlot(chr.Client, InventoryType.EQUIP, toScroll.getPosition(), 1, false);
+                        await chr.Bag.RemoveFromInventory(toScroll, 1, false, false);
                     }
                     else
                     {
@@ -677,13 +677,13 @@ public class UseCashItemHandler : ChannelHandlerBase
         if (it == null || it.getItemId() != itemid)
         {
             it = cashInv.findById(itemid);
-            if (it != null)
+            if (it == null)
             {
-                position = it.getPosition();
+                return;
             }
         }
 
-        await InventoryManipulator.removeFromSlot(c, InventoryType.CASH, position, 1, true, false);
+        await c.OnlinedCharacter.Bag.RemoveFromInventory(it, 1, false, true);
     }
 
     private static async Task<bool> getIncubatedItem(IChannelClient c, int id)

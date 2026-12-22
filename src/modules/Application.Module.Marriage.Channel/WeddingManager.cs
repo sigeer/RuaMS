@@ -13,6 +13,7 @@ using Application.Shared.Items;
 using Application.Utility.Compatible;
 using client.inventory;
 using client.inventory.manipulator;
+using MapsterMapper;
 using MarriageProto;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -55,7 +56,7 @@ namespace Application.Module.Marriage.Channel
         }
 
 
-        public bool AcceptProposal(Player sender, Player receiver, int usedItem)
+        public async Task<bool> AcceptProposal(Player sender, Player receiver, int usedItem)
         {
             int newItemId = EngageItem.GetEngagementBoxId(usedItem);
 
@@ -71,16 +72,16 @@ namespace Application.Module.Marriage.Channel
                 var marriageData = _mapper.Map<MarriageInfo>(res.Data);
                 _marriageManager.SetPlayerMarriageInfo(marriageData);
 
-                InventoryManipulator.removeById(sender.getClient(), InventoryType.USE, usedItem, 1, false, false);
+                await InventoryManipulator.removeById(sender.getClient(), InventoryType.USE, usedItem, 1, false, false);
 
-                sender.GainItem(newItemId, 1);
-                receiver.GainItem(newItemId + 1, 1);
+                await sender.GainItem(newItemId, 1);
+                await receiver.GainItem(newItemId + 1, 1);
 
-                sender.SendPacket(WeddingPackets.OnMarriageResult(marriageData));
-                receiver.SendPacket(WeddingPackets.OnMarriageResult(marriageData));
+                await sender.SendPacket(WeddingPackets.OnMarriageResult(marriageData));
+                await receiver.SendPacket(WeddingPackets.OnMarriageResult(marriageData));
 
-                sender.SendPacket(WeddingPackets.OnNotifyWeddingPartnerTransfer(receiver.Id, receiver.getMapId()));
-                receiver.SendPacket(WeddingPackets.OnNotifyWeddingPartnerTransfer(sender.Id, sender.getMapId()));
+                await sender.SendPacket(WeddingPackets.OnNotifyWeddingPartnerTransfer(receiver.Id, receiver.getMapId()));
+                await receiver.SendPacket(WeddingPackets.OnNotifyWeddingPartnerTransfer(sender.Id, sender.getMapId()));
 
                 return true;
             }
@@ -108,7 +109,7 @@ namespace Application.Module.Marriage.Channel
 
         public async Task TryInviteGuest(Player chr, Item item, int marriageId, string guestName)
         {
-            if (chr.Bag.TryRemoveFromItem(InventoryType.ETC, item))
+            if (await chr.Bag.RemoveFromInventory(item, checkQuantity: true))
             {
                 await _transport.TryInviteGuest(new MarriageProto.InviteGuestRequest
                 {

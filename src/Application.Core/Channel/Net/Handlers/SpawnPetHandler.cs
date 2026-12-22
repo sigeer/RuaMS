@@ -66,7 +66,7 @@ public class SpawnPetHandler : ChannelHandlerBase
                         var nextPetItem = petItem.EvolvePet(chr);
                         if (nextPetItem != null)
                         {
-                            await InventoryManipulator.removeFromSlot(c, InventoryType.CASH, slot, 1, false, false);
+                            await chr.Bag.RemoveFromInventory(petItem, 1, false, false);
                             await InventoryManipulator.addFromDrop(c, nextPetItem, false);
                             petItem = nextPetItem;
                         }
