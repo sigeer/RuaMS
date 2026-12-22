@@ -33,8 +33,8 @@ public class DoorHandler : ChannelHandlerBase
 {
     public override async Task HandlePacket(InPacket p, IChannelClient c)
     {
-        int doorOId = p.readInt();
-        p.readByte(); // specifies if backwarp or not, 1 town to target, 0 target to town
+        int doorId = p.readInt();
+        byte backwarp = p.readByte(); // 1: 城镇侧门（城镇→区域地图），0: 区域地图侧门（区域地图→城镇）
 
         var chr = c.OnlinedCharacter;
         if (chr.isChangingMaps() || chr.isBanned())
@@ -43,7 +43,14 @@ public class DoorHandler : ChannelHandlerBase
             return;
         }
 
-        if (chr.getMap().getMapObject(doorOId) is DoorObject door)
+        // 客户端 USE_DOOR (0x85) 的 int 字段在两种门上的含义不同：
+        // - 区域地图侧（backwarp=0）：回传 SPAWN_DOOR 下发的 id，即服务端 DoorObject.getObjectId()；
+        // - 城镇侧（backwarp=1）：城镇门没有 SPAWN_DOOR，客户端发送 PARTYDATA.memberId[slot]（门主人角色 id）。
+        DoorObject? door = backwarp == 1
+            ? chr.getMap().GetMapObjects(x => x is DoorObject d && d.OwnerId == doorId).OfType<DoorObject>().FirstOrDefault()
+            : chr.getMap().getMapObject(doorId) as DoorObject;
+
+        if (door != null)
         {
             await door.warp(chr);
             return;

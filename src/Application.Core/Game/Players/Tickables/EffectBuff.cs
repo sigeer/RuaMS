@@ -60,7 +60,7 @@ namespace Application.Core.Game.Players.Tickables
             else if (BuffStat == BuffStat.MysticDoor && Effect.getSourceId() == Priest.MYSTIC_DOOR)
             {
                 // 时空门借用了 SOULARROW
-                Door.attemptRemoveDoor(_chr);
+                await Door.attemptRemoveDoor(_chr);
             }
             await base.OnUnmounted();
         }

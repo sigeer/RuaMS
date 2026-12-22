@@ -871,16 +871,16 @@ public class PacketCreator
     /**
      * Gets a packet to spawn a door.
      *
-     * @param ownerid  The door's owner ID.
+     * @param doorId   The door's map object ID (DoorObject.getObjectId()).
      * @param pos      The position of the door.
      * @param launched Already deployed the door.
-     * @return The remove door packet.
+     * @return The spawn door packet.
      */
-    public static Packet spawnDoor(int ownerid, Point pos, bool launched)
+    public static Packet spawnDoor(int doorId, Point pos, bool launched)
     {
         OutPacket p = OutPacket.create(SendOpcode.SPAWN_DOOR);
         p.writeBool(launched);
-        p.writeInt(ownerid);
+        p.writeInt(doorId);
         p.writePos(pos);
         return p;
     }
@@ -888,11 +888,11 @@ public class PacketCreator
     /**
      * Gets a packet to remove a door.
      *
-     * @param ownerId The door's owner ID.
-     * @param town
+     * @param doorId The door's map object ID (DoorObject.getObjectId()).
+     * @param town   Town-side door removal is sent as SPAWN_PORTAL with NONE sentinels.
      * @return The remove door packet.
      */
-    public static Packet removeDoor(int ownerId, bool town)
+    public static Packet removeDoor(int doorId, bool town)
     {
         OutPacket p;
         if (town)
@@ -905,7 +905,7 @@ public class PacketCreator
         {
             p = OutPacket.create(SendOpcode.REMOVE_DOOR);
             p.writeByte(0);
-            p.writeInt(ownerId);
+            p.writeInt(doorId);
         }
         return p;
     }

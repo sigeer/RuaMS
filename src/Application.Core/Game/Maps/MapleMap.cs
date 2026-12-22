@@ -115,6 +115,7 @@ public class MapleMap : IMap, INamedInstance
     public XiGuai? XiGuai { get; set; }
     public MapTemplate SourceTemplate { get; }
     public CommandLoop<IMap> CommandLoop { get; }
+    public bool IsOnCommandLoop => CommandLoop.IsOnLoop;
     public bool IsLargeMap { get; }
     public bool UseRangedView => IsLargeMap;
     public MapleMap(MapTemplate mapTemplate, WorldChannel worldChannel, AbstractEventInstanceManager? eim)

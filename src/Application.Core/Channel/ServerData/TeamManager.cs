@@ -161,7 +161,9 @@ namespace Application.Core.Channel.ServerData
                 foreach (var item in team.Members)
                 {
                     var chrActor = csrv.getPlayerStorage().GetCharacterActor(item.Id);
-                    chrActor?.Send(async m =>
+                    // 该方法可能从地图 loop（如门销毁、进图）调用，目标可能是同层其他地图；
+                    // 只投递，不等待，避免跨所有者 await Send 被拒绝
+                    chrActor?.Post(async m =>
                     {
                         var chr = m.getCharacterById(item.Id);
                         if (chr != null)

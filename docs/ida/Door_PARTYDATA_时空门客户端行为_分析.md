@@ -88,12 +88,27 @@ if (townMapId != 999999999 && areaMapId != 999999999) {
 - 275 → `CTownPortalPool::OnTownPortalCreated` (**0x7BD6C6**)
   - 解码顺序：`Decode1 launched`、`Decode4 id`、`Decode2 X`、`Decode2 Y`
   - 用 `id` 在池内哈希表查找（`sub_7BE739`）；按坐标找 foothold，创建技能 2311002 的 `MDOOR`/`FRAME` 动画图层。
-  - **`id` 是服务端 `DoorObject.getObjectId()`（地图对象 OID）**，不是 owner 角色 id。`PacketCreator.spawnDoor` 的参数名 `ownerid` 有误导性，调用处传入的是 `getObjectId()`。
+  - 客户端只把 `id` 当作 `CTownPortalPool` 的 key 保存并原样回传（区域地图侧 `USE_DOOR`），**没有要求它必须是 owner 角色 id**；服务端当前传 `DoorObject.getObjectId()`，只要 spawn/remove/USE_DOOR 三处一致即可。
 - 276 → `CTownPortalPool::OnTownPortalRemoved` (**0x7BE064**)
   - 解码顺序：`Decode1 flag`（服务端固定写 0）、`Decode4 id`
   - 按 `id` 查池；当 `flag == 0` 时播放移除动画并销毁画布/图层。
 
 这两个包只负责**区域地图上的可见门实体**；城镇侧的门不是地图对象，而是由 `PARTYDATA` / `TOWNPORTAL` 驱动的图层。
+
+`SPAWN_DOOR` / `REMOVE_DOOR` 里的 `id` 在客户端只作为 `CTownPortalPool` 哈希表的 key 使用（`sub_7BE739` 按 `Decode4` 的值查池），没有与角色 id 做任何关联，因此服务端只要 spawn/remove 使用同一个值即可。当前服务端两处都传 `DoorObject.getObjectId()`，与客户端行为一致。
+
+### 2.5 客户端上行 `USE_DOOR` (0x85 = 133) 的 int 字段：两种门含义不同
+
+`CUserLocal::HandleUpKeyDown` (**0x94DF9B**) 在按下上键且附近没有普通 portal 时，根据 `CField+0x154` 走两条路径：
+
+| 路径 | 触发条件 | 客户端发送 | int 字段含义 |
+|------|----------|------------|--------------|
+| 城镇侧 | `CField+0x154 != 0` | `sub_5375ED` (**0x5375ED**) | `PARTYDATA.memberId[slot]`，即**门主人角色 id**；byte 固定 `1` |
+| 区域地图侧 | `CField+0x154 == 0` | `sub_7BD594` (**0x7BD594**) | `CTownPortalPool` 记录的 `[record+8]`，即服务端 `SPAWN_DOOR` 下发的 **DoorObject OID**；byte 固定 `0` |
+
+- `sub_5375ED` 通过 `sub_A3F9DC(slot)` 取 `PARTYDATA` 对应槽位记录，确认 `doorTownMapId == 当前地图`、`doorAreaMapId != 0 && != 999999999` 后，把 `PARTYDATA.memberId[slot]` 编码为 int 发送。
+- `sub_7BD594` 遍历 `CTownPortalPool` 的哈希表，命中玩家脚下 40×100 矩形后，把池记录的 `id`（`OnTownPortalCreated` 时从包内 `Decode4` 写入）编码为 int 发送。
+- 结论：**客户端对 `SPAWN_DOOR` 下发值的语义要求是“服务端自洽的 key”**（spawn、remove、区域侧 USE_DOOR 回传三处一致即可）；**城镇侧 USE_DOOR 明确发送的是门主人角色 id**，不是地图对象 OID。
 
 ---
 
@@ -155,8 +170,8 @@ bool sub_A3F9DC(CWvsContext* ctx, int slot, TOWNPORTAL* out)
 | 玩家进/出门所在区域地图或城镇地图时同步该队员门图层 | `DoorObject.sendSpawnData/sendDestroyData`：当 `from.getId() == chr.getMapId()` 且是本队成员时发 `partyPortal(slot, town, area, pos)` / `partyPortal(slot, NONE, NONE, (0,0))`，随后发 `spawnPortal`/`spawnDoor` 或 `removeDoor` |
 | 区域地图门视觉创建/移除 | `PacketCreator.spawnDoor(OID, pos, launched)` (0x113)、`removeDoor(OID, false)` (0x114，`byte 0 + int OID`) |
 | 城镇门视觉由 `TOWNPORTAL`/`PARTYDATA` 驱动，移除用哨兵 `999999999` | `PacketCreator.removeDoor(OID, true)` 发 `0x43 + int NONE + int NONE`；`spawnPortal` 发 `0x43 + int town + int area + writePos` |
-| 管理人员（非本地图队友）缓存的门数据过期 | `Door.Destroy()` 末尾 `Owner.silentPartyUpdate()` → `TeamManager.ChannelNotify` → 对频道内各队友发 subtype 7 `SILENT_UPDATE`，`AddPartyStatus` 读到该玩家已无门/已不在 `PlayerStorage`，写 `NONE,NONE,0,0` |
-| 换频道/离开世界时清理时空门 | `ChannelClient.LeaveWorld`：先从 `Players` 摘除角色，再 `CancelBuff(BuffStat.MysticDoor)`（排在 `SaveBuff` 之前），`EffectBuff.OnUnmounted` → `Door.attemptRemoveDoor` → `InvokeRemoveDoorCommand`；`Door.Destroy(cancelBuff)` 只在门仍是该玩家当前门时取消 buff，避免延迟销毁的旧门误取消新门 buff |
+| 管理人员（非本地图队友）缓存的门数据过期 | `Door.Destroy()` 在 `Owner.MapModel` 的 loop 内调用 `Owner.silentPartyUpdate()` → `TeamManager.ChannelNotify`（向各队友 actor `Post`）→ 对频道内各队友发 subtype 7 `SILENT_UPDATE`，`AddPartyStatus` 读到该玩家已无门/已不在 `PlayerStorage`，写 `NONE,NONE,0,0` |
+| 换频道/离开世界时清理时空门 | `ChannelClient.LeaveWorld`：先从 `Players` 摘除角色，再 `CancelBuff(BuffStat.MysticDoor)`（排在 `SaveBuff` 之前），`EffectBuff.OnUnmounted` → `Door.attemptRemoveDoor` → `InvokeRemoveDoorCommand`；`Door.Destroy()` 按 `Player.Door` 是否仍是当前门决定是否取消 buff，避免延迟销毁的旧门误取消新门 buff |
 
 ### 为什么关闭门必须 `silentPartyUpdate`
 
@@ -181,18 +196,25 @@ bool sub_A3F9DC(CWvsContext* ctx, int slot, TOWNPORTAL* out)
 
 **未确认 / 未在本次处理**
 
-- `CField+0x154` 的具体字段语义（`CUserLocal::Init` 用它二选一：用 `GetTownPortalPos` 还是用门记录里的 X/Y）。
-- 城镇侧按上键发送的是队员角色 id（0x85 + byte 1），服务端 `DoorHandler` 按地图对象 OID 查找；城镇门交互是否能正常匹配需要另行核对。
+- `CField+0x154` 的具体字段语义（`CUserLocal::Init` 与 `HandleUpKeyDown` 用它二选一：走城镇 `pt=6` 时空门落点/`PARTYDATA` 槽位路径，还是走区域地图 `CTownPortalPool` 路径）。
 - `PARTYDATA` 中 `memberMapId` 服务端当前写 `?? 0` 而客户端按 `999999999` 判定无效；本次未改动（不影响门字段清理结论）。
+
+**关于 `DoorHandler` 与 id 的历史**
+
+- 旧实现（`0a707f7d9` 之前）`DoorObject` 发 `spawnDoor(Owner.Id, ...)`、`removeDoor(Owner.Id, ...)`，`DoorHandler` 按 `Owner.Id` 遍历地图里的 `DoorObject` 匹配；当时城镇侧与区域侧都靠 owner id 匹配。
+- `0a707f7d9` 把发包改成 `getObjectId()`，同时把 `DoorHandler` 改成 `getMapObject(doorOId)`，但保留了“两处都当 OID”的假设。区域侧 USE_DOOR 回传的确实是 OID，能匹配；**城镇侧 USE_DOOR 回传的是 `PARTYDATA.memberId[slot]`（owner id）**，按 OID 查地图对象永远查不到，会走 `BlockMapMessage(6)`。
+- 本次修复：`DoorHandler` 读取第二个字节 `backwarp`，`backwarp == 1`（城镇侧）按 `DoorObject.OwnerId` 查找，`backwarp == 0`（区域侧）仍按 `getObjectId()` 查找。
 
 ---
 
 ## 6. 本次代码改动
 
 - `ChannelClient.LeaveWorld`：在 `SaveBuff(chr)` 之前 `CancelBuff(BuffStat.MysticDoor)`，离开频道不保留时空门 buff。
-- `Door`：`ownerId` 改为从 `Player Owner` 读取，`Owner` 在构造时注入；`Destroy(bool cancelBuff = false)` 按是否为当前门决定是否取消 `MysticDoor` buff，并在移除地图对象后调用 `Owner.silentPartyUpdate()`（队友客户端 `PARTYDATA` 门字段同步清空）。
-- `InvokeRemoveDoorCommand`：根据 `Player.Door` 是否仍是同一个 Door 传入 `cancelBuff`，避免 3 秒延迟销毁的旧门误取消新门 buff。
+- `Door`：`ownerId` 改为从 `Player Owner` 读取，`Owner` 在构造时注入；`Destroy()` 在 `Owner.MapModel` 的 loop 内检查 `Player.Door` 是否为当前门（是则清空并取消 `MysticDoor` buff）并调用 `Owner.silentPartyUpdate()`；区域门与城镇门分别通过 `IMap.IsOnCommandLoop` 判断：当前地图 loop 内直接 `RemoveMapObject`，否则向各自地图 `Post` 移除。
+- `InvokeRemoveDoorCommand`：只负责延迟/转发调用 `Door.Destroy()`；是否取消 buff 由 `Destroy` 按当前门判断，避免 3 秒延迟销毁的旧门误取消新门 buff。
 - `DoorObject`：`OwnerId` 读取 `Door.Owner.Id`。
 - `TeamPacketCreator` / `Door` 注释补充：说明 `AddPartyStatus` 下发的 16 字节门记录是客户端绘制队伍成员时空门所需，以及关闭门必须刷新队伍状态的原因。
 - 删除已无调用方的跨频道门清理链路：`RequestRemoveDoorCommand`、`IChannelServerTransport.SendRemoveDoor` 实现、`BuffHandlers.RemoveDoor` / `PlayerFieldHandlers.RemoveDoor`、`ChannelSendCode.RemoveDoor` / `ChannelRecvCode.OnDoorRemoved` 及 `Door.proto`。`Door` 直接保存在创建者 `Player.Door` 上（仅当前频道有效），移除统一在本地经 `InvokeRemoveDoorCommand` 完成，不再经过 master/其他频道。
 - 未改动 `AddPartyStatus` 的门字段格式（与客户端 `PARTYDATA` / `partyPortal` 解码完全对应）。
+- `DoorHandler`：根据 USE_DOOR 第二个字节区分城镇侧（按 `DoorObject.OwnerId`）与区域侧（按 `getObjectId()`）；`PacketCreator.spawnDoor` / `removeDoor` 参数名改为 `doorId` 并注明是 `DoorObject.getObjectId()`。
+- `IMap` 增加 `IsOnCommandLoop`（`MapleMap` 转发 `CommandLoop.IsOnLoop`），供地图内实体判断是否需要向目标地图 loop 投递；`TeamManager.ChannelNotify` 改用 `Post`，避免从地图 loop 调用时触发跨所有者 `await Send` 校验。

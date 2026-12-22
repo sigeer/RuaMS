@@ -49,6 +49,10 @@ namespace Application.Core.Game.Maps
         /// </summary>
         public bool IsLargeMap { get; }
         bool UseRangedView { get; }
+        /// <summary>
+        /// 当前执行流是否正处在这张地图的 CommandLoop 内
+        /// </summary>
+        bool IsOnCommandLoop { get; }
         #region Info
         void addSelfDestructive(Monster mob);
         void allowSummonState(bool b);

@@ -14,12 +14,6 @@ public class InvokeRemoveDoorCommand : IWorldChannelAsyncCommand
 
     public async Task Execute(WorldChannel ctx)
     {
-        var owner = _expectedDoor.Owner;
-        var isCurrentDoor = ReferenceEquals(owner.Door, _expectedDoor);
-        if (isCurrentDoor)
-        {
-            owner.Door = null;
-        }
-        await _expectedDoor.Destroy(isCurrentDoor);
+        await _expectedDoor.Destroy();
     }
 }

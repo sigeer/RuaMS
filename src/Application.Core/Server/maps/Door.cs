@@ -88,29 +88,35 @@ public class Door
     /// <summary>
     /// 销毁地图上的门实体
     /// </summary>
-    /// <param name="cancelBuff">门仍是该玩家的当前门时，是否同步取消施法者的时空门buff</param>
-    public async Task Destroy(bool cancelBuff = false)
+    public async Task Destroy()
     {
         dispose();
 
-        if (cancelBuff)
+        var owner = Owner;
+        var areaDoor = getAreaDoor();
+        var townDoor = getTownDoor();
+
+        // 玩家状态（Door 引用、MysticDoor buff、队伍 PARTYDATA）在玩家当前所在地图的 loop 上处理；
+        // 若调用方已在该地图 loop 内则直接执行，避免多余的队列跳转
+        await RunOnMap(owner.MapModel, async () =>
         {
-            await Owner.CancelBuff(BuffStat.MysticDoor);
-        }
+            var isCurrentDoor = ReferenceEquals(owner.Door, this);
+            if (isCurrentDoor)
+            {
+                owner.Door = null;
+                await owner.CancelBuff(BuffStat.MysticDoor);
+            }
 
-        DoorObject areaDoor = this.getAreaDoor();
-        DoorObject townDoor = this.getTownDoor();
+            // 客户端 PARTYDATA 按队伍槽位缓存了成员的门坐标（AddPartyStatus 下发），
+            // 关闭门后必须刷新队伍数据，否则不在当前地图/城镇的队友客户端会残留旧门信息。
+            // 玩家离开频道时已从 PlayerStorage 摘除，按 id 回查会落空，所以通过 Door 持有的 Owner 直接通知队伍
+            owner.silentPartyUpdate();
+        });
 
-        IMap target = this.getTarget();
-        IMap town = this.getTown();
-
-        await target.RemoveMapObject(areaDoor, chr => areaDoor.sendDestroyData(chr.Client));
-        await town.RemoveMapObject(townDoor, chr => townDoor.sendDestroyData(chr.Client));
-
-        // 客户端 PARTYDATA 按队伍槽位缓存了成员的门坐标（AddPartyStatus 下发），
-        // 关闭门后必须刷新队伍数据，否则不在当前地图/城镇的队友客户端会残留旧门信息。
-        // 玩家离开频道时已从 PlayerStorage 摘除，按 id 回查会落空，所以通过 Door 持有的 Owner 直接通知队伍
-        Owner.silentPartyUpdate();
+        // 两个门对象分别属于区域地图和城镇地图，各自在所在地图的 loop 上移除；
+        // 同地图直接执行，不同地图才投递（不同地图的客户端门池彼此独立）
+        await RemoveDoorObject(areaDoor);
+        await RemoveDoorObject(townDoor);
 
 
 
@@ -129,7 +135,27 @@ public class Door
         //}
     }
 
-    public static void attemptRemoveDoor(Player owner)
+    private static Task RemoveDoorObject(DoorObject door)
+    {
+        var map = door.getFrom();
+        return RunOnMap(map, async () =>
+        {
+            await map.RemoveMapObject(door, chr => door.sendDestroyData(chr.Client));
+        });
+    }
+
+    private static Task RunOnMap(IMap map, Func<Task> action)
+    {
+        if (map.IsOnCommandLoop)
+        {
+            return action();
+        }
+
+        map.Post(async _ => await action());
+        return Task.CompletedTask;
+    }
+
+    public static async Task attemptRemoveDoor(Player owner)
     {
         var destroyDoor = owner.Door;
         if (destroyDoor == null || !destroyDoor.dispose())
@@ -137,7 +163,6 @@ public class Door
             return;
         }
 
-        var currentServer = owner.Client.CurrentServer;
         long effectTimeLeft = 3000 - destroyDoor.getElapsedDeployTime();   // portal deployment effect duration
         if (effectTimeLeft > 0)
         {
@@ -146,11 +171,9 @@ public class Door
         }
         else
         {
-            // 地图 → 频道是向上调用：只投递，不能等待
-            currentServer.Post(new InvokeRemoveDoorCommand(destroyDoor));
+            // 调用方通常已在玩家所在地图的 loop 内：直接按目标地图分发，同地图内联执行
+            await destroyDoor.Destroy();
         }
-
-        return;
     }
 
     private IPortal? getTownDoorPortal(int doorid)
