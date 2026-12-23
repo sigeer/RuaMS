@@ -25,21 +25,21 @@ namespace Application.Core.Channel.InProgress
         {
             // 与多进程模式的 RemoteChannelNodeServer 一致：只入队，不等待频道命令循环执行完。
             // 否则「频道命令 → 中心服命令 → 广播回频道命令」会互相等待。
-            _ = DispatchSafeAsync(type, data);
+            DispatchSafe(type, data);
             return Task.CompletedTask;
         }
 
         public override Task SendMessage(int type)
         {
-            _ = DispatchSafeAsync(type, ByteString.Empty);
+            DispatchSafe(type, ByteString.Empty);
             return Task.CompletedTask;
         }
 
-        private async Task DispatchSafeAsync(int type, ByteString data)
+        private void DispatchSafe(int type, ByteString data)
         {
             try
             {
-                await ChannelServer.MessageDispatcherV.DispatchAsync(type, data);
+                ChannelServer.MessageDispatcherV.Dispatch(type, data);
             }
             catch (Exception ex)
             {
