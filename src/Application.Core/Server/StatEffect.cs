@@ -57,6 +57,8 @@ namespace Application.Core.Server;
  */
 public class StatEffect : IBuffSource, ISkillEffect
 {
+    private const int DoorDeployMaxGroundDistance = 42;
+
     private short watk, matk, wdef, mdef;
     private short hp, mp;
     private double hpR, mpR;
@@ -496,6 +498,7 @@ public class StatEffect : IBuffSource, ISkillEffect
                 // BOWMAN
                 case Priest.MYSTIC_DOOR:
                     statups[BuffStat.MysticDoor] = x;
+                    InnerCooldown = 5000;
                     break;
                 case Hunter.SOUL_ARROW:
                 case Crossbowman.SOUL_ARROW:
@@ -1091,37 +1094,36 @@ public class StatEffect : IBuffSource, ISkillEffect
 
         if (isCaster && isMagicDoor())
         {
-            // 先取消旧门 buff，避免新 buff 注册时旧 buff 的 OnUnmounted 按 ownerId 移除刚创建的新门
-            await applyto.CancelBuff(BuffStat.MysticDoor);
+            // 一个玩家只能创建一个门
+            var map = applyto.getMap();
+            var playerPos = applyto.getPosition();
+            var doorPosition = map.getGroundBelow(playerPos);
 
-            // Magic Door
-            int y = applyto.getFh();
-            if (y == 0)
+            // 必须站在平地上：脚下要有 foothold、不能是斜坡，且离地面不能超过阈值（防止空中施放）
+            var foothold = map.Footholds.FindBelowFoothold(playerPos);
+            if (foothold == null
+                || foothold.IsSlope()
+                || Math.Abs(doorPosition.Y - playerPos.Y) > DoorDeployMaxGroundDistance)
             {
-                y = applyto.getMap().getGroundBelow(applyto.getPosition()).Y;    // thanks Lame for pointing out unusual cases of doors sending players on ground below
+                await applyto.Pink("Mystic Door cannot be cast on a slope, try elsewhere.");
+                return false;
             }
-            Point doorPosition = new Point(applyto.getPosition().X, y);
 
-            var (createDoorCode, door) = Door.TryCreateDoor(applyto, doorPosition);
-            if (createDoorCode == 0 && door != null)
+            var door = Door.TryCreateDoor(applyto, doorPosition);
+            if (door != null)
             {
-                applyto.Door = door;
-                applyto.silentPartyUpdate();
+                if (applyto.HasBuff(BuffStat.MysticDoor))
+                {
+                    await applyto.CancelBuff(BuffStat.MysticDoor);
+                }
 
-                await door.getTarget().spawnDoor(door.getAreaDoor());
-                await door.getTown().spawnDoor(door.getTownDoor());
+                applyto.Door = door;
+
+                await door.Spawn();
             }
             else
             {
-                if (createDoorCode == -2)
-                {
-                    await applyto.Pink("Mystic Door cannot be cast on a slope, try elsewhere.");
-                }
-                else if (createDoorCode == -1)
-                {
-                    await applyto.Pink("There are no door portals available for the town at this moment. Try again later.");
-                }
-
+                await applyto.Pink("There are no door portals available for the town at this moment. Try again later.");
                 return false;
             }
         }

@@ -304,7 +304,7 @@ Encode1 0 或 1
 |-----------|-----------|------|
 | `pt` 0–13 | `PortalConstants` 只定义 `TELEPORT_PORTAL=1`、`MAP_PORTAL=2`、`DOOR_PORTAL=6` | **12 种类型没有具名常量**，注释「9. 触碰触发」挂在类上而不是常量上 |
 | 建 portal | `PortalFactory.makePortal(type, tpl)`：2→`MapPortal`，6→`MysticDoorPortal`，其余→`GenericPortal(type)` | 行为上可用（`enterPortal` 只看 script/tm），但 9/12/13 这类"客户端自行处理"的类型在服务端没有语义区分 |
-| `pt=6` | 被视为 `MysticDoorPortal` 并分配 id `0x81+` | 客户端 `pt=6` **根本不生成 portal 对象**，只把坐标注册到 `CField+94`。服务端把地图数据里的落点当成门实体，属于实现差异 |
+| `pt=6` | 被视为 `MysticDoorPortal` 并分配 id `0x80+`（`0x80 + 槽位`，对应门出生 spawnPoint 的高位标记 + 槽位） | 客户端 `pt=6` **根本不生成 portal 对象**，只把坐标注册到 `CField+94`。服务端把地图数据里的落点当成门实体，属于实现差异 |
 | `pt=9` 碰到即发 | 靠 `ChangeMapSpecialHandler` 收到 `0x64` 后跑脚本 | 可用，但**不校验** `delay`/距离/是否真站在 portal 上 |
 | `pt=3` 走进去 | `ChangeMapHandler` 收到 `0x26` 后 `distanceSq > 400000` 拒绝，然后 `enterPortal` | 可用（400000 ≈ 632px，客户端的碰撞矩形远小于此，没有副作用） |
 | `pt=10` 同图传送 | 客户端发 `0x65` → `InnerPortalHandler` **空实现** | **缺口**：同图双向门（`ph` 图层那类）目前服务端什么也不做，玩家会被"卡"在原地等 `enableActions` |

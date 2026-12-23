@@ -473,7 +473,7 @@ public partial class Player
     public bool canDoor()
     {
         var door = Door;
-        return door == null || (door.isActive() && door.getElapsedDeployTime() > 5000);
+        return door == null || door.isActive();
     }
 
     public void setHasSandboxItem()

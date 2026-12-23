@@ -29,6 +29,16 @@ namespace Application.Core.Game.Players
         public List<Player> getPartyMembersOnSameMap() => Party <= 0 ? [] : MapModel.getAllPlayers().Where(x => x.Party == Party).ToList();
 
         public bool IsSameParty(Player chr) => Party > 0 && chr.Party == Party;
+
+        /// <summary>
+        /// 城镇侧时空门落点槽位：有队伍取队伍槽位，无队伍固定 0。
+        /// 客户端 CField::OnTownPortalChanged / GetTownPortalPos 按 PARTYDATA 槽位（无队伍时按 TOWNPORTAL 取 0）绘制。
+        /// </summary>
+        public int getDoorSlot()
+        {
+            int slot = getParty()?.GetMemberSlot(Id) ?? 0;
+            return slot < 0 ? 0 : slot;
+        }
         public async Task updatePartyMemberHP()
         {
             foreach (var player in this.getPartyMembersOnSameMap())

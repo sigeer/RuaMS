@@ -201,7 +201,10 @@ namespace Application.Core.Game.Maps
         WorldChannel getChannelServer();
 
         IPortal? getDoorPortal(int doorid);
-        bool TryGetEffectiveDoorPortal([MaybeNullWhen(false)] out MysticDoorPortal portal);
+        /// <summary>
+        /// 按队伍槽位取城镇侧时空门落点：对应地图 WZ pt=6 的第 slot 个点（PortalFactory 分配 id = 0x81 + slot）
+        /// </summary>
+        MysticDoorPortal? GetDoorPortalBySlot(int slot);
 
 
         #region Npc
@@ -290,8 +293,6 @@ namespace Application.Core.Game.Maps
         void restoreMapSpawnPoints();
         Task sendNightEffect(Player chr);
         void setAllowSpawnPointInBox(bool allow, Rectangle box);
-
-        Task spawnDoor(DoorObject door);
         Task spawnKite(Kite kite);
         Task spawnMesoDrop(int meso, Point position, IMapObject dropper, Player owner, bool playerDrop, DropType droptype, short delay = 0);
         Task spawnMist(Mist mist, int duration, bool fake);

@@ -52,7 +52,7 @@ public class GrenadeEffectHandler : ChannelHandlerBase
                 int skillLevel = chr.getSkillLevel(skillId);
                 if (skillLevel > 0)
                 {
-                    await chr.getMap().broadcastMessage(chr, PacketCreator.throwGrenade(chr.getId(), position, keyDown, skillId, skillLevel), position);
+                    await chr.BroadcastMap(PacketCreator.throwGrenade(chr.getId(), position, keyDown, skillId, skillLevel), chr.Id);
                 }
                 break;
             default:

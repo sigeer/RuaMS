@@ -34,7 +34,9 @@ public class PortalFactory
 
     public PortalFactory()
     {
-        nextDoorPortal = 0x80 + 1;
+        // pt=6 门 portal 的 id 从 0x80 开始，与客户端 SET_FIELD.spawnPoint 字节编码一致：
+        // bit7=1 表示走时空门出生分支（CUserLocal::Init），低 7 位为队伍槽位（0..5）
+        nextDoorPortal = 0x80;
     }
 
     public IPortal makePortal(int type, MapPortalTemplate portal)
