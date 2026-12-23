@@ -17,13 +17,21 @@ namespace Application.Core.Channel.Message
         }
 
 
-        public Task DispatchAsync(int msgId, ByteString content)
+        /// <summary>
+        /// 把中心服消息排到频道节点命令循环的队尾，不等待 handler 完成。
+        /// <para>
+        /// 不用 <c>_server.Send(Func)</c>（内部是 <c>CommandLoop.Register</c> 的 await 语义）：
+        /// 调用方可能本身就在频道（L0）或频道/地图（L1/L2）命令循环里，后代→同辈/祖先的
+        /// await Send 会被方向校验拒绝；而且 handler 通常要 <c>BroadcastAsync</c> 到频道（L1），
+        /// 在频道循环里 await 它还可能成环。节点循环是单读者，按入队顺序串行执行，
+        /// handler 仍是 await 到完成的（不游离），异常由循环统一记录。
+        /// </para>
+        /// </summary>
+        public void Dispatch(int msgId, ByteString content)
         {
             if (_handlers.TryGetValue(msgId, out var handler))
             {
-                // drain 必须 await 到 handler 完成：否则 handler 在第一个 await 之后游离到
-                // 线程池，却仍带着频道 owner 标记，会让后续的 Send 误判成「同所有者」而内联执行。
-                return _server.Send(async s =>
+                _server.Post(async s =>
                 {
                     using var activity = GameMetrics.ActivitySource.StartActivity("HandleMasterPacket");
                     activity?.SetTag("Handler", handler.GetType().Name);

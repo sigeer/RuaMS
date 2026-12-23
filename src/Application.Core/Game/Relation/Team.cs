@@ -28,6 +28,23 @@ namespace Application.Core.Game.Relation
         public List<TeamMember> GetTeamMembers() => members.Values.ToList();
 
         /// <summary>
+        /// 成员在队伍中的槽位（0..5），与客户端 PARTYDATA / pt=6 落点数组下标一致
+        /// </summary>
+        public int GetMemberSlot(int memberId)
+        {
+            var index = 0;
+            foreach (var member in members.Values)
+            {
+                if (member.Id == memberId)
+                {
+                    return index;
+                }
+                index++;
+            }
+            return -1;
+        }
+
+        /// <summary>
         /// 当需要获取完整Player时的获取队员，都会要求在同一频道
         /// </summary>
         /// <param name="currentServer"></param>

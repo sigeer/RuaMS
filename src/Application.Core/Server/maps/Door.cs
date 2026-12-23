@@ -38,14 +38,16 @@ public class Door
 {
     WorldChannel _channelServer;
     public Player Owner { get; }
-    public int ownerId => Owner.Id;
 
     private long deployTime;
     private bool active;
 
-    private DoorObject townDoor = null!;
-    private DoorObject areaDoor = null!;
-
+    public DoorObject TownDoor { get; set; }= null!;
+    public DoorObject AreaDoor { get; set; } = null!;
+    /// <summary>
+    /// 城镇侧门当前使用的队伍槽位（与客户端 PARTYDATA / pt=6 落点下标一致）
+    /// </summary>
+    public int Slot { get; private set; }
     Door(Player owner)
     {
         _channelServer = owner.Client.CurrentServer;
@@ -55,34 +57,52 @@ public class Door
         this.active = true;
     }
 
-    public static (int State, Door? Door) TryCreateDoor(Player chr, Point areaPos)
+    public static Door? TryCreateDoor(Player chr, Point areaPos)
     {
         var townMap = chr.MapModel.getReturnMap();
-        if (!CanDeployDoor(chr.MapModel, areaPos))
+        // 城镇侧落点必须与客户端绘制位置一致：客户端按队伍槽位取 pt=6[slot]（无队伍取 0），
+        // 不能用“第一个空闲 portal”，否则重放时槽位与落点会错位。
+        var slot = chr.getDoorSlot();
+        var townPortal = townMap.GetDoorPortalBySlot(slot);
+        if (townPortal == null)
         {
-            return (-2, null);
-        }
-
-        if (!townMap.TryGetEffectiveDoorPortal(out var townPortal))
-        {
-            return (-1, null);
+            return null;
         }
 
         var door = new Door(chr);
+        door.Slot = slot;
         door.CreateDoorObject(chr.MapModel, areaPos, townMap, townPortal);
-        return (0, door);
+        return door;
     }
 
-    static bool CanDeployDoor(IMap map, Point pos)
+    /// <summary>
+    /// 队伍槽位变化时迁移城镇侧门：客户端按槽位绘制，服务端记录的落点（AddPartyStatus 与传送坐标）必须跟随新槽位。
+    /// 区域地图侧的门位置与 OID 保持不变。
+    /// </summary>
+    /// <returns>迁移成功时返回旧槽位，未变化或目标槽位无落点时返回 -1</returns>
+    public int Migrate(int slot)
     {
-        Point? toStep = map.getPointBelow(pos);
-        return toStep != null && toStep.Value.distance(pos) <= 42;
+        if (slot == Slot)
+        {
+            return -1;
+        }
+
+        var townPortal = TownDoor.MapModel.GetDoorPortalBySlot(slot);
+        if (townPortal == null)
+        {
+            return -1;
+        }
+
+        var oldSlot = Slot;
+        Slot = slot;
+        TownDoor.Relocate(townPortal);
+        return oldSlot;
     }
 
     public void CreateDoorObject(IMap areaMap, Point areaPos, IMap townMap, MysticDoorPortal townDoorPortal)
     {
-        this.areaDoor = new DoorObject(this, areaMap, areaPos, townMap);
-        this.townDoor = new DoorObject(this, townMap, townDoorPortal, areaMap);
+        this.AreaDoor = new DoorObject(this, areaMap, areaPos);
+        this.TownDoor = new DoorObject(this, townMap, townDoorPortal);
     }
 
     /// <summary>
@@ -93,8 +113,6 @@ public class Door
         dispose();
 
         var owner = Owner;
-        var areaDoor = getAreaDoor();
-        var townDoor = getTownDoor();
 
         // 玩家状态（Door 引用、MysticDoor buff、队伍 PARTYDATA）在玩家当前所在地图的 loop 上处理；
         // 若调用方已在该地图 loop 内则直接执行，避免多余的队列跳转
@@ -115,29 +133,26 @@ public class Door
 
         // 两个门对象分别属于区域地图和城镇地图，各自在所在地图的 loop 上移除；
         // 同地图直接执行，不同地图才投递（不同地图的客户端门池彼此独立）
-        await RemoveDoorObject(areaDoor);
-        await RemoveDoorObject(townDoor);
+        await RemoveDoorObject(AreaDoor);
+        await RemoveDoorObject(TownDoor);
+    }
 
+    public async Task Spawn()
+    {
+        await RunOnMap(TownDoor.MapModel, async () =>
+        {
+            await TownDoor.MapModel.AddMapObject(TownDoor, c => TownDoor.sendSpawnData(c, false));
+        });
 
-
-        //// 坐标传送都是0x80，时空门的第1个portal也是0x80，前面移除了这个portal，这里重新生成？--portalFactory让时空门的portalid从0x80+1开始
-        //if (this.getTownPortal().getId() == 0x80)
-        //{
-        //    foreach (Player chr in townChars)
-        //    {
-        //        var door = chr.getMainTownDoor();
-        //        if (door != null)
-        //        {
-        //            townDoor.sendSpawnData(chr.getClient());
-        //            chr.addVisibleMapObject(townDoor);
-        //        }
-        //    }
-        //}
+        await RunOnMap(AreaDoor.MapModel, async () =>
+        {
+            await AreaDoor.MapModel.AddMapObject(AreaDoor, c => AreaDoor.sendSpawnData(c, false));
+        });
     }
 
     private static Task RemoveDoorObject(DoorObject door)
     {
-        var map = door.getFrom();
+        var map = door.MapModel;
         return RunOnMap(map, async () =>
         {
             await map.RemoveMapObject(door, chr => door.sendDestroyData(chr.Client));
@@ -176,34 +191,15 @@ public class Door
         }
     }
 
-    private IPortal? getTownDoorPortal(int doorid)
-    {
-        return townDoor.getTown().getDoorPortal(doorid);
-    }
-
-    public int getOwnerId()
-    {
-        return Owner.Id;
-    }
-
     public DoorObject getTownDoor()
     {
-        return townDoor;
+        return TownDoor;
     }
 
-    public DoorObject getAreaDoor()
-    {
-        return areaDoor;
-    }
-
-    public IMap getTown()
-    {
-        return townDoor.getTown();
-    }
 
     public IMap getTarget()
     {
-        return townDoor.getTo();
+        return AreaDoor.MapModel;
     }
 
 

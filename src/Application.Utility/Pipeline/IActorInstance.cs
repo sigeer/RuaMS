@@ -3,6 +3,7 @@ namespace Application.Utility.Pipeline
 
     public interface IActorInstance<TContext> where TContext: IActorInstance<TContext>
     {
+        CommandLoop<TContext> CommandLoop { get; }
         string InstanceName { get; }
         Task Send(ICommand command);
 

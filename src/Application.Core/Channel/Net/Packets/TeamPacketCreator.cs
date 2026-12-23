@@ -14,11 +14,9 @@ namespace Application.Core.Channel.Net.Packets
             var door = creator.Door;
             if (door != null)
             {
-                DoorObject mdo = door.getAreaDoor();
-                p.writeInt(mdo.getTo().getId());
-                p.writeInt(mdo.getFrom().getId());
-                p.writeShort(mdo.getPosition().X);
-                p.writeShort(mdo.getPosition().Y);
+                p.writeInt(door.TownDoor.MapModel.Id);
+                p.writeInt(door.AreaDoor.MapModel.Id);
+                p.writePos(door.AreaDoor.getPosition());
             }
             else
             {
@@ -146,11 +144,13 @@ namespace Application.Core.Channel.Net.Packets
                     var door = memberChr.Door;
                     if (door != null)
                     {
-                        DoorObject mdo = door.getTownDoor();
-                        p.writeInt(mdo.getTown().getId());
-                        p.writeInt(mdo.getArea().getId());
-                        p.writeInt(mdo.getPosition().X);
-                        p.writeInt(mdo.getPosition().Y);
+                        // 客户端 PARTYDATA 门记录为 { townMapId, areaMapId, X, Y }，
+                        // 其中 X/Y 在 CUserLocal::Init 的 CField+0x154 == 0（区域地图侧）分支里作为出生坐标使用，
+                        // 因此与 PartyCreated 一样取区域地图侧门（AreaDoor）的坐标。
+                        p.writeInt(door.TownDoor.MapModel.Id);
+                        p.writeInt(door.AreaDoor.MapModel.Id);
+                        p.writeInt(door.AreaDoor.getPosition().X);
+                        p.writeInt(door.AreaDoor.getPosition().Y);
                     }
                     else
                     {

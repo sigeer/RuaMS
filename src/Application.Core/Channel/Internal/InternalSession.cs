@@ -27,7 +27,11 @@ namespace Application.Core.Channel.Internal
         private volatile bool _connected;
         private bool _disposed;
 
-        public InternalSession(WorldChannelServer server) : this((type, data) => server.MessageDispatcherV.DispatchAsync(type, data))
+        public InternalSession(WorldChannelServer server) : this((type, data) =>
+        {
+            server.MessageDispatcherV.Dispatch(type, data);
+            return Task.CompletedTask;
+        })
         {
         }
 

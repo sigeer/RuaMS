@@ -95,6 +95,20 @@ public class Foothold : IComparable<Foothold>, IEquatable<Foothold>
         return p1.Y + (x - p1.X) * (double)(p1.Y - p2.Y) / (p1.X - p2.X);
     }
 
+    /// <summary>
+    /// 该 foothold 是否为斜坡：坡面垂直落差与水平跨度的比值超过阈值（默认 0.5，约 26.6°）
+    /// </summary>
+    public bool IsSlope(double maxGrade = 0.5)
+    {
+        int dx = Math.Abs(p2.X - p1.X);
+        if (dx == 0)
+        {
+            return true; // 垂直墙面
+        }
+
+        return Math.Abs(p2.Y - p1.Y) / (double)dx > maxGrade;
+    }
+
     public int CompareTo(Foothold? other)
     {
         if (other == null) 

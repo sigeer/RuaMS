@@ -20,7 +20,6 @@
 
 
 using Application.Core.Channel.Net.Packets;
-using Application.Core.Game.Relation;
 using Application.Core.server.maps;
 using Application.Core.Server.maps;
 using tools;
@@ -35,14 +34,12 @@ public class DoorObject : AbstractMapObject
 {
     public Door Door { get; }
     public int OwnerId => Door.Owner.Id;
-    private IMap from;
-    private IMap to;
     public bool InTown => TownPortal != null;
-    public MysticDoorPortal? TownPortal { get; }
+    public MysticDoorPortal? TownPortal { get; private set; }
     /// <summary>
     /// 门的另一边
     /// </summary>
-    public DoorObject LinkDoor => InTown ? Door.getAreaDoor() : Door.getTownDoor();
+    public DoorObject LinkDoor => InTown ? Door.AreaDoor : Door.TownDoor;
 
     /// <summary>
     /// Town
@@ -51,11 +48,9 @@ public class DoorObject : AbstractMapObject
     /// <param name="townMap"></param>
     /// <param name="townPortal"></param>
     /// <param name="areaMap"></param>
-    public DoorObject(Door door, IMap townMap, MysticDoorPortal townPortal, IMap areaMap) : base(townMap, townPortal.getPosition())
+    public DoorObject(Door door, IMap townMap, MysticDoorPortal townPortal) : base(townMap, townPortal.getPosition())
     {
         Door = door;
-        from = townMap;
-        to = areaMap;
 
         TownPortal = townPortal;
     }
@@ -67,11 +62,18 @@ public class DoorObject : AbstractMapObject
     /// <param name="areaMap"></param>
     /// <param name="pos"></param>
     /// <param name="townMap"></param>
-    public DoorObject(Door door, IMap areaMap, Point pos, IMap townMap) : base(areaMap, pos)
+    public DoorObject(Door door, IMap areaMap, Point pos) : base(areaMap, pos)
     {
         Door = door;
-        from = areaMap;
-        to = townMap;
+    }
+
+    /// <summary>
+    /// 队伍槽位变化时把城镇侧门切到新槽位对应的落点
+    /// </summary>
+    public void Relocate(MysticDoorPortal townPortal)
+    {
+        TownPortal = townPortal;
+        setPosition(townPortal.getPosition());
     }
 
     public async Task warp(Player chr)
@@ -80,15 +82,15 @@ public class DoorObject : AbstractMapObject
         if (chr.getId() == OwnerId || Door.Owner.IsSameParty(chr))
         {
             await chr.SendPacket(PacketCreator.playPortalSound());
-
-            if (TownPortal != null)
-            {
-                await chr.changeMap(to, TownPortal.getId());
-            }
-            else
-            {
-                await chr.changeMap(to, LinkDoor.getPosition());
-            }
+            await chr.changeMap(LinkDoor.MapModel, LinkDoor.getPosition());
+            //if (LinkDoor.TownPortal != null)
+            //{
+            //    await chr.changeMap(LinkDoor.MapModel, LinkDoor.TownPortal.getId());
+            //}
+            //else
+            //{
+            //    await chr.changeMap(LinkDoor.MapModel, LinkDoor.getPosition());
+            //}
         }
         else
         {
@@ -105,85 +107,40 @@ public class DoorObject : AbstractMapObject
     public async Task sendSpawnData(IChannelClient client, bool launched)
     {
         var chr = client.OnlinedCharacter;
-        if (getFrom().getId() == chr.getMapId())
+        if (MapModel == chr.MapModel)
         {
-            if (Door.Owner.IsSameParty(chr))
-            {
-                var party = chr.getParty()!;
-                int slot = GetPartySlot(party);
-                if (slot >= 0)
-                {
-                    await chr.SendPacket(TeamPacketCreator.partyPortal(slot, getTown().getId(), getArea().getId(), toPosition()));
-                }
-            }
-
-            await chr.SendPacket(PacketCreator.spawnPortal(getFrom().getId(), getTo().getId(), toPosition()));
             if (!InTown)
             {
                 await chr.SendPacket(PacketCreator.spawnDoor(getObjectId(), getPosition(), launched));
             }
-        }
+            else
+            {
+                if (Door.Owner.IsSameParty(chr))
+                {
+                    await chr.SendPacket(TeamPacketCreator.partyPortal(Door.Slot, MapModel.Id, LinkDoor.MapModel.Id, LinkDoor.getPosition()));
+                }
 
-        if (TownPortal != null)
-        {
-            TownPortal.Door = this;
+                await chr.SendPacket(PacketCreator.spawnPortal(MapModel.Id, LinkDoor.MapModel.Id, LinkDoor.getPosition()));
+            }
         }
     }
 
     public override async Task sendDestroyData(IChannelClient client)
     {
         var chr = client.OnlinedCharacter;
-        if (from.getId() == chr.getMapId())
+        if (MapModel == chr.MapModel)
         {
-            if (Door.Owner.IsSameParty(chr))
+            if (InTown && Door.Owner.IsSameParty(chr))
             {
-                var party = chr.getParty()!;
-                int slot = GetPartySlot(party);
-                if (slot >= 0)
-                {
-                    await client.SendPacket(TeamPacketCreator.partyPortal(slot, MapId.NONE, MapId.NONE, Point.Empty));
-                }
+                await client.SendPacket(TeamPacketCreator.partyPortal(Door.Slot, MapId.NONE, MapId.NONE, Point.Empty));
             }
             await client.SendPacket(PacketCreator.removeDoor(getObjectId(), InTown));
         }
-
-        if (TownPortal != null)
-        {
-            TownPortal.Door = null;
-        }
-    }
-
-    private int GetPartySlot(Team party)
-    {
-        var members = party.GetTeamMembers();
-        for (int i = 0; i < members.Count; i++)
-        {
-            if (members[i].Id == OwnerId)
-            {
-                return i <= 5 ? i : -1;
-            }
-        }
-        return -1;
-    }
-
-    public IMap getFrom()
-    {
-        return from;
     }
 
     public IMap getTo()
     {
-        return to;
-    }
-
-    public IMap getTown()
-    {
-        return InTown ? from : to;
-    }
-
-    public IMap getArea()
-    {
-        return !InTown ? from : to;
+        return LinkDoor.MapModel;
     }
 
     public Point toPosition()

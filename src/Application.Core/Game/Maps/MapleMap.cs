@@ -431,18 +431,16 @@ public class MapleMap : IMap, INamedInstance
         return ret.Value;
     }
 
-    public bool TryGetEffectiveDoorPortal([MaybeNullWhen(false)] out MysticDoorPortal portal)
+    public MysticDoorPortal? GetDoorPortalBySlot(int slot)
     {
-        portal = null;
-        foreach (var item in portals.Values)
+        if (slot < 0 || slot >= Limits.MaxTeamMember)
         {
-            if (item is MysticDoorPortal p && p.Door == null)
-            {
-                portal = p;
-                return true;
-            }
+            return null;
         }
-        return false;
+
+        // portals 只在构造时写入（Dispose 时清空），可直接读取；
+        // id 由 PortalFactory 按模板顺序分配：0x80 + pt=6 下标（0x80 起同时对应 SET_FIELD.spawnPoint 的门分支标记 + 槽位）
+        return portals.GetValueOrDefault(0x80 + slot) as MysticDoorPortal;
     }
 
     public void addSelfDestructive(Monster mob)
@@ -1178,11 +1176,6 @@ public class MapleMap : IMap, INamedInstance
         }
     }
     #endregion
-
-    public async Task spawnDoor(DoorObject door)
-    {
-        await AddMapObject(door, c => door.sendSpawnData(c, false));
-    }
 
     public IPortal? getDoorPortal(int doorid)
     {
