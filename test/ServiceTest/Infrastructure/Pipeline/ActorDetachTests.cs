@@ -12,31 +12,31 @@ public class ActorDetachTests
     {
         public TestActor()
         {
-            Loop = new CommandLoop<TestActor>(this, ownerLevel: 1, enforceDirection: true);
+            CommandLoop = new CommandLoop<TestActor>(this, ownerLevel: 1, enforceDirection: true);
         }
 
-        public CommandLoop<TestActor> Loop { get; }
+        public CommandLoop<TestActor> CommandLoop { get; }
         public string InstanceName => "TestActor";
-        public Task Send(ICommand command) => Loop.Register(command);
-        public Task Send(Func<TestActor, Task> action) => Loop.Register(async _ => await action(this));
-        public Task Send(Action<TestActor> action) => Loop.Register<int>(_ => { action(this); return 0; });
-        public void Post(ICommand command) => Loop.Post(command);
-        public void Post(Func<TestActor, Task> action) => Loop.Post(_ => action(this));
-        public void Post(Action<TestActor> action) => Loop.Post(_ => action(this));
+        public Task Send(ICommand command) => CommandLoop.Register(command);
+        public Task Send(Func<TestActor, Task> action) => CommandLoop.Register(async _ => await action(this));
+        public Task Send(Action<TestActor> action) => CommandLoop.Register<int>(_ => { action(this); return 0; });
+        public void Post(ICommand command) => CommandLoop.Post(command);
+        public void Post(Func<TestActor, Task> action) => CommandLoop.Post(_ => action(this));
+        public void Post(Action<TestActor> action) => CommandLoop.Post(_ => action(this));
     }
 
     [Test]
     public async Task Start_RunsSyncPrefixBeforeFirstAwait_OnCallerThread()
     {
         var actor = new TestActor();
-        actor.Loop.Start();
+        actor.CommandLoop.Start();
 
         try
         {
             var syncDone = false;
             var resumed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-            await actor.Loop.Register(_ =>
+            await actor.CommandLoop.Register(_ =>
             {
                 ActorDetach.Forget(async () =>
                 {
@@ -56,7 +56,7 @@ public class ActorDetachTests
         }
         finally
         {
-            await actor.Loop.DisposeAsync();
+            await actor.CommandLoop.DisposeAsync();
         }
     }
 
@@ -64,7 +64,7 @@ public class ActorDetachTests
     public async Task Start_ContinuationNoLongerSeesLoopFrame()
     {
         var actor = new TestActor();
-        actor.Loop.Start();
+        actor.CommandLoop.Start();
 
         try
         {
@@ -72,15 +72,15 @@ public class ActorDetachTests
             bool? insideAfterAwait = null;
             var resumed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-            await actor.Loop.Register(_ =>
+            await actor.CommandLoop.Register(_ =>
             {
-                Assert.That(actor.Loop.IsOnLoop, Is.True);
+                Assert.That(actor.CommandLoop.IsOnLoop, Is.True);
 
                 ActorDetach.Forget(async () =>
                 {
-                    insideBeforeAwait = actor.Loop.IsOnLoop;
+                    insideBeforeAwait = actor.CommandLoop.IsOnLoop;
                     await Task.Yield();
-                    insideAfterAwait = actor.Loop.IsOnLoop;
+                    insideAfterAwait = actor.CommandLoop.IsOnLoop;
                     resumed.TrySetResult();
                 }, "test");
 
@@ -92,11 +92,11 @@ public class ActorDetachTests
             // 脱离出去后不应再被当成循环内，否则对同所有者 Send 会就地执行、绕过串行化
             Assert.That(insideBeforeAwait, Is.False);
             Assert.That(insideAfterAwait, Is.False);
-            Assert.That(actor.Loop.IsOnLoop, Is.False);
+            Assert.That(actor.CommandLoop.IsOnLoop, Is.False);
         }
         finally
         {
-            await actor.Loop.DisposeAsync();
+            await actor.CommandLoop.DisposeAsync();
         }
     }
 
@@ -104,7 +104,7 @@ public class ActorDetachTests
     public async Task Start_DoesNotBlockLoop_AndLoopKeepsDraining()
     {
         var actor = new TestActor();
-        actor.Loop.Start();
+        actor.CommandLoop.Start();
 
         try
         {
@@ -112,7 +112,7 @@ public class ActorDetachTests
             var detachedStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
             // 模拟对话：进入后一直等待「玩家回包」（gate）
-            await actor.Loop.Register(_ =>
+            await actor.CommandLoop.Register(_ =>
             {
                 ActorDetach.Forget(async () =>
                 {
@@ -125,14 +125,14 @@ public class ActorDetachTests
             await detachedStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
             // 循环没有被对话占住：后续命令仍能执行
-            var after = await actor.Loop.Register(_ => 42).WaitAsync(TimeSpan.FromSeconds(5));
+            var after = await actor.CommandLoop.Register(_ => 42).WaitAsync(TimeSpan.FromSeconds(5));
             Assert.That(after, Is.EqualTo(42));
 
             gate.SetResult();
         }
         finally
         {
-            await actor.Loop.DisposeAsync();
+            await actor.CommandLoop.DisposeAsync();
         }
     }
 
@@ -140,12 +140,12 @@ public class ActorDetachTests
     public async Task Start_FaultDoesNotThrow_AndIsObserved()
     {
         var actor = new TestActor();
-        actor.Loop.Start();
+        actor.CommandLoop.Start();
 
         try
         {
             // 脱离后的异常不能冒泡回循环，也不能把循环带走
-            await actor.Loop.Register(_ =>
+            await actor.CommandLoop.Register(_ =>
             {
                 ActorDetach.Forget(async () =>
                 {
@@ -155,12 +155,12 @@ public class ActorDetachTests
                 return Task.CompletedTask;
             });
 
-            var after = await actor.Loop.Register(_ => 7).WaitAsync(TimeSpan.FromSeconds(5));
+            var after = await actor.CommandLoop.Register(_ => 7).WaitAsync(TimeSpan.FromSeconds(5));
             Assert.That(after, Is.EqualTo(7));
         }
         finally
         {
-            await actor.Loop.DisposeAsync();
+            await actor.CommandLoop.DisposeAsync();
         }
     }
 }
