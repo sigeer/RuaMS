@@ -103,7 +103,7 @@ public class Foothold : IComparable<Foothold>, IEquatable<Foothold>
         int dx = Math.Abs(p2.X - p1.X);
         if (dx == 0)
         {
-            return true; // 垂直墙面
+            return false; // 垂直墙面
         }
 
         return Math.Abs(p2.Y - p1.Y) / (double)dx > maxGrade;

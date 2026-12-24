@@ -2502,9 +2502,9 @@ public partial class Player
         if (JobModel.isA(Job.THIEF) || JobModel.isA(Job.BOWMAN) || JobModel.isA(Job.PIRATE) || JobModel.isA(Job.NIGHTWALKER1) || JobModel.isA(Job.WINDARCHER1))
         {
             var activeBullet = GetProperBulletItem(1);
-            if (activeBullet != null)
+            if (activeBullet > 0)
             {
-                localwatk += (activeBullet.SourceTemplate as BulletItemTemplate)!.IncPAD;
+                localwatk += (ItemInformationProvider.getInstance().GetItemTemplate(activeBullet) as BulletItemTemplate)!.IncPAD;
             }
         }
 

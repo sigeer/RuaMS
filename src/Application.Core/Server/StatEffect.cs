@@ -549,7 +549,7 @@ public class StatEffect : IBuffSource, ISkillEffect
                     statups[BuffStat.PICKPOCKET] = x;
                     break;
                 case NightLord.SHADOW_STARS:
-                    statups[BuffStat.SHADOW_CLAW] = 0;
+                    statups[BuffStat.SHADOW_CLAW] = x;
                     break;
                 // PIRATE
                 case Pirate.DASH:
@@ -869,7 +869,7 @@ public class StatEffect : IBuffSource, ISkillEffect
     {
         public int HpCost;
         public int MpCost;
-        public Item? BulletItem;
+        public int BulletItemId;
         public int BulletCount;
         public int ItemConsume;
         public int MesoCost;
@@ -953,11 +953,11 @@ public class StatEffect : IBuffSource, ISkillEffect
                 var mainBullet = attackInfo?.RangedInfo != null
                     ? attackInfo.RangedInfo.GetBulletItem(bulletCount)
                     : applyfrom.GetProperBulletItem(bulletCount);
-                if (mainBullet == null)
+                if (mainBullet == 0)
                 {
                     return null;
                 }
-                checkingItems.BulletItem = mainBullet;
+                checkingItems.BulletItemId = mainBullet;
                 checkingItems.BulletCount = bulletCount;
             }
 
@@ -1351,10 +1351,9 @@ public class StatEffect : IBuffSource, ISkillEffect
             await InventoryManipulator.removeById(applyfrom.Client, ItemConstants.getInventoryType(itemCon), itemCon, itemConNo, false, true);
         }
 
-        if (checkItems.BulletItem != null && checkItems.BulletCount > 0)
+        if (checkItems.BulletItemId > 0 && checkItems.BulletCount > 0)
         {
-            await applyfrom.Bag.RemoveFromInventory(checkItems.BulletItem, (short)checkItems.BulletCount, checkQuantity: false, updateTick: false, consume: true);
-            await InventoryManipulator.RechargeBalanceFury(applyfrom, checkItems.BulletItem);
+            await InventoryManipulator.removeById(applyfrom.Client, ItemConstants.getInventoryType(checkItems.BulletItemId), checkItems.BulletItemId, checkItems.BulletCount, false, true);
         }
 
         if (checkItems.ItemConsume > 0)

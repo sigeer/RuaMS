@@ -60,8 +60,6 @@ public class SpecialMoveHandler : ChannelHandlerBase
             return;
         }
 
-        var skill = effect.GetSkill()!;
-
         // 先完整解析包体，再执行技能效果，避免效果失败时已发包/已修改状态
         List<(int mobOid, byte success)>? magnetTargets = null;
         byte magnetDirection = 0;
@@ -144,7 +142,7 @@ public class SpecialMoveHandler : ChannelHandlerBase
         {
             await chr.BroadcastMap(EffectPacket.ForeignSkillEffect(chr.getId(), skillid, clientSkillLevel, chr.Level), chr.Id);
         }
-        else if (skill.getId() == Priest.MYSTIC_DOOR)
+        else if (skillid == Priest.MYSTIC_DOOR)
         {
             await c.SendPacket(PacketCreator.enableActions());
         }

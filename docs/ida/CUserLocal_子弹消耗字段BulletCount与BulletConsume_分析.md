@@ -5,7 +5,8 @@
 > `src/Application.Core/Server/life/PlayerAttackEffect.cs`、`src/Application.Core/Game/Gameplay/AttackRangedInfo.cs`、
 > `src/Application.Core/Game/Players/Item.cs`（`GetProperBulletItem`）、`src/Application.Core/Game/Skills/SkillFactory.cs`
 > 关联文档：`docs/ida/CUserLocal_攻击包_客户端发包结构_分析.md`（§2.3 / §3.3 / §8，同一组射击发包与
-> `GetProperBulletPosition` 的调用上下文）
+> `GetProperBulletPosition` 的调用上下文）、`docs/ida/CUserLocal_SendSkillUseRequest_SPECIAL_MOVE_0x5B_包体分析.md`
+> （4121006 `nSpiritJavelinItemID` 在 0x5B 包体中的位置与完整解析）
 
 ---
 
@@ -107,10 +108,15 @@ if (!a2 || get_weapon_type(*(this + 315)) != 47) return 0;            // 必须�
 LevelData = SKILLENTRY::GetLevelData(a3);
 v18 = fuse(LevelData + 280 /* bulletConsume = 200 */);                 // 0x949FB0
 if (v18 <= 0) return 0;
-// USE 栏：对每个 Data/10000 == 207 && quantity > 0 && IsAbleToConsume(itemId, 0) 的槽 i：
-//   统计同 itemId 的其它槽（j = i+1..limit）数量之和 v25；若 v25 >= v18 → 返回该 itemId
+// USE 栏（GetItem 类型 2，槽位 1..limit）：对每个 Data/10000 == 207 && quantity > 0 && IsAbleToConsume(itemId, 0) 的槽 i：
+//   v25 = 槽 i 当前数量
+//   再累加后续槽 j = i+1..limit 中完整 itemId 相同者（GetData(+0xC) 相等）的数量
+//   若 v25 >= v18（200）→ 返回槽 i 的完整 itemId
 return 0;
 ```
+
+- `IsAbleToConsume(itemId, 0)`（**0xA10579**）调用 `CItemInfo::CheckUseRequirement(itemInfo, itemId, 0) == 0`，即物品使用条件（等级/地图等要求）校验通过；第二参数 0 表示不弹聊天提示。
+- 选择规则是**同一 itemId 跨多个 USE 槽累计**总数 ≥ `bulletConsume`（例如两个槽各 120 个也可），不是要求某个单槽数量 ≥ 200；扫描按槽位 1→limit 顺序，返回第一个累计达标槽位的 itemId。
 
 - 调用方：`CUserLocal::DoActiveSkill_StatChange`（0x969E21）在 `0x96A260 cmp [edi], 3EE1AEh`（4121006）命中后 0x96A26E 调用；
   返回值非 0 才走到 0x96A2BF 的 `SendSkillUseRequest(..., nSpiritJavelinItemID = 返回值)`（0x96A2D4）；
@@ -133,6 +139,17 @@ return 0;
   不涉及 `+0x10C` / `+0x118`；4111002 的引用（0x76456A）是其对 4111004（Shadow Meso）让影子分身提高 ***MP 消耗*** 的 `x` 字段分支，不是子弹。
 - 技能“消耗子弹”的扣减在客户端不存在；扣多少完全由服务端决定并下发背包变化。
 
+### 2.5 平衡之怒（BALANCED_FURY = 2070018）的“自动补充”客户端证据
+
+客户端二进制中**没有**任何针对 2070018 的硬编码分支，也没有“剩余 <= 10 自动补满”的逻辑：
+
+- 在整个映像（`0x401000`~`0xe95000`，代码与数据段）搜索 32 位立即数 `0x1F9602`（2070018）无命中；同法搜索 4121006 (`0x3EE1AE`) 可在 `0x96A262` 命中，证明搜索方式有效。
+- 客户端函数名中无 Recharge / 平衡之怒的专门函数；子弹校验 `GetProperBulletPosition`（0x949B5D）与 `sub_949F5C`（0x949F5C）均未引用 2070018（`sub_949F5C` 只判断 `itemId/10000 == 207` 与 `IsAbleToConsume`）。
+- WZ 数据：`String.wz/Consume.img.xml` 中 `2070018` 的描述为 “Ancient Shadowknight throwing stars made from black crystal. These can be recharged when used up.\nAttack+30”（与普通飞镖 2070016 的 “Once they run out, they need to be recharged.” 同类，只是说明用完后可充能）；`Item.wz/Consume/0207.img.xml` 的 `02070018/info` 只有 `slotMax=800`、`unitPrice=1`、`incPAD=30`、`reqLevel=70`，没有自动补充专用字段。
+- 客户端不负责扣除弹药数量（扣除由服务端下发），也没有触发自动补充的客户端请求，因此“剩余 <= 10 时自动补满”是服务端实现规则（`InventoryManipulator.RechargeBalanceFury`），客户端侧唯一相关文字只有物品描述，无法从客户端推出 `<= 10` 阈值或“自动补满”本身。
+
+---
+
 ## 3. WZ 字段分布（`wz/Skill.wz`）
 
 | 字段 | 技能 | 值 | 备注 |
@@ -151,10 +168,10 @@ return 0;
 | 客户端行为 | 服务端位置 | 当前实现 | 一致性 |
 |------------|-----------|----------|--------|
 | `v45 = bulletConsume ?: bulletCount ?: 1` | `StatEffect.CanApply` 行 ~926-943 | `bulletCount = skillLevelData.BulletCount; bulletCount += skillLevelData.BulletConsume;`（无字段时由外层 `> 0` 跳过） | 基本一致；无字段的技能不走子弹校验（客户端普攻/无字段技能相当于需要 1 发，但只对 `is_shooting_weapon` 且会发射的路径生效） |
-| `!IsBuff && (SOULARROW || SHADOW_CLAW)` → 0 | 行 938 | `if (!IsBuff && (soulArrow || shadowClaw)) bulletCount = 0;` | 与客户端 `TryDoingShootAttack` 0x953B98–0x953BAA（SOULARROW 经 `sub_7667EE` 跳过 GetProperBulletPosition）对应；SHADOW_CLAW 在服务端被 `statups[SHADOW_CLAW]=0`（值是 0 而非 `x`），服务端仍以 `HasBuff(SHADOW_CLAW)` 视为开启（这个 0 正是客户端 `fuse(+0x654)==0` 失效、需要服务端用 `HasBuff` 判断的原因）；对 IsBuff 技能不适用（客户端 4121006 走 `sub_949F5C`，不读这两个状态） |
+| `!IsBuff && (SOULARROW || SHADOW_CLAW)` → 0 | 行 938 | `if (!IsBuff && (soulArrow || shadowClaw)) bulletCount = 0;` | 与客户端 `TryDoingShootAttack` 0x953B98–0x953BAA（SOULARROW 经 `sub_7667EE` 跳过 GetProperBulletPosition）对应；服务端按 `HasBuff(SHADOW_CLAW)` 判断 buff 是否存在，不依赖 buff 值（当前 `statups[SHADOW_CLAW] = x`，曾设为 0，用 `HasBuff` 两种取值都成立）；对 IsBuff 技能不适用（客户端 4121006 走 `sub_949F5C`，不读这两个状态） |
 | SHADOWPARTNER → `v45 *= 2`（仅非 buff） | 行 943–946 | `if (bulletCount > 0 && !IsBuff && applyfrom.HasBuff(BuffStat.SHADOWPARTNER)) bulletCount *= 2;` | 攻击技能与 `GetProperBulletPosition` 0x949BF5–0x949C12 一致（包括对 bulletConsume 也加倍）；4121006 因 `!IsBuff` 不成立而与 `sub_949F5C` 一致（不乘 SP，只要求 200） |
-| 4121006 前置：总持有 ≥ `fuse(+0x118)`，不乘 SP | `StatEffect.CanApply`（IsBuff=true，见 §4 末条） | 要求并扣 `BulletConsume` = 200（不加倍、不被 SOULARROW/SHADOW_CLAW 清零） | 与 `sub_949F5C` 的 200 阈值一致；客户端按同 itemId 各槽求和、服务端 `GetProperBulletItem` 单槽 `quantity >= 200` 的差异见 §5 |
-| 普通攻击每次消耗 1（SP ×2） | `PlayerAttackEffect.ApplyTo` | `bulletCount = (HasBuff(SOULARROW) \|\| HasBuff(SHADOW_CLAW)) ? 0 : 1; bulletCount > 0 && HasBuff(SHADOWPARTNER) ? *= 2`，再用 `RangedInfo.GetBulletItem(bulletCount)`；仅 `bulletCount > 0` 才 `removeFromSlot` + `RechargeBalanceFury` | 与 `GetProperBulletPosition` 普攻分支 `v45=1`（0x949BEC）及 SP 加倍一致；用 `HasBuff` 判断 buff 存在（`getBuffedValue != null` 在值为 0 的 SHADOW_CLAW 上也返回非 null，恒为真），bulletCount 为 0 时只校验 `GetBulletItem(0)` 的存在、不扣也不充值 |
+| 4121006 前置：总持有 ≥ `fuse(+0x118)`，不乘 SP | `StatEffect.CanApply`（IsBuff=true，见 §4 末条） | 要求并扣 `BulletConsume` = 200（不加倍、不被 SOULARROW/SHADOW_CLAW 清零）；`GetProperBulletItem` 按同 itemId 跨 USE 槽累计返回 itemId，再用 `removeById` 扣除 | 与 `sub_949F5C` 的 200 阈值和“同 itemId 多槽累计”一致；剩余细微差异见 §5 |
+| 普通攻击每次消耗 1（SP ×2） | `PlayerAttackEffect.ApplyTo` | `bulletCount = (HasBuff(SOULARROW) \|\| HasBuff(SHADOW_CLAW)) ? 0 : 1; bulletCount > 0 && HasBuff(SHADOWPARTNER) ? *= 2`，再用 `RangedInfo.GetBulletItem(bulletCount)`（返回 itemId）；仅 `bulletCount > 0` 才 `removeById` + `RechargeBalanceFury(attacker, itemId)` | 与 `GetProperBulletPosition` 普攻分支 `v45=1`（0x949BEC）及 SP 加倍一致；用 `HasBuff` 判断 buff 存在，不依赖 buff 值，bulletCount 为 0 时只校验 `GetBulletItem(0)` 的存在、不扣也不充值 |
 | 伤害行数 `min(15, max(1, +0x10C) × (SP ? 2 : 1) × max(1, +0x100))` | `AttackDamageValidator.Validate` 行 ~436 | `maxattack = max(1, max(effect.getBulletCount(), effect.getAttackCount())); if (shadowPartner) maxattack *= 2;` | 与客户端基数来源不完全一致（见 §5）：成员 `bulletCount` 在构造时仅取 `skillData.BulletCount`（`StatEffect.cs` 行 350），不包含 `BulletConsume`，而 `CanApply` 的局部 `bulletCount = BulletCount + BulletConsume` 不改成员；对 4111005（`bulletConsume=3`）等纯 `bulletConsume` 技能，客户端 `+0x10C=0 → 1`，服务端 `max(getBulletCount()=0, getAttackCount()=1)` 恰好也得 1；若某技能有 `bulletCount` 同时还有 `bulletConsume` 才会差 |
 
 已确认的服务端实现要点（读代码核对）：
@@ -162,9 +179,9 @@ return 0;
 - `StatEffect` 构造（`src/Application.Core/Server/StatEffect.cs` 行 348-351）：`attackCount = skillData.AttackCount; bulletCount = (short)skillData.BulletCount;`。
 - `CanApply`（行 925-956）：`int bulletCount = 0; if (skillLevelData.BulletCount > 0 || skillLevelData.BulletConsume > 0) { ... bulletCount += skillLevelData.BulletCount; bulletCount += skillLevelData.BulletConsume; if (!IsBuff && (soulArrow || shadowClaw)) bulletCount = 0; if (bulletCount > 0 && !IsBuff && applyfrom.HasBuff(BuffStat.SHADOWPARTNER)) bulletCount *= 2; }`
   随后 `attackInfo?.RangedInfo != null ? attackInfo.RangedInfo.GetBulletItem(bulletCount) : applyfrom.GetProperBulletItem(bulletCount)`；`checkingItems.BulletCount = bulletCount;`。
-- `ApplyCasterCost`（行 1348-1352）：`removeFromSlot(..., checkItems.BulletItem.getPosition(), (short)checkItems.BulletCount, ...)` 后 `RechargeBalanceFury`。
-- `Player.GetProperBulletItem(int useCount)`（`src/Application.Core/Game/Players/Item.cs` 行 471）：与客户端 `GetProperBulletPosition` 同名来源，但只按“射击武器 + 同类型子弹 + quantity >= useCount + 非冰/火弹丸”遍历 USE 槽，不做 5211004/5211005 的弹丸类型优先筛选，也不处理 SHADOW_CLAW 的 `2069999 + v` 分支（服务端 SHADOW_CLAW 恒为 0）。
-- `PlayerAttackEffect.ApplyTo`（`src/Application.Core/Server/life/PlayerAttackEffect.cs` 行 15-43）：普攻（只有远程攻击包才会走；`RangedInfo == null` 直接返回 true）`bulletCount = (HasBuff(SOULARROW) || HasBuff(SHADOW_CLAW)) ? 0 : 1; bulletCount > 0 && HasBuff(SHADOWPARTNER) ? *= 2`，`RangedInfo.GetBulletItem(bulletCount)` 取子弹（null → false），`bulletCount > 0` 时 `removeFromSlot` + `RechargeBalanceFury`。
+- `ApplyCasterCost`（行 1348-1352）：改为 `InventoryManipulator.removeById(..., checkItems.BulletItemId, checkItems.BulletCount, false, true)` 后 `RechargeBalanceFury(applyfrom, checkItems.BulletItemId)`（按 itemId 跨槽扣除；平衡之怒剩余 <=10 的槽自动补满）。
+- `Player.GetProperBulletItem(int useCount)`（`src/Application.Core/Game/Players/Item.cs` 行 474）：返回 itemId（0 表示无）；按 USE 槽位 1→limit 扫描，对同一完整 itemId 的多个槽累计数量，达到 `useCount` 即返回该 itemId（对齐客户端 `sub_949F5C` 的总持有判定）；保留“射击武器 + 同类型子弹 + `Level >= ReqLevel` + 非冰/火弹丸”筛选（`quantity > 0`），不做 5211004/5211005 的弹丸类型优先筛选，也不处理 SHADOW_CLAW 的 `2069999 + v` 分支。
+- `PlayerAttackEffect.ApplyTo`（`src/Application.Core/Server/life/PlayerAttackEffect.cs` 行 15-43）：普攻（只有远程攻击包才会走；`RangedInfo == null` 直接返回 true）`bulletCount = (HasBuff(SOULARROW) || HasBuff(SHADOW_CLAW)) ? 0 : 1; bulletCount > 0 && HasBuff(SHADOWPARTNER) ? *= 2`，`RangedInfo.GetBulletItem(bulletCount)` 返回 itemId（0 → false），`bulletCount > 0` 时 `InventoryManipulator.removeById(...)` + `RechargeBalanceFury(attacker, itemId)`。
 - `SkillFactory.loadFromData`（`src/Application.Core/Game/Skills/SkillFactory.cs` 行 56-320）：`SkillType == 2` 或白名单 → `isBuff = true`；4121006 在 `SkillFactory` 的白名单里（`case NightLord.SHADOW_STARS:` 与 `Hermit.SHADOW_PARTNER` 等一起 `isBuff = true`，行 227），因此 `StatEffect.IsBuff`（= `overTime` = 构造参数 `isBuff`，行 162–171）为 true。`IsBuff` 目前只有 `CanApply` 这一处读取；4121006 是 WZ 中唯一同时具备 `bulletConsume` 与 `time` 的技能（其余 bullet 技能都没有 `time`，`SkillType` 为 -1，走白名单 / `default` 得 `IsBuff=false`），所以 `!IsBuff` 实际等价于“攻击类射击技能”。
 
 ---
@@ -188,9 +205,8 @@ return 0;
 - **4121006 + 影子分身（已处理）**：曾一度 `if (bulletCount > 0 && SHADOWPARTNER) bulletCount *= 2` 会让 4121006 检查并扣除 400；
   目前代码用 `!IsBuff` 排除 4121006，固定要求/扣除 200，与 `sub_949F5C` 只验证总持有 ≥ 200、不乘影子分身一致。
   原版服务端在影子分身下实际扣 200 还是 400 无法从客户端代码得出（扣数量在服务端），此处按客户端前置检查语义取 200。
-- **4121006 的“总持有”判定差异**：客户端 `sub_949F5C` 对同一 itemId 的 207xxxx 飞镖多槽求和后要求 ≥ 200；
-  服务端 `GetProperBulletItem(200)` 是“单个 USE 槽 quantity ≥ 200”（同一飞镖分布在两个 ≤199 的槽时客户端允许施放、服务端会拒绝）。
-  另 `GetProperBulletItem` 按 `Level >= ReqLevel` 校验且不强制爪类武器（客户端 `get_weapon_type == 47`），属于既有实现差异，本次未改。
+- **4121006 的“总持有”判定（已对齐）**：客户端 `sub_949F5C` 对同一 itemId 的 207xxxx 飞镖多槽求和后要求 ≥ 200；服务端 `GetProperBulletItem(200)` 已改为按同一 itemId 跨 USE 槽累计并返回 itemId，`ApplyCasterCost` / `PlayerAttackEffect` 用 `removeById` 跨槽扣除 `BulletCount`。
+  仍存差异：`GetProperBulletItem` 按 `Level >= ReqLevel` 校验且不强制爪类武器（客户端 `get_weapon_type == 47` + `IsAbleToConsume`/`CheckUseRequirement`）；`BulletPosition > 0` 的主路径扣除改用 `removeById`，若同一飞镖跨槽，实际扣除的槽可能与客户端指定的 `BulletPosition` 不同（总量一致）。
 - **SHADOW_CLAW / SOULARROW 对 IsBuff 技能**：客户端 4121006 经 `sub_949F5C`，不读 `+0x654`/`+0x2B8`；
   服务端 `!IsBuff` 条件保证这两项不会把 4121006 的 200 清零（此前的 `if (soulArrow || shadowClaw) bulletCount = 0` 会在暗器伤人期间时重新施放只校验 0，属于额外漏洞，已随本次修改消除）。
 - `+0x100`（`var_8C` / `v216`）对应的 WZ 字段（疑为 `attackCount`）尚未用带该字段的技能实测确认；
@@ -219,3 +235,5 @@ return 0;
   `var` 改为显式 `int`。
 - 文档：本文 §1.5、§4 表格、§5 与 §6 已按上述实现更新；`CUserLocal_攻击包_客户端发包结构_分析.md` 中 `sub_788156` 对
   `0x654/0x65C` 的描述按 IDA 更正为只读 `encodeId`（不读值）；未修改 `RuaMS.slnx`（`docs/ida` 不加入解决方案）。
+- 后续（当前工作区）：`GetProperBulletItem`/`GetBulletItem` 改为返回 itemId 并支持同 itemId 跨 USE 槽累计（对齐 `sub_949F5C`），
+  消耗改走 `InventoryManipulator.removeById`，`RechargeBalanceFury` 改按 itemId 查找剩余 <=10 的平衡之怒槽（见 §2.5、§4、§5）。

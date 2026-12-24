@@ -130,7 +130,11 @@ public class Summon : AbstractAnimatedMapObject, ICombatantObject
     public override void Mount(IMap map)
     {
         base.Mount(map);
-        setPosition(owner.getPosition());
+
+        if (MovementType != SummonMovementType.STATIONARY)
+        {
+            setPosition(owner.getPosition());
+        }
     }
 
     public override async Task OnMapObjectEnterFieldBroadcast(Func<IChannelClient, Task>? packetbakery)

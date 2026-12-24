@@ -91,31 +91,33 @@ public class AttackRangedInfo
         return (display & 0x40) != 0 && !SkillIds.IsProjectileSkillIgnoringBulletItem(skillId);
     }
 
-    public Item? GetBulletItem(int bulletCount)
+    public int GetBulletItem(int bulletCount)
     {
-        Item? item = null;
+        int itemId = 0;
         if (BulletPosition > 0)
         {
-            item = _attackInfo.Attacker.Bag[InventoryType.USE].getItem(BulletPosition);
+            var item = _attackInfo.Attacker.Bag[InventoryType.USE].getItem(BulletPosition);
             if (item == null || item.getQuantity() < bulletCount)
             {
-                return null;
+                return 0;
             }
 
             // 客户端 GetProperBulletPosition 只会给出与当前武器匹配的子弹，这里按 WZ(weapon) 再校验一次
             var weapon = _attackInfo.Attacker.getInventory(InventoryType.EQUIPPED).getItem(EquipSlot.Weapon);
             if (weapon == null || !ItemId.IsCorrectBulletItem(weapon.getItemId(), item.getItemId()))
             {
-                return null;
+                return 0;
             }
+
+            itemId = item.getItemId();
         }
         else
         {
             // 子弹槽位为 0 / 未传：服务端按 WZ 技能 weapon 字段找可用子弹
-            item = _attackInfo.Attacker.GetProperBulletItem(bulletCount);
-            if (item == null)
+            itemId = _attackInfo.Attacker.GetProperBulletItem(bulletCount);
+            if (itemId == 0)
             {
-                return null;
+                return 0;
             }
         }
 
@@ -125,12 +127,12 @@ public class AttackRangedInfo
             cashItem = _attackInfo.Attacker.Bag[InventoryType.CASH].getItem(CashBulletPosition);
             if (cashItem == null)
             {
-                return null;
+                return 0;
             }
 
             if (cashItem.getItemId() / 1000 != 5021)
             {
-                return null;
+                return 0;
             }
         }
         else
@@ -138,7 +140,7 @@ public class AttackRangedInfo
             cashItem = _attackInfo.Attacker.Bag[InventoryType.CASH].FirstOrDefault(x => x.getItemId() / 1000 == 5021);
         }
 
-        DisplayBulletItemId = cashItem?.getItemId() ?? item?.getItemId() ?? 0;
-        return item;
+        DisplayBulletItemId = cashItem?.getItemId() ?? itemId;
+        return itemId;
     }
 }

@@ -464,41 +464,39 @@ namespace Application.Core.Game.Players
         }
 
         /// <summary>
-        /// 获取当前飞镖
-        /// CUserLocal::GetProperBulletPosition
+        /// 获取可用的飞镖/子弹，返回 itemId（0 表示没有）。
+        /// 对应客户端 sub_949F5C (0x949F5C)：按 USE 槽位 1→limit 扫描，对同一完整 itemId 的多个槽累计数量，
+        /// 达到 useCount（4121006 的 bulletConsume=200）即返回该 itemId；不要求某个单槽数量单独达到 useCount。
+        /// 客户端 sub_949F5C 针对 4121006 要求爪类武器，这里同时服务其它射击武器，武器/弹药匹配仍由
+        /// IsShootingWeapon + IsCorrectBulletItem 判断。
         /// </summary>
         /// <returns></returns>
-        public Item? GetProperBulletItem(int useCount)
+        public int GetProperBulletItem(int useCount)
         {
             var weapon = getInventory(InventoryType.EQUIPPED).getItem(EquipSlot.Weapon);
             if (weapon == null || !ItemId.IsShootingWeapon(weapon.getItemId()))
             {
-                return null;
+                return 0;
             }
 
             var inv = getInventory(InventoryType.USE);
+            OrderedDictionary<int, int> allBullets = [];
             for (short i = 1; i <= inv.getSlotLimit(); i++)
             {
                 var item = inv.getItem(i);
                 if (item != null
+                    && item.getQuantity() > 0
                     && item.SourceTemplate is BulletItemTemplate bulletItemTemplate
                     && Level >= bulletItemTemplate.ReqLevel
-                    && item.getQuantity() >= useCount
                     && ItemId.IsCorrectBulletItem(weapon.getItemId(), item.getItemId())
                     && !ItemId.IsIcePelletItem(item.getItemId())
                     && !ItemId.IsFirePelletItem(item.getItemId()))
                 {
-                    return item;
+                    allBullets[item.getItemId()] = allBullets.TryGetValue(item.getItemId(), out var total) ? total + item.getQuantity() : item.getQuantity();
                 }
             }
-            return null;
-        }
 
-        public async Task RechargeBullet(Item bulletItem)
-        {
-            var slotMax = ItemInformationProvider.getInstance().getSlotMax(Client, bulletItem.getItemId());
-            bulletItem.setQuantity(slotMax);
-            await SyncClientInventory(new InventoryUpdateQuantity(InventoryType.USE, bulletItem.getPosition(), slotMax));
+            return allBullets.Where(x => x.Value >= useCount).Select(x => x.Key).FirstOrDefault();
         }
     }
 }

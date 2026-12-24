@@ -20,8 +20,7 @@ public class PlayerAttackEffect : ISkillEffect
         }
 
         // 客户端 CUserLocal::TryDoingShootAttack (0x9537D5) 用 SOULARROW (+0x2B8) / SHADOW_CLAW (+0x654) 的 fuse 值非 0 跳过
-        // GetProperBulletPosition 的子弹校验；服务端 SHADOW_CLAW 值恒为 0（StatEffect 中 statups[SHADOW_CLAW] = 0），
-        // 所以这里按 buff 是否存在判断，不能用 getBuffedValue(...) != null（值 0 也会返回非 null，恒为真）。
+        // GetProperBulletPosition 的子弹校验；服务端按 buff 是否存在判断，不依赖 buff 值。
         bool soulArrow = attackInfo.Attacker.HasBuff(BuffStat.SOULARROW);
         bool shadowClaw = attackInfo.Attacker.HasBuff(BuffStat.SHADOW_CLAW);
         int bulletCount = (soulArrow || shadowClaw) ? 0 : 1;
@@ -33,15 +32,14 @@ public class PlayerAttackEffect : ISkillEffect
         }
 
         var usedBullet = attackInfo.RangedInfo.GetBulletItem(bulletCount);
-        if (usedBullet == null)
+        if (usedBullet == 0)
         {
             return false;
         }
 
         if (bulletCount > 0)
         {
-            await attackInfo.Attacker.Bag.RemoveFromInventory(usedBullet, (short)bulletCount, false, false, true);
-            await InventoryManipulator.RechargeBalanceFury(attackInfo.Attacker, usedBullet);
+            await InventoryManipulator.removeById(attackInfo.Attacker.Client, ItemConstants.getInventoryType(usedBullet), usedBullet, (short)bulletCount, false, true);
         }
 
         return true;

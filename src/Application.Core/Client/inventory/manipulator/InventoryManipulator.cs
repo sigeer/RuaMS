@@ -299,20 +299,6 @@ public class InventoryManipulator
     }
 
     /// <summary>
-    /// 自动补充平衡之怒
-    /// </summary>
-    /// <param name="chr"></param>
-    /// <param name="bulletItem"></param>
-    /// <returns></returns>
-    public static async Task RechargeBalanceFury(Player chr, Item bulletItem)
-    {
-        if (bulletItem.getItemId() == ItemId.BALANCED_FURY && bulletItem.getQuantity() <= 10)
-        {
-            await chr.RechargeBullet(bulletItem);
-        }
-    }
-
-    /// <summary>
     /// 按物品 ID 从指定背包中移除物品
     /// </summary>
     /// <param name="c"></param>

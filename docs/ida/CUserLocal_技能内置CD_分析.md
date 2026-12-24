@@ -5,6 +5,8 @@
 > `src/Application.Core/Channel/Net/Handlers/BeholderHandler.cs`、
 > `src/Application.Core/Channel/Net/Handlers/AbstractDealDamageHandler.cs`
 > 关联文档：`docs/ida/CUserLocal_攻击包_客户端发包结构_分析.md`、
+> `docs/ida/CUserLocal_SendSkillUseRequest_坐骑技能尾部tDelay_分析.md`、
+> `docs/ida/CUserLocal_SendSkillUseRequest_SPECIAL_MOVE_0x5B_包体分析.md`、
 > `docs/ida/RecvOpcode未定义数据包_客户端发包定位.md`
 
 ---
