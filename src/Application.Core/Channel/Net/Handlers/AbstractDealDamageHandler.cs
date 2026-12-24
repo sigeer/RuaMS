@@ -380,7 +380,7 @@ public abstract class AbstractDealDamageHandler : ChannelHandlerBase
                     {
                         if (hamstringBuff.Effect.makeChanceResult())
                         {
-                            await monster.RegisterDebuff(player, hamstringBuff.Effect, hamstringBuff.Effect.ToMonsterDebuff(monster, player, now, hamstringBuff.Effect.getY() * 1000));
+                            await monster.RegisterDebuff(hamstringBuff.Effect, hamstringBuff.Effect.ToMonsterDebuff(monster, player, now, hamstringBuff.Effect.getY() * 1000));
                         }
                     }
                     var evanSlowBuff = player.GetBuffStatValue(BuffStat.SLOW);
@@ -388,7 +388,7 @@ public abstract class AbstractDealDamageHandler : ChannelHandlerBase
                     {
                         if (evanSlowBuff.Effect.makeChanceResult())
                         {
-                            await monster.RegisterDebuff(player, evanSlowBuff.Effect, evanSlowBuff.Effect.ToMonsterDebuff(monster, player, now, evanSlowBuff.Effect.getY() * 60 * 1000));
+                            await monster.RegisterDebuff(evanSlowBuff.Effect, evanSlowBuff.Effect.ToMonsterDebuff(monster, player, now, evanSlowBuff.Effect.getY() * 60 * 1000));
                         }
                     }
                     var blindBuff = player.GetBuffStatValue(BuffStat.BLIND);
@@ -396,7 +396,7 @@ public abstract class AbstractDealDamageHandler : ChannelHandlerBase
                     {
                         if (blindBuff.Effect.makeChanceResult())
                         {
-                            await monster.RegisterDebuff(player, blindBuff.Effect, blindBuff.Effect.ToMonsterDebuff(monster, player, now, blindBuff.Effect.getY() * 1000));
+                            await monster.RegisterDebuff(blindBuff.Effect, blindBuff.Effect.ToMonsterDebuff(monster, player, now, blindBuff.Effect.getY() * 1000));
                         }
                     }
 
@@ -427,7 +427,7 @@ public abstract class AbstractDealDamageHandler : ChannelHandlerBase
 
                             if (!monster.isBoss())
                             {
-                                await monster.RegisterDebuff(player, wkChargeBuff.Effect, wkChargeBuff.Effect.ToMonsterDebuff(monster, player, now, duration));
+                                await monster.RegisterDebuff(wkChargeBuff.Effect, wkChargeBuff.Effect.ToMonsterDebuff(monster, player, now, duration));
                             }
                         }
                     }
@@ -450,7 +450,7 @@ public abstract class AbstractDealDamageHandler : ChannelHandlerBase
                                         monster.setVenomMulti((monster.getVenomMulti() + 1));
                                     }
                                     // 刷新buff
-                                    await monster.RegisterDebuff(player, venomEffect, venomEffect.ToMonsterDebuff(monster, player, now));
+                                    await monster.RegisterDebuff(venomEffect, venomEffect.ToMonsterDebuff(monster, player, now));
                                 }
                             }
                         }
@@ -538,7 +538,7 @@ public abstract class AbstractDealDamageHandler : ChannelHandlerBase
                         {
                             if (attackEffect.makeChanceResult())
                             {
-                                await monster.RegisterDebuff(player, attackEffect, attackEffectStati);
+                                await monster.RegisterDebuff(attackEffect, attackEffectStati);
                             }
                         }
 

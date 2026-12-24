@@ -1269,7 +1269,7 @@ public class Monster : AbstractLifeObject, ICombatantObject, ILoopTickable
         await BroadcastMap(packet);
     }
 
-    public async Task<bool> RegisterDebuff(Player from, StatEffect playerEffect, Dictionary<MonsterStatus, MonsterDebuff> buffs)
+    public async Task<bool> RegisterDebuff(StatEffect playerEffect, Dictionary<MonsterStatus, MonsterDebuff> buffs)
     {
         var effectSkill = playerEffect.GetSkill()!;
         switch (getMonsterEffectiveness(effectSkill.getElement()))
@@ -1315,16 +1315,6 @@ public class Monster : AbstractLifeObject, ICombatantObject, ILoopTickable
             }
         }
 
-        foreach (var buff in buffs)
-        {
-            if (buff.Key == MonsterStatus.POISON && hp <= 1)
-            {
-                continue;
-            }
-            AllBuffs[buff.Key] = buff.Value;
-            alreadyBuffed.Add(buff.Key);
-        }
-
         if (stats.isBoss())
         {
             if (!(buffs.ContainsKey(MonsterStatus.SPEED)
@@ -1333,6 +1323,16 @@ public class Monster : AbstractLifeObject, ICombatantObject, ILoopTickable
             {
                 return false;
             }
+        }
+
+        foreach (var buff in buffs)
+        {
+            if (buff.Key == MonsterStatus.POISON && hp <= 1)
+            {
+                continue;
+            }
+            AllBuffs[buff.Key] = buff.Value;
+            alreadyBuffed.Add(buff.Key);
         }
 
         await BroadcastMobStats();

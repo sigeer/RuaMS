@@ -97,7 +97,7 @@ namespace Application.Core.Game.Maps.Mists
                     {
                         if (makeChanceResult())
                         {
-                            await mo.RegisterDebuff(owner, Source, Source.ToMonsterDebuff(mo, owner, now));
+                            await mo.RegisterDebuff(Source, Source.ToMonsterDebuff(mo, owner, now));
                         }
                     }
                 }

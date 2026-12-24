@@ -116,7 +116,7 @@ public class SummonDamageHandler : ChannelHandlerBase
                 {
                     if (summonEffect.makeChanceResult())
                     {
-                        await target.RegisterDebuff(player, summonEffect, summonEffect.ToMonsterDebuff(target, player, c.CurrentServer.Node.getCurrentTime(), 4000));
+                        await target.RegisterDebuff(summonEffect, summonEffect.ToMonsterDebuff(target, player, c.CurrentServer.Node.getCurrentTime(), 4000));
                     }
                 }
                 await target.DamageBy(player, damage, attackEntry.delay);

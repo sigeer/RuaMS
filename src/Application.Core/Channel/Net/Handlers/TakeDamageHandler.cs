@@ -208,7 +208,7 @@ public class TakeDamageHandler : ChannelHandlerBase
                             var skillEffect = chr.GetPlayerSkillEffect(skill);
                             if (skillEffect != null)
                             {
-                                await targetMob.RegisterDebuff(chr, skillEffect, skillEffect.ToMonsterDebuff(targetMob, chr, now));
+                                await targetMob.RegisterDebuff(skillEffect, skillEffect.ToMonsterDebuff(targetMob, chr, now));
 
                                 await chr.BroadcastMap(EffectPacket.ForeignSkillSpecial(chr.Id, skillEffect.getSourceId()), chr.Id);
                                 break;

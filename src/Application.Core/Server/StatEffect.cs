@@ -1401,7 +1401,7 @@ public class StatEffect : IBuffSource, ISkillEffect
             {
                 if (makeChanceResult())
                 {
-                    await monster.RegisterDebuff(applyfrom, this, ToMonsterDebuff(monster, applyfrom, now));
+                    await monster.RegisterDebuff(this, ToMonsterDebuff(monster, applyfrom, now));
                     if (isCrash())
                     {
                         await monster.RemoveBuffBySkillId(sourceid);
