@@ -162,6 +162,30 @@ ret.stance = p.ReadSByte();                    // ⑧ H 高字节
 判断是否读取 F。`MagicDamageHandler` / `PacketCreator.magicAttack` 末尾广播 `charge` 时也按
 `SkillIds.IsMagicKeydownSkill(attack.skill)` 判断，该值现在也是客户端真实的 F，而不是 D。
 
+### 2.2.1 2301002（Cleric Heal）同时发送 0x5B SPECIAL_MOVE 与 0x2E MAGIC_ATTACK
+
+2301002 是特殊的双包技能：`DoActiveSkill`（0x966F7A）在 `0x967E33` 进入
+`CUserLocal::DoActiveSkill_Heal`（0x96A69D）。该函数先构造并发送 `COutPacket(91)`（0x5B，内容为
+`update_time(4)+skillId(4)+skillLevel(1)+partyBitmap(1)+padding(2)`），设置 pending
+`CWvsContext+0x20A4/+0x20A8` 并 `SendPacket`；随后立即调用 `TryDoingMagicAttack`（0x95571F）发送
+`COutPacket(46)`（0x2E，服务端 `RecvOpcode.MAGIC_ATTACK`）。`TryDoingMagicAttack` 内不检查
+`CanSendExclRequest` 的 pending 标志，所以同一帧会连续发出两个包，顺序固定为 0x5B → 0x2E。
+
+Heal 的 0x2E 与其他魔法技能的区别：
+
+- `TryDoingMagicAttack` 对 2301002 的选择逻辑：坐姿 `(stance & 0xFFFFFFFE)==18`、`GetOneTimeAction() > -1`、
+  游泳时在梯/绳上、随机动作不可用时返回 0；2301002 在 `!v20[68]` 的平台/离地检查中作为特例跳过。
+- 目标查找使用 Heal 专用矩形：`sub_94BEBB(levelData)` 的范围矩形按 `dbl_AF82C8` 缩放后调用
+  `sub_678760(&v224, v200, v212)`，不同于普通魔法技能的 `CMobPool::FindHitMobInRect`。
+- `HitMobInRect == 0` 时仍会进入 `LABEL_200` 继续构造并发送 0x2E（无目标段，B 的目标数高半字节为 0）；
+  服务端 `AttackPacketDecoder` 的 Magic 解码支持 `numAttacked == 0`，`AttackDamageValidator` 已内置
+  2301002 最大伤害公式（`speed=7`）。
+- `DoActiveSkill_Heal` 在 `TryDoingMagicAttack` 返回 0 时，按 `IsActionAppointed` 补随机 appointed action
+  和 `PrepareActionLayer`，只影响本地动作动画。
+
+服务端完整触发条件、双包映射与当前处理缺陷（内置 CD 冲突、`ApplyAttackSkill` 空分支 `return false`）
+记录在 `docs/ida/CUserLocal_SendSkillUseRequest_SPECIAL_MOVE_0x5B_包体分析.md` §3.3、§3.4、§4.5。
+
 ### 2.3 Shoot 包 G 字节（display）位图
 
 `TryDoingShootAttack` 中：
@@ -637,6 +661,9 @@ Decode4  projectile                     <- p.writeInt(projectile)
     逐枚 `mesoOid + 1字节`、`short attackDelay`。
 17. `TryDoingNormalAttack`（0x95719B）发送 opcode 44 而非 47；`sub_95F135` 才是 opcode 47，
     由 `CUserLocal::Update`（0x94A144）在 0x94B493 / 0x94B51A 调用（BodyPressure 21101003 等）。
+18. 2301002 Heal 在一次 `DoActiveSkill_Heal` 内先后发送 0x5B（SpecialMove，队伍 bitmap）与 0x2E
+    （MAGIC_ATTACK，Heal 专用目标矩形 `sub_94BEBB`/`dbl_AF82C8`/`sub_678760`，无目标也会发包）；
+    `TryDoingMagicAttack` 不检查 pending 标志。详见 §2.2.1 与 0x5B 文档 §3.4/§4.5。
 
 ### 仍未确认 / 待后续
 

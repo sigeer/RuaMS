@@ -23,6 +23,9 @@ namespace Application.Core.Game.Players
         /// </summary>
         private readonly Dictionary<int, long> _nextSkill = new();
         private long _nextSkillGlobal;
+        private long _healFollowUpAttackExpiresAt;
+
+        private const int HealFollowUpAttackWindow = 2000;
         public Dictionary<Skill, SkillEntry> getSkills()
         {
             return Skills.GetDataSource();
@@ -315,6 +318,26 @@ namespace Application.Core.Game.Players
             {
                 _nextSkillGlobal = now + GameConstants.GlobalSkillInnerCooldown;
             }
+        }
+
+        /// <summary>
+        /// 2301002 Heal 的 0x5B 成功后，允许紧随其后的 MAGIC_ATTACK 通过并跳过重复的内置 CD 校验
+        /// </summary>
+        public void MarkHealFollowUpAttack(long now)
+        {
+            _healFollowUpAttackExpiresAt = now + HealFollowUpAttackWindow;
+        }
+
+        public bool TryConsumeHealFollowUpAttack(long now)
+        {
+            if (_healFollowUpAttackExpiresAt == 0 || now > _healFollowUpAttackExpiresAt)
+            {
+                _healFollowUpAttackExpiresAt = 0;
+                return false;
+            }
+
+            _healFollowUpAttackExpiresAt = 0;
+            return true;
         }
 
         public async Task BeforeApplySkillWhenAttack(AttackInfo attackInfo)

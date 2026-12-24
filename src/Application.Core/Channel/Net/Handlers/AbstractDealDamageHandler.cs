@@ -86,7 +86,20 @@ public abstract class AbstractDealDamageHandler : ChannelHandlerBase
         }
 
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        if (CheckSkillInnerCooldown && !chr.CheckInnerCooldown(now, attack.RawAttackEffect))
+        bool skipInnerCooldown = false;
+        if (attack.skill == Cleric.HEAL)
+        {
+            // 2301002 的 0x5B SPECIAL_MOVE 已经完成技能/消耗校验并提交内置 CD；
+            // 这里只接受由该次 0x5B 授权的跟随 MAGIC_ATTACK，避免同一施放被 CD 误拦或无 0x5B 伪造伤害
+            skipInnerCooldown = chr.TryConsumeHealFollowUpAttack(now);
+            if (!skipInnerCooldown)
+            {
+                await chr.getAutobanManager().AddPoint(AutobanFactory.PACKET_EDIT, "Heal 攻击包缺少对应的 SPECIAL_MOVE");
+                return;
+            }
+        }
+
+        if (CheckSkillInnerCooldown && !skipInnerCooldown && !chr.CheckInnerCooldown(now, attack.RawAttackEffect))
         {
             await chr.getAutobanManager().AddPoint(AutobanFactory.FAST_ATTACK, $"无视了内置CD");
             return;
@@ -103,7 +116,7 @@ public abstract class AbstractDealDamageHandler : ChannelHandlerBase
         {
             await chr.BeforeApplySkillWhenAttack(attack);
         }
-        if (CheckSkillInnerCooldown)
+        if (CheckSkillInnerCooldown && !skipInnerCooldown)
         {
             chr.CommitInnerCooldown(now, attack.RawAttackEffect);
         }
@@ -168,16 +181,19 @@ public abstract class AbstractDealDamageHandler : ChannelHandlerBase
         {
             if (attack.skill == Cleric.HEAL)
             {
-
+                // 治疗与 MP 消耗已由同一施放的 0x5B SPECIAL_MOVE 应用，这里只放行后续攻击广播和伤害结算
+                return true;
             }
             else if (attack.skill == Aran.BODY_PRESSURE || attack.skill == Marauder.ENERGY_CHARGE || attack.skill == ThunderBreaker.ENERGY_CHARGE)
             {
                 // thanks IxianMace for noticing Energy Charge skills refreshing on touch
                 // prevent touch dmg skills refreshing
+                return true;
             }
             else if (attack.skill == DawnWarrior.FINAL_ATTACK || attack.skill == WindArcher.FINAL_ATTACK)
             {
-
+                // prevent cygnus FA refreshing
+                return true;
             }
             else
             {

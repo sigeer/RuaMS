@@ -120,6 +120,25 @@ CWvsContext+0x20A8 = get_update_time();
 
 `tDelay` 来自 2.3 的 `ACTIONDATA/ACTIONINFO` 公式，不是 Skill.wz `effect` delay 累加。
 
+### 2.8 2301002（Cleric Heal）的双包与内置 CD 冲突
+
+2301002 不走普通的 `SendSkillUseRequest` 单包路径：`DoActiveSkill_Heal`（0x96A69D）先发 0x5B
+`SPECIAL_MOVE`（写 pending `+0x20A4/+0x20A8`），随后同一函数立即调用 `TryDoingMagicAttack`
+（0x95571F）发 0x2E `MAGIC_ATTACK`。`TryDoingMagicAttack` 不检查 `CanSendExclRequest` 的 pending
+标志，因此一次施放会在同一帧连续发出两个包（详见 `CUserLocal_SendSkillUseRequest_SPECIAL_MOVE_0x5B_包体分析.md`
+§3.3–§3.4）。
+
+服务端 `SpecialMoveHandler` 处理 0x5B 后会 `CommitInnerCooldown(now, effect)`（当前默认 150ms，全局也
+150ms）；修复前紧随其后的 0x2E 在 `AbstractDealDamageHandler.HandlePacket` 中先做 `CheckInnerCooldown`
+就会被判失败；即使因排队超过 150ms 通过，`ApplyAttackSkill` 的 `Cleric.HEAL` 空分支也会落到
+`return false`，导致 `PACKET_EDIT` 并提前返回。
+
+**已修复**：`SpecialMoveHandler` 在 2301002 的 0x5B `applyTo` 成功后发放一次性 Heal 跟随攻击令牌
+（`Player.Skill.cs` 的 `MarkHealFollowUpAttack`/`TryConsumeHealFollowUpAttack`，2000ms 有效）；
+`AbstractDealDamageHandler.HandlePacket` 对 HEAL 消费令牌、跳过重复的 `CheckInnerCooldown`/
+`CommitInnerCooldown`，无令牌的伪造 0x2E 被拒绝；`ApplyAttackSkill` 的 Heal/跳过 applyTo 分支改为
+`return true`，从而恢复 0x2E 的攻击广播与不死系伤害结算且不重复扣 MP。详见 0x5B 文档 §4.5。
+
 ---
 
 ## 3. 与服务端代码的映射
@@ -130,7 +149,14 @@ CWvsContext+0x20A8 = get_update_time();
 | 动作动画锁（Character.wz action 帧 + 攻速） | 未完整复制 | 服务端只沿用客户端 `action` 校验（`AttackInfo` 的 `getAction` 检查），无法逐帧复现客户端动画时长；因此不应把动画时长直接当服务端硬 CD，否则攻速/动画差异会误判 |
 | `get_cool_time` 少数技能硬延迟 | `StatEffect.cs` 的 `InnerCooldown` | 目前只对 `DarkKnight.AURA_OF_BEHOLDER` / `HEX_OF_BEHOLDER` 使用 `getX() * 1000`（WZ `x` 表示秒级间隔，分别 10..6 / 48..22 秒）；`HEX` 的 `time` 是 Buff 持续时间 20/40/60 秒，不应混用 |
 | `STAT_CHANGED` enableActions 清除 pending | `PacketCreator.updatePlayerStats(..., enableActions: true, ...)` | 服务端处理完技能/攻击后发 `STAT_CHANGED` 即会让客户端下一帧可再次请求 |
-| 技能使用请求 opcode `0x5B` | `RecvOpcode.SPECIAL_MOVE = 0x5B` | `BeholderHandler` 接收 `AURA_OF_BEHOLDER` / `HEX_OF_BEHOLDER`，校验召唤物归属与技能类型后调用 `GetPlayerSkillEffect` + `SkillUsed` |
+| 技能使用请求 opcode `0x5B` | `RecvOpcode.SPECIAL_MOVE = 0x5B` | `SpecialMoveHandler` 接收主动技能请求（含 `AURA_OF_BEHOLDER` / `HEX_OF_BEHOLDER` 由 `BeholderHandler` 处理对应路径） |
+
+> 当前 HEAD（`9d9d301d2` 重构后）的实际实现：`StatEffect.InnerCooldown` 默认取
+> `GameConstants.SkillInnerCooldown`（150ms），`GlobalSkillInnerCooldown` 也为 150ms；`Skill.cs` 的
+> `CheckInnerCooldown` / `CommitInnerCooldown` 在 `SpecialMoveHandler`、`AbstractDealDamageHandler`、
+> `BeholderHandler`、`Summon` / `Monster` 等入口成对调用。下方“相关服务端改动”保留的是更早一轮迭代的
+> 记录（当时 `InnerCooldown = 0`、仅 Beholder 等例外），与当前实现不同，以本节说明为准；2301002 的
+> 双包冲突见 §2.8。
 
 相关服务端改动（当前工作区未提交）：
 

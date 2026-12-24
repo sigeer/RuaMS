@@ -245,6 +245,73 @@ Encode2(x); Encode2(y);              // 施法者当前位置
 - 5211001/5211002 在 `LABEL_612` 条件区间内。
 - 9101004（Hide）→ `LABEL_741 → LABEL_764 → LABEL_247`（`StatChange a5 = 1`）。
 - 14101003 → `LABEL_782`（`StatChange a5 = 2`）。
+- 2301002 → `DoActiveSkill_Heal`（调用点 `0x967E33`）；2311002 → `DoActiveSkill_TownPortal`（`0x967EAD`）；4221006 → `DoActiveSkill_SmokeShell`（`0x968211`）；22161003 → `DoActiveSkill_RecoveryAura`（`0x96921F`）。
+- Echo of Hero / GM 技能 → `sub_96A33A`（调用点 `0x968F8F`）；召唤/闪光类 21 技能 → `sub_96B140`（调用点 `0x9689E7`）。
+
+---
+
+### 3.3 0x5B 的触发条件（DoActiveSkill 0x966F7A 入口）
+
+**不是所有技能都会触发 `SPECIAL_MOVE`。** 客户端只有通过 `CUserLocal::DoActiveSkill`（0x966F7A）且分派到“主动技能/状态/位移/召唤/治疗/定点”分支的技能才会发送 0x5B；攻击技能走攻击包，Preparation 技能走 0x5D。
+
+`DoActiveSkill` 入口（反编译第 149–480 行）的主要拒绝条件：
+
+1. 当前地图禁止技能：`CField::IsSkillForbiden(field, skillId)` → 客户端提示并返回。
+2. 暗影/特殊禁止状态：`*(this+3210) && sub_766986(skillId)`、`CUser::IsDarkSight(this)` 且不在允许例外内等 → 返回。
+3. 角色不能行动/被强制状态：`*(this+3179)`、`*(this+2003) > 0`、`CUserLocal::IsImmovable`、`IsAttract && !is_heros_will_skill`、`*(this+2746)`（正在 preparation/keydown）→ 返回。
+4. 载具/骑乘和变身状态：按技能 ID 白名单限制（`CMorphTemplate::IsSuperMan` 等变身分支也只允许白名单技能）。
+5. 客户端请求节流：`CWvsContext::CanSendExclRequest(200, 0)`（pending `+0x20A4 == 0` 且距上次请求 ≥200ms；2311001 在部分条件中例外）→ 不满足直接返回。
+6. 技能等级：`CSkillInfo::GetSkillLevel` 必须 >0（Aran 的 `21000002` / `21100001` 会用被动/组合技等级覆盖有效 SkillLevel）；SkillLevel ≤0 返回。
+7. 客户端本地冷却：`LevelData +444` 非 0 且 `ZMap<long,long,long>::GetAt(skillId)` 命中 → 提示“YOU MAY NOT USE THE SKILL YET”并返回。
+8. 消耗检查：`CSkillInfo::CheckConsumeForActiveSkill(...)` 必须返回 1；HP/MP/mesos/道具不足时客户端显示对应提示并返回（失败后 2 秒内 `timeGetTime() - *(this+3138) <= 0x7D0` 还会抑制重复提示）。
+9. 施法中：若 `CUserLocal::IsDashing`，先 `SendSkillCancelRequest(DashingSkill)`。
+
+通过上述入口后，`DoActiveSkill` 按技能 ID switch 到具体处理函数，**只有部分分支写 0x5B**：
+
+| 分支/处理函数 | 地址 | 产物 |
+|---------------|------|------|
+| `DoActiveSkill_StatChange` → `SendSkillUseRequest` | 0x969E21 / 0x96D399 | **0x5B**（buff/状态/坐骑/瞬移/隐身等，按 `a5` 决定附加字段） |
+| `sub_969B55` → `SendSkillUseRequest` | 0x969B55 | **0x5B**（通用主动技能，参数 31/30/32/43/44/38/45/46/33/48/49/47 等） |
+| `TryDoingWings` / `TryRegisterTeleport` / `DoActiveSkill_BoundJump` / `DoActiveSkill_CombatStep` → `SendSkillUseRequest` | 0x957B1E / 0x958056 / 0x96BFA7 / 0x96DA6F | **0x5B** |
+| `sub_96A33A` | 0x96A33A | **0x5B**（Echo of Hero / GM） |
+| `sub_96B140` | 0x96B140 | **0x5B**（召唤/闪光 21 技能，带 x,y,facing） |
+| `DoActiveSkill_Heal` / `TownPortal` / `SmokeShell` / `RecoveryAura` | 0x96A69D / 0x969BF9 / 0x96C742 / 0x96C917 | **0x5B** |
+| `OnKeyDownSkillEnd` → `sub_96C215` | 0x95C04F / 0x96C215 | **0x5B**（Monster Magnet，不经过 DoActiveSkill 普通按键分支） |
+| `DoActiveSkill_MeleeAttack` / `ShootAttack` / `MagicAttack` / `VehicleShootAttack` | 0x969465 / 0x9696A2 / 0x969B10 / 0x969A57 | **攻击包**（0x2C/0x2D/0x2E，不是 0x5B） |
+| `DoActiveSkill_Prepare` | 0x96A86E | **0x5D**（SKILL_EFFECT/准备技能，不是 0x5B） |
+
+具体处理函数还有各自的附加门槛（除入口 200ms 外）：
+
+- `SendSkillUseRequest`：`CanSendExclRequest(300, 0)` 再节流；反重复 buff 46 技能 `CAntiRepeat::TryRepeat`；`2321006` 无有效团队 bitmap 时不发包；`4121006` 必须 `sub_949F5C` 取到飞镖 itemId。
+- `DoActiveSkill_Heal`（详见 §3.4）：`CanSendExclRequest(300, 0)`、技能等级 >0、职业组 `skillId / 1000 % 10` 非 0 且非 9、`GetOneTimeAction() <= -1`、不在梯子/绳索上。
+- 召唤 `sub_96B140`：地图/时间校验、`CanSendExclRequest(300, 0)`、动作锁、坐下检测等（见 §2.3）。
+- 定点技能：TownPortal `CanSendExclRequest(200, 0)`；SmokeShell / RecoveryAura `CanSendExclRequest(1000, 0)`。
+
+---
+
+### 3.4 2301002（Cleric Heal）的双包：0x5B + MAGIC_ATTACK（0x2E）
+
+2301002 是“既走 SpecialMove 又走 MagicDamage”的特例。`DoActiveSkill` 在 `0x967E33` 分派到 `CUserLocal::DoActiveSkill_Heal`（**0x96A69D**），后者依次做两件事：
+
+1. 校验并通过后，构造并发送 **0x5B**：
+   ```c
+   COutPacket(91);
+   Encode4(update_time); Encode4(skillId); Encode1(skillLevel);
+   Encode1(FindParty bitmap);       // 无队伍时 0x80；有队伍按 6 个槽位
+   Encode2(0);                      // 固定 padding
+   *(this+0x20A4) = 1;              // pending flag
+   *(this+0x20A8) = update_time;
+   SendPacket();
+   ```
+   随后 `CUser::ShowSkillEffect(...)` 播放技能特效。
+2. 同一函数内立即调用 `CUserLocal::TryDoingMagicAttack`（**0x95571F**，魔法攻击发包函数）。该函数对 2301002：
+   - 计算/选择 `random_magic_attack_action`；坐姿 `(stance & 0xFFFFFFFE) == 18`、`GetOneTimeAction() > -1`、游泳时在梯/绳上、动作选择失败时返回 0；2301002 在 `!v20[68]` 的离地/平台判定中作为特例跳过该检查（`v238 != 2301002` 条件）。
+   - `CUser::SetAttackAction` + `ShowSkillEffect` + `CAntiRepeat::TryRepeat` 后，用 **Heal 专用矩形** `sub_94BEBB(levelData)`（技能范围矩形 × `dbl_AF82C8`）和 `sub_678760` 收集目标：`sub_678760(&v224, v200, v212)`，与普通魔法技能的 `CMobPool::FindHitMobInRect` 不同。
+   - 最后走 `LABEL_286` 的通用魔法发包：**`COutPacket(46)`**（`0x2E`，服务端 `RecvOpcode.MAGIC_ATTACK`），公共头后按 `v232 = HitMobInRect` 写目标段；即使 `HitMobInRect == 0` 也会发送没有目标段的 0x2E（接着进入 `LABEL_200` 组包发送）。
+   - 如果 `TryDoingMagicAttack` 返回 0，`DoActiveSkill_Heal` 在末尾按 `IsActionAppointed` 补做随机 appointed action / `PrepareActionLayer`，保证本地动作动画照常播放。
+   - `TryDoingMagicAttack` 内不检查 `CanSendExclRequest` 的 pending 标志，因此 0x5B 刚写入 `+0x20A4=1` 不会阻止同一帧随后发送 0x2E。
+
+所以 2301002 的一次释放正常会发出两个包，顺序固定为：**先 0x5B（治疗/队伍、技能状态、MP 消耗）→ 后 0x2E（对不死系怪物的伤害/攻击广播数据）**。两者职责不同：0x5B 的 `partyBitmap` 只携带队伍选择，客户端不把 HP 数值交给 0x5B；0x2E 携带目标/伤害供服务端校验并广播。注意 2301002 与 `SuperGM.HEAL_PLUS_DISPEL`（9101000）不是同一路径，后者属于 `sub_96A33A` 的变长格式（见 §2.2、§4.1）。
 
 ---
 
@@ -327,6 +394,37 @@ if (p.available() == 5) pos = new Point(p.readShort(), p.readShort()); // 只对
 - 客户端累计只对 4121006 生效；服务端 `GetProperBulletItem` 作为统一回退（含 `AttackRangedInfo` 的 `BulletPosition == 0` 回退、`Character` 攻击力计算）也采用累计口径；`BulletPosition > 0` 的主路径仍按客户端指定槽 `quantity >= bulletCount` 校验。
 - `removeById` 按 itemId 从槽位顺序扣除，若同一飞镖分散在多个槽，扣除的槽可能与客户端 `BulletPosition` 指定的槽不同（扣除总量一致）。
 
+### 4.5 2301002 双包在服务端处理现状与修复
+
+> 以下先记录修复前（`9d9d301d2` 重构后）的现状，再记录已应用的修复；客户端协议依据见 §3.4。
+
+0x5B 到达 `SpecialMoveHandler`（`src/Application.Core/Channel/Net/Handlers/SpecialMoveHandler.cs`）：
+
+1. `HandlePacket` 只解析前 9 字节（`update_time`、`skillid`、`clientSkillLevel`）；2301002 剩余 3 字节（`partyBitmap(1)+padding(2)`）当前不解析，`p.available()` 为 3，不会进入 `available() == 5` 的 `pos` 读取，也不属于 Magnet / 9101000 / `%10000000 == 1004` 分支。
+2. `GetPlayerSkillEffect(skillid, clientSkillLevel, !chr.isGM())`（`Skill.cs:69`）会校验技能存在、非 GM 的职业可用性、玩家已学等级 ≥ 客户端上报等级且 >0；随后 `CanUseSkill()`（存活 + 非无法攻击的变身）、`CheckInnerCooldown(now, effect)`。
+3. `effect.applyTo(chr, pos)`（`StatEffect.cs` → `ApplySkill`）执行 `CanApply`、`GetAffectedPlayers`（按 `isPartyBuff` + 施法者朝向/范围选择队伍成员）、队伍成员治疗/自身治疗、`CalcMpRecovery`、`ApplyCasterCost` 扣 MP；有 MP 消耗时 `applyHpMpChange` → `UpdateStats(..., true)` 会发 `STAT_CHANGED(enableActions=1)`。
+4. `chr.CommitInnerCooldown(now, effect)`（`Skill.cs:307`）写入 `_nextSkill[2301002] = now + GameConstants.SkillInnerCooldown`（当前为 150ms）以及 `_nextSkillGlobal = now + GameConstants.GlobalSkillInnerCooldown`（150ms）。`SpecialMoveHandler` 末尾没有 2301002 专属分支。
+
+紧接着 0x2E 到达 `MagicDamageHandler` → `AbstractDealDamageHandler.HandlePacket`（`src/.../AbstractDealDamageHandler.cs`）：
+
+1. `AttackPacketDecoder.Decode(p, chr, AttackPacketType.Magic)` 解码魔法包（支持 `numAttacked == 0` 的 Heal 无目标包）；`attack.Validate()` 从 `SkillFactory` 取 `Skill` 并设置 `RawAttackEffect = mySkill.getEffect(skilllevel)`；`AttackDamageValidator.Validate` 中已有 Heal 专用最大伤害公式（`AttackDamageValidator.cs:114`，`speed = 7`）与目标校验。
+2. `HandlePacket` 第 89 行执行 `chr.CheckInnerCooldown(now, attack.RawAttackEffect)`。正常情况下 0x5B 与 0x2E 是同一帧先后发出的，距 `CommitInnerCooldown` 不足 150ms（且全局 CD 也已写入），因此 **MagicDamage 会先被判定“无视了内置CD”并 `AddPoint(FAST_ATTACK, ...)` 后直接 return**；即使服务端排队使间隔超过 150ms 通过这一关，下一步仍会失败。
+3. `ApplyAttackSkill`（`AbstractDealDamageHandler.cs:165-191`）对 `RawAttackEffect is StatEffect` 的分支中，`attack.skill == Cleric.HEAL` 是空分支，随后落到函数末尾 **`return false`**；`HandlePacket` 第 96–100 行据此 `AddPoint(PACKET_EDIT, "释放技能未通过服务端校验")` 并 return，**不会执行 `CommitInnerCooldown`、`HandleAttack`（`MagicDamageHandler` 广播 `PacketCreator.magicAttack`）和 `applyAttack` 伤害结算**。
+4. 同为空分支的 `Aran.BODY_PRESSURE`、`Marauder.ENERGY_CHARGE`、`ThunderBreaker.ENERGY_CHARGE`、`DawnWarrior.FINAL_ATTACK`、`WindArcher.FINAL_ATTACK` 也都会落到同一个 `return false`。重构前（`9d9d301d2^`）这些技能是在 `if (attack.skill != Cleric.HEAL) { ... }` 内**跳过 `attackEffect.applyTo` 后继续执行攻击广播/伤害**（`BodyPressure`/`EnergyCharge`/`FA` 由专门分支跳过 applyTo 但继续后续流程）；当前实现把“跳过技能效果”误写成了“返回 false”。
+
+**客户端验证的行为要求**：2301002 的治疗、队伍治疗与 MP 消耗已由 0x5B 的 `applyTo` 完成；随后的 0x2E 只应校验目标/伤害、广播并结算对不死系怪物的伤害，**不能再次调用 `attackEffect.applyTo`（否则重复扣 MP/治疗），也不能被前一个包刚提交的同一技能/全局内置 CD 挡住**。修复前服务端对 2301002 的实际效果是：0x5B 的治疗与扣蓝生效，但 0x2E 的伤害/广播被拒绝并产生 Autoban 点数。
+
+**已应用的修复（2026-12-24）：**
+
+| 文件 | 修改 |
+|------|------|
+| `src/Application.Core/Channel/Net/Handlers/AbstractDealDamageHandler.cs` `ApplyAttackSkill` | Heal、BodyPressure、EnergyCharge、DawnWarrior/WindArcher FA 这些“跳过 `applyTo` 但继续攻击流程”的分支改为 `return true`，不再落到函数末尾 `return false` |
+| `src/Application.Core/Game/Players/Skill.cs` | 新增一次性 Heal 跟随攻击令牌 `MarkHealFollowUpAttack(now)` / `TryConsumeHealFollowUpAttack(now)`（有效期 `HealFollowUpAttackWindow = 2000ms`），与 `_nextSkill` 一起位于 Player 技能 partial |
+| `src/Application.Core/Channel/Net/Handlers/SpecialMoveHandler.cs` | 0x5B 的 `effect.applyTo` 成功后，若 `skillid == Cleric.HEAL`，在 `CommitInnerCooldown` 前调用 `chr.MarkHealFollowUpAttack(now)`；失败或非 Heal 不发放令牌 |
+| `src/Application.Core/Channel/Net/Handlers/AbstractDealDamageHandler.cs` `HandlePacket` | 对 `attack.skill == Cleric.HEAL` 且启用内置 CD 校验的处理，必须先成功消费上述令牌；无令牌视为“Heal 攻击包缺少对应的 SPECIAL_MOVE”并 `PACKET_EDIT` 返回。令牌有效时跳过该包的 `CheckInnerCooldown` 与 `CommitInnerCooldown`（同一施放的 0x5B 已完成校验并提交 CD），但仍走解码、伤害校验、`ApplyAttackSkill`（返回 true 且不重复 applyTo）、广播与 `applyAttack` 结算 |
+
+行为变化：合法客户端的一次 2301002 施放（0x5B → 0x2E）现在 0x5B 负责治疗/扣 MP 并提交 150ms 冷却，0x2E 消费令牌后完成魔法攻击广播与不死系伤害，不再触发 FAST_ATTACK/PACKET_EDIT；单独伪造的 0x2E（没有成功执行的 0x5B）会被拒绝。构建验证：`dotnet build "./src/Application.Host/Application.Host.csproj"` 0 错误。
+
 ---
 
 ## 5. 已验证与未确认
@@ -342,6 +440,9 @@ if (p.available() == 5) pos = new Point(p.readShort(), p.readShort()); // 只对
 - `sub_949F5C`：爪类武器、`bulletConsume`（+0x118）=200、USE 栏 207xxxx、`IsAbleToConsume` = `CheckUseRequirement == 0`、同一 itemId 跨槽累计 ≥ 200 返回 itemId。
 - `DoActiveSkill_Heal` / `TownPortal` / `SmokeShell` / `RecoveryAura` 仅对应单一技能 ID。
 - `FindParty` 的空队伍 bitmap = `0x80`、2321006 的 GM 过滤；`FindHitMobInRect` 数量可为 0。
+- `DoActiveSkill`（0x966F7A）入口拒绝条件（地图禁用、暗影/禁行动、`CanSendExclRequest(200,0)`、技能等级/本地 CD/消耗校验等）与分派表：0x5B 仅由主动技能/状态/召唤/治疗/定点分支发出；攻击技能走 44/45/46，`DoActiveSkill_Prepare` 走 0x5D；Monster Magnet 由 `OnKeyDownSkillEnd` 调 `sub_96C215` 发 0x5B。
+- 2301002 `DoActiveSkill_Heal`（0x96A69D）的完整条件与顺序：先发 0x5B（`partyBitmap(1)+0(2)`，写 pending `+0x20A4/+0x20A8`）→ 立即 `TryDoingMagicAttack`（0x95571F）发 0x2E MagicAttack；Heal 特效矩形走 `sub_94BEBB`/`dbl_AF82C8`/`sub_678760`，无目标也发送 0 目标 0x2E；`TryDoingMagicAttack` 不检查 pending。
+- 服务端 2301002 双包修复（§4.5）：0x5B 成功后发放一次性 Heal 跟随攻击令牌；0x2E 必须消费令牌并跳过重复的 `CheckInnerCooldown`/`CommitInnerCooldown`；`ApplyAttackSkill` 的 Heal 与其他跳过 `applyTo` 分支返回 `true`，攻击广播/伤害结算恢复，同时拒绝缺少 0x5B 的伪造 Heal 攻击包。
 
 **未完全确认 / 依赖推断：**
 
@@ -357,4 +458,5 @@ if (p.available() == 5) pos = new Point(p.readShort(), p.readShort()); // 只对
 
 - 已回滚：`src/Application.Core/Channel/Net/Handlers/SpecialMoveHandler.cs`、`src/Application.Shared/Constants/Skill/SkillIds.cs`（恢复到改动前）。
 - 保留的代码改动（参与 4121006 选弹与消耗链路）：`Item.cs`、`AttackRangedInfo.cs`、`Character.cs`、`StatEffect.cs`、`PlayerAttackEffect.cs`、`InventoryManipulator.cs`（详见 §4.4）。
-- 文档：新增本文件；更新 `docs/ida/CUserLocal_SendSkillUseRequest_坐骑技能尾部tDelay_分析.md`、`docs/ida/CUserLocal_技能内置CD_分析.md`、`docs/ida/CUserLocal_子弹消耗字段BulletCount与BulletConsume_分析.md` 的关联引用与结论。本文件按约定不加入 `RuaMS.slnx`。
+- 文档：新增本文件；更新 `docs/ida/CUserLocal_SendSkillUseRequest_坐骑技能尾部tDelay_分析.md`、`docs/ida/CUserLocal_技能内置CD_分析.md`、`docs/ida/CUserLocal_子弹消耗字段BulletCount与BulletConsume_分析.md`、`docs/ida/CUserLocal_攻击包_客户端发包结构_分析.md` 的关联引用与结论。本文件按约定不加入 `RuaMS.slnx`。
+- 本次 2301002 触发条件与双包修复：更新文档 §3.3、§3.4、§4.5、§5；修改 `SpecialMoveHandler.cs`、`AbstractDealDamageHandler.cs`、`Skill.cs` 三个服务端文件。

@@ -103,6 +103,12 @@ public class SpecialMoveHandler : ChannelHandlerBase
             return;
         }
 
+        if (skillid == Cleric.HEAL)
+        {
+            // 2301002 会在本包之后紧跟一个 MAGIC_ATTACK(0x2E)，由该攻击包负责不死系伤害/广播；
+            // 这里发放一次性的跟随攻击令牌，避免被本包刚提交的内置 CD 误拦，也防止无 0x5B 的伪造伤害包
+            chr.MarkHealFollowUpAttack(now);
+        }
         chr.CommitInnerCooldown(now, effect);
 
         if (magnetTargets != null)
