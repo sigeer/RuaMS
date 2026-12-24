@@ -17,6 +17,10 @@ namespace ServiceTest.Games.Gameplay
             YamlConfig.config.server.USE_BUFF_MOST_SIGNIFICANT = useBuffMostSignficant;
 
             var chr = (await GameTestGlobal.TestServer.GetPlayer())!;
+            // 测试角色 Admin 只有 5 MP，而释放技能会校验 mpCon；先补足 MP 再验证 buff 逻辑
+            chr.ChangeMaxMP(500);
+            chr.SetMP(chr.ActualMaxMP);
+
             var hasteEffect = SkillFactory.GetSkillTrust(haste).getEffect(20);
             await hasteEffect.applyTo(chr);
             GameTestGlobal.TestServer.Update();
@@ -55,6 +59,8 @@ namespace ServiceTest.Games.Gameplay
 
             YamlConfig.config.server.USE_BUFF_MOST_SIGNIFICANT = useBuffMostSignficant;
             var chr = (await GameTestGlobal.TestServer.GetPlayer())!;
+            chr.ChangeMaxMP(500);
+            chr.SetMP(chr.ActualMaxMP);
 
             var hasteEffect1 = SkillFactory.GetSkillTrust(haste1).getEffect(20);
             await hasteEffect1.applyTo(chr);
