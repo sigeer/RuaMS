@@ -113,12 +113,7 @@ public class AttackRangedInfo
         }
         else
         {
-            // 子弹槽位为 0 / 未传：服务端按 WZ 技能 weapon 字段找可用子弹
-            itemId = _attackInfo.Attacker.GetProperBulletItem(bulletCount);
-            if (itemId == 0)
-            {
-                return 0;
-            }
+            return 0;
         }
 
         Item? cashItem = null;
@@ -134,10 +129,6 @@ public class AttackRangedInfo
             {
                 return 0;
             }
-        }
-        else
-        {
-            cashItem = _attackInfo.Attacker.Bag[InventoryType.CASH].FirstOrDefault(x => x.getItemId() / 1000 == 5021);
         }
 
         DisplayBulletItemId = cashItem?.getItemId() ?? itemId;
