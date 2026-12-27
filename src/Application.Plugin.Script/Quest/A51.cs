@@ -298,6 +298,7 @@ namespace Application.Plugin.Script.Quest
                     await this.EarnTitle("<" + medalname + this.GetTalkMessage(ScriptMessage.A51_RewardAlready));
 
                     await this.EarnTitle(this.GetTalkMessage(ScriptMessage.A51_MedalClaimed, medalname));
+                    await completeQuest();
                 }
                 else
                 {
