@@ -453,6 +453,8 @@ public class StatEffect : IBuffSource, ISkillEffect
                     statups[BuffStat.STANCE] = prop;
                     break;
                 case DawnWarrior.FINAL_ATTACK:
+                    statups[BuffStat.WINDBREAKERFINAL] = x;
+                    break;
                 case WindArcher.FINAL_ATTACK:
                     statups[BuffStat.FINALATTACK] = x;
                     break;

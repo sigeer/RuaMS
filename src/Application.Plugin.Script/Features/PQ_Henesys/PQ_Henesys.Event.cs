@@ -175,5 +175,14 @@ namespace Application.Plugin.Script.Features.PQ_Henesys
             }
         }
 
+        public override async Task OnPlayerUnregister(AbstractEventInstanceManager eim, Player chr)
+        {
+            if (!eim.isEventCleared())
+            {
+                await chr.GainItem(PQ_HenesysFeature.Cake, int.MinValue);
+            }
+            await base.OnPlayerUnregister(eim, chr);
+        }
+
     }
 }

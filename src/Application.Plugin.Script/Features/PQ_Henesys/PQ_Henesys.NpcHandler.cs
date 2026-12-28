@@ -31,16 +31,16 @@ namespace Application.Plugin.Script.Features.PQ_Henesys
                         await SayOK(this.GetTalkMessage(ScriptMessage.HenesysPQ_Intro));
                         break;
                     case 2:
-                        if (hasItem(4001101, 20) && canHold(1002798))
+                        if (hasItem(PQ_HenesysFeature.Cake, 20) && canHold(1002798))
                         {
-                            await gainItem(4001101, -20);
+                            await gainItem(PQ_HenesysFeature.Cake, -20);
                             await gainItem(1002798, 1);
 
                             await SayNext(this.GetTalkMessage(ScriptMessage.Redeem_Success));
                         }
                         else
                         {
-                            await SayNext(this.GetTalkMessage(ScriptMessage.Redeem_NotEnough, "#t4001101#"));
+                            await SayNext(this.GetTalkMessage(ScriptMessage.Redeem_NotEnough, $"#t{PQ_HenesysFeature.Cake}#"));
                         }
                         break;
                     default:
@@ -137,12 +137,12 @@ namespace Application.Plugin.Script.Features.PQ_Henesys
                     this.GetTalkMessage(ScriptMessage.HenesysPQ_Tutorial3)]);
                     break;
                 case 1:
-                    if (haveItem(4001101, 10))
+                    if (haveItem(PQ_HenesysFeature.Cake, 10))
                     {
                         await SayNext(this.GetTalkMessage(ScriptMessage.HenesysPQ_CommitTask_Success));
-                        if (haveItem(4001101, 10))
+                        if (haveItem(PQ_HenesysFeature.Cake, 10))
                         {
-                            await gainItem(4001101, int.MinValue);
+                            await gainItem(PQ_HenesysFeature.Cake, -10);
 
                             var eim = GetEventInstanceTrust();
                             eim.setProperty(1 + "stageclear", "true");

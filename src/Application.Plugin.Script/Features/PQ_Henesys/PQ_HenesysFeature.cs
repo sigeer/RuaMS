@@ -7,5 +7,6 @@ namespace Application.Plugin.Script.Features.PQ_Henesys
     {
         internal const string EventName = "PQ_Henesys";
 
+        public const int Cake = 4001101;
     }
 }
