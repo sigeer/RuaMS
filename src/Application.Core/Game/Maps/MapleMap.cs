@@ -645,7 +645,7 @@ public class MapleMap : IMap, INamedInstance
 
             await AddMapObject(npc, async c =>
             {
-                await c.SendPacket(PacketCreator.spawnNPC(npc));
+                await npc.sendSpawnData(c);
             });
         }
     }

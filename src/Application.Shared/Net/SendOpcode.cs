@@ -127,7 +127,13 @@ public enum SendOpcode
     /// </summary>
     BRIDLE_MOB_CATCH_FAIL = 0x4F,
     IMITATED_NPC_RESULT = 0x50,
+    /// <summary>
+    /// CNpcPool::OnNpcImitateData(this, a3);
+    /// </summary>
     IMITATED_NPC_DATA = 0x51,
+    /// <summary>
+    /// CNpcPool::OnUpdateLimitedDisableInfo(a3);
+    /// </summary>
     LIMITED_NPC_DISABLE_INFO = 0x52,
     MONSTER_BOOK_SET_CARD = 0x53,
     MONSTER_BOOK_SET_COVER = 0x54,
@@ -465,8 +471,13 @@ public enum SendOpcode
 
     SPAWN_NPC = 0x101,
     REMOVE_NPC = 0x102,
+    /// <summary>
+    /// CNpcPool::OnNpcChangeController
+    /// </summary>
     SPAWN_NPC_REQUEST_CONTROLLER = 0x103,
     NPC_ACTION = 0x104,
+    UpdateLimitedInfo = 261,
+    SetSpecialAction = 262,
     SET_NPC_SCRIPTABLE = 0x107,
     SPAWN_HIRED_MERCHANT = 0x109,
     DESTROY_HIRED_MERCHANT = 0x10A,

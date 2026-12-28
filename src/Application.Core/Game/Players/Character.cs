@@ -427,6 +427,10 @@ public partial class Player
                 {
                     await m.aggroUpdateController();
                 });
+                await this.MapModel.ProcessMapObject(x => x.getType() == MapObjectType.NPC, async o =>
+                {
+                    await ((NPC)o).TryAssignController();
+                });
             }
             else
             {
@@ -452,6 +456,7 @@ public partial class Player
                         }
                     }
                     await this.releaseControlledMonsters();
+                    await this.releaseControlledNpcs();
                 }
 
             }
@@ -930,6 +935,18 @@ public partial class Player
         {
             await monster.aggroRedirectController();
         }
+    }
+
+    public async Task releaseControlledNpcs()
+    {
+        await MapModel.ProcessMapObject(x => x.getType() == MapObjectType.NPC, async o =>
+        {
+            var npc = (NPC)o;
+            if (npc.IsController(this))
+            {
+                await npc.SwitchController(null);
+            }
+        });
     }
 
     public async Task<bool> applyConsumeOnPickup(Item item)

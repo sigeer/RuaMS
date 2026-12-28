@@ -20,6 +20,8 @@
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+using Application.Core.Game.Life;
+
 namespace Application.Core.Channel.Net.Handlers;
 
 public class NPCAnimationHandler : ChannelHandlerBase
@@ -31,19 +33,42 @@ public class NPCAnimationHandler : ChannelHandlerBase
             return;
         }
 
-        OutPacket op = OutPacket.create(SendOpcode.NPC_ACTION);
         int length = p.available();
+        if (length < 6)
+        {
+            return;
+        }
+
+        int npcOid = p.readInt();
+
+        var npc = c.OnlinedCharacter.MapModel.getMapObject(npcOid) as NPC;
+        if (npc == null)
+        {
+            return;
+        }
+
+        OutPacket op = OutPacket.create(SendOpcode.NPC_ACTION);
+
+        op.writeInt(npcOid);
         if (length == 6)
         { // NPC Talk
-            op.writeInt(p.readInt());
             op.writeByte(p.readByte());   // 2 bytes, thanks resinate
             op.writeByte(p.readByte());
         }
-        else if (length > 6)
+        else
         { // NPC Move
-            byte[] bytes = p.readBytes(length - 9);
-            op.writeBytes(bytes);
+            // 尾部 9 字节是 CMovePath::Encode 写出的附加数据，接收端 CNpc::OnMove 的 Decode 不会读取
+            int moveLength = length - 9 - 4;
+            if (moveLength < 0)
+            {
+                return;
+            }
+            op.WriteBytes(p, moveLength);
         }
-        await c.SendPacket(op);
+
+        // 客户端生成 NPC 动作/移动路径后不会在本地直接应用动画，
+        // 而是等待服务端回发 0x104（CNpc::OnMove）才设置动作、重新灌入移动路径并清除 pending 标志，
+        // 所以发送者自己也需要收到这个包，不能像 MovePlayerHandler 那样排除自己。
+        await npc.BroadcastMap(op);
     }
 }

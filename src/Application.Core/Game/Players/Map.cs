@@ -1,5 +1,6 @@
 using Application.Core.Channel.Net.Packets;
 using Application.Core.Game.Items;
+using Application.Core.Game.Life;
 using Application.Core.Game.Maps;
 using Application.Core.Game.Maps.AnimatedObjects;
 using Application.Core.Game.Trades;
@@ -43,6 +44,7 @@ namespace Application.Core.Game.Players
             await unregisterChairBuff();
 
             await releaseControlledMonsters();
+            await releaseControlledNpcs();
             setChair(-1);
 
             foreach (Summon summon in getSummonsValues())

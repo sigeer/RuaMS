@@ -35,7 +35,7 @@ namespace Application.Core.Channel.Internal.Handlers
                                 npc.setRx1(data.Data.Rx1);
                                 npc.setFh(data.Data.Fh);
 
-                                await map.AddMapObject(npc, c => c.SendPacket(PacketCreator.spawnNPC(npc)));
+                                await map.AddMapObject(npc, c => npc.sendSpawnData(c));
 
                             }
                         }
