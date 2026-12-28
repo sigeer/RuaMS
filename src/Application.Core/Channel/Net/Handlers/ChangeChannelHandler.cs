@@ -35,7 +35,7 @@ public class ChangeChannelHandler : ChannelHandlerBase
     {
         int channel = p.readByte() + 1;
         p.readInt();
-        c.OnlinedCharacter.getAutobanManager().setTimestamp(6, c.CurrentServer.Node.getCurrentTimestamp(), 3);
+        c.OnlinedCharacter.getAutobanManager().CheckFlood(AutobanFloodType.ChangeChannel, 3);
         if (c.Channel == channel)
         {
             c.OnlinedCharacter.getAutobanManager().Alert(AutobanFactory.GENERAL, "CCing to same channel.");

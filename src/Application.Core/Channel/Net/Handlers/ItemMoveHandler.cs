@@ -35,7 +35,7 @@ public class ItemMoveHandler : ChannelHandlerBase
     public override async Task HandlePacket(InPacket p, IChannelClient c)
     {
         p.skip(4);
-        if (c.OnlinedCharacter.getAutobanManager().getLastSpam(6) + 300 > c.CurrentServer.Node.getCurrentTime())
+        if (c.OnlinedCharacter.ActionCooldowns.IsCoolingDown(ActionCooldownType.ItemMove, 300))
         {
             await c.SendPacket(PacketCreator.enableActions());
             return;
@@ -64,6 +64,6 @@ public class ItemMoveHandler : ChannelHandlerBase
             await c.OnlinedCharacter.SyncClientInventory(ops, true);
         }
 
-        c.OnlinedCharacter.getAutobanManager().spam(6);
+        c.OnlinedCharacter.ActionCooldowns.Record(ActionCooldownType.ItemMove);
     }
 }

@@ -96,10 +96,8 @@ public class WhisperHandler : ChannelHandlerBase
     async Task HandleSendWhisper(IChannelClient c, string targetName, string message)
     {
         var user = c.OnlinedCharacter;
-        if (user.getAutobanManager().getLastSpam(7) + 200 > c.CurrentServer.Node.getCurrentTime())
+        if (user.ActionCooldowns.IsCoolingDown(ActionCooldownType.Chat, 200))
             return;
-
-        user.getAutobanManager().spam(7);
 
         if (message.Length > sbyte.MaxValue)
         {
@@ -110,5 +108,6 @@ public class WhisperHandler : ChannelHandlerBase
         }
 
         await _buddyManager.SendWhisper(user, targetName, message);
+        user.ActionCooldowns.Record(ActionCooldownType.Chat);
     }
 }

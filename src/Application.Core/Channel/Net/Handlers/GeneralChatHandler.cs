@@ -50,7 +50,7 @@ public class GeneralChatHandler : ChannelHandlerBase
     {
         string s = p.readString();
         var chr = c.OnlinedCharacter;
-        if (chr.getAutobanManager().getLastSpam(7) + 200 > c.CurrentServer.Node.getCurrentTime())
+        if (chr.ActionCooldowns.IsCoolingDown(ActionCooldownType.Chat, 200))
         {
             await c.SendPacket(PacketCreator.enableActions());
             return;
@@ -78,7 +78,7 @@ public class GeneralChatHandler : ChannelHandlerBase
 
             await chr.BroadcastMap(PacketCreator.getChatText(chr.getId(), s, chr.getWhiteChat(), show), visionTypeLevel: VisionType.OutofVision);
 
-            chr.getAutobanManager().spam(7);
+            chr.ActionCooldowns.Record(ActionCooldownType.Chat);
         }
     }
 }

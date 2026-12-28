@@ -36,7 +36,7 @@ public class SpecialMoveHandler : ChannelHandlerBase
     {
         var chr = c.OnlinedCharacter;
         p.readInt();
-        chr.getAutobanManager().setTimestamp(4, c.CurrentServer.Node.getCurrentTimestamp(), 28);
+        chr.getAutobanManager().CheckFlood(AutobanFloodType.SpecialMove, 28);
         int skillid = p.readInt();
         int clientSkillLevel = p.ReadSByte();
 

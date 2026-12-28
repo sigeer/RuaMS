@@ -22,9 +22,9 @@ public class AutobanManager
     private int misses = 0;
     private int lastmisses = 0;
     private int samemisscount = 0;
-    private long[] _spam = new long[20];
-    private int[] timestamp = new int[20];
-    private byte[] timestampcounter = new byte[20];
+    private readonly long[] _floodWindowStart = new long[Enum.GetValues<AutobanFloodType>().Length];
+    private readonly int[] _floodCounter = new int[Enum.GetValues<AutobanFloodType>().Length];
+    private const long FloodWindowMs = 200;
 
 
     /// <summary>
@@ -172,58 +172,31 @@ public class AutobanManager
         this.misses = 0;
     }
 
-    //Don't use the same type for more than 1 thing
-    public void spam(int type)
+    /// <summary>
+    /// 同一服务器本地 <see cref="FloodWindowMs"/> 毫秒窗口内重复收到请求时计数，
+    /// 达到 <paramref name="times"/> 次后断开连接。
+    /// </summary>
+    public void CheckFlood(AutobanFloodType type, int times)
     {
-        this._spam[type] = chr.Client.CurrentServer.Node.getCurrentTime();
-    }
-
-    public void spam(int type, int timestamp)
-    {
-        this._spam[type] = timestamp;
-    }
-
-    public long getLastSpam(int type)
-    {
-        return _spam[type];
-    }
-
-    /**
-     * Timestamp checker
-     *
-     * <code>type</code>:<br>
-     * 1: Pet Food<br>
-     * 2: InventoryMerge<br>
-     * 3: InventorySort<br>
-     * 4: SpecialMove<br>
-     * 5: UseCatchItem<br>
-     * 6: Item Drop<br>
-     * 7: Chat<br>
-     * 8: HealOverTimeHP<br>
-     * 9: HealOverTimeMP<br>
-     *
-     * @param type type
-     * @return Timestamp checker
-     */
-    public void setTimestamp(int type, int time, int times)
-    {
-        if (this.timestamp[type] == time)
+        int index = (int)type;
+        long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        if (now - _floodWindowStart[index] < FloodWindowMs)
         {
-            this.timestampcounter[type]++;
-            if (this.timestampcounter[type] >= times)
+            _floodCounter[index]++;
+            if (_floodCounter[index] >= times)
             {
                 if (YamlConfig.config.server.USE_AUTOBAN)
                 {
                     chr.getClient().Disconnect(false, false);
                 }
 
-                log.Information("Autoban - Chr {CharacterName} was caught spamming TYPE {AutoBanType} and has been disconnected", chr.getName(), type);
+                log.Information("Autoban - Chr {CharacterName} was caught flooding {FloodType} and has been disconnected", chr.getName(), type);
             }
         }
         else
         {
-            this.timestamp[type] = time;
-            this.timestampcounter[type] = 0;
+            _floodWindowStart[index] = now;
+            _floodCounter[index] = 0;
         }
     }
 }

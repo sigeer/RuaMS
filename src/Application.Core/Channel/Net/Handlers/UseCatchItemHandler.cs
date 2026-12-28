@@ -37,7 +37,7 @@ public class UseCatchItemHandler : UseItemHandlerBase
     protected override async Task<bool> ApplyItemEffect(Player chr, Item invItem, InPacket p)
     {
         AutobanManager abm = chr.getAutobanManager();
-        abm.setTimestamp(5, chr.Client.CurrentServer.Node.getCurrentTimestamp(), 4);
+        abm.CheckFlood(AutobanFloodType.UseCatchItem, 4);
 
         int objectId = p.readInt();
 
@@ -52,8 +52,7 @@ public class UseCatchItemHandler : UseItemHandlerBase
             return false;
         }
 
-        if (itemTemplate.UseDelay > 0 && abm.getLastSpam(10) > 0
-            && abm.getLastSpam(10) + itemTemplate.UseDelay >= chr.Client.CurrentServer.Node.getCurrentTime())
+        if (itemTemplate.UseDelay > 0 && chr.ActionCooldowns.IsCoolingDown(ActionCooldownType.CatchItem, itemTemplate.UseDelay))
         {
             if (!string.IsNullOrEmpty(itemTemplate.DelayMsg))
             {
@@ -65,8 +64,6 @@ public class UseCatchItemHandler : UseItemHandlerBase
             }
             return false;
         }
-
-        abm.spam(10);
 
         if (itemTemplate.MobHP > 0 && mob.getHp() < ((mob.getMaxHp() / 100.0) * itemTemplate.MobHP))
         {
@@ -95,6 +92,7 @@ public class UseCatchItemHandler : UseItemHandlerBase
                 }
             }
 
+            chr.ActionCooldowns.Record(ActionCooldownType.CatchItem);
             return true;
         }
 

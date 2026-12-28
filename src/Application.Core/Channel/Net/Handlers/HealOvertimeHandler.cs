@@ -37,14 +37,13 @@ public class HealOvertimeHandler : ChannelHandlerBase
         }
 
         AutobanManager abm = chr.getAutobanManager();
-        int timestamp = c.CurrentServer.Node.getCurrentTimestamp();
         p.skip(8);
 
         short healHP = p.readShort();
         if (healHP != 0)
         {
-            abm.setTimestamp(8, timestamp, 28);  // thanks Vcoc & Thora for pointing out d/c happening here
-            if ((abm.getLastSpam(0) + 1500) > timestamp)
+            abm.CheckFlood(AutobanFloodType.HealOverTimeHP, 28);  // thanks Vcoc & Thora for pointing out d/c happening here
+            if (chr.ActionCooldowns.IsCoolingDown(ActionCooldownType.HealOverTimeHP, 1500))
             {
                 await abm.AddPoint(AutobanFactory.FAST_HP_HEALING, "Fast hp healing");
             }
@@ -62,13 +61,13 @@ public class HealOvertimeHandler : ChannelHandlerBase
                 await chr.ChangeHP(healHP);
             });
             await chr.BroadcastMap(PacketCreator.showHpHealed(chr.getId(), healHP), chr.Id);
-            abm.spam(0, timestamp);
+            chr.ActionCooldowns.Record(ActionCooldownType.HealOverTimeHP);
         }
         short healMP = p.readShort();
         if (healMP != 0 && healMP < 1000)
         {
-            abm.setTimestamp(9, timestamp, 28);
-            if ((abm.getLastSpam(1) + 1500) > timestamp)
+            abm.CheckFlood(AutobanFloodType.HealOverTimeMP, 28);
+            if (chr.ActionCooldowns.IsCoolingDown(ActionCooldownType.HealOverTimeMP, 1500))
             {
                 await abm.AddPoint(AutobanFactory.FAST_MP_HEALING, "Fast mp healing");
                 return;
@@ -77,7 +76,7 @@ public class HealOvertimeHandler : ChannelHandlerBase
             {
                 chr.ChangeMP(healMP);
             });
-            abm.spam(1, timestamp);
+            chr.ActionCooldowns.Record(ActionCooldownType.HealOverTimeMP);
         }
     }
 }

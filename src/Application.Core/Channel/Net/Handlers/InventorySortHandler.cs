@@ -22,6 +22,7 @@
 
 
 using Application.Core.Client.inventory;
+using client.autoban;
 using tools;
 
 namespace Application.Core.Channel.Net.Handlers;
@@ -33,7 +34,7 @@ public class InventorySortHandler : ChannelHandlerBase
     {
         var chr = c.OnlinedCharacter;
         var unknown = p.readInt();
-        chr.getAutobanManager().setTimestamp(3, c.CurrentServer.Node.getCurrentTimestamp(), 4);
+        chr.getAutobanManager().CheckFlood(AutobanFloodType.InventorySort, 4);
 
         if (!YamlConfig.config.server.USE_ITEM_SORT)
         {

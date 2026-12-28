@@ -27,6 +27,7 @@ namespace Application.Core.Game.Players
         public bool IsOnlined => Client.IsOnlined;
 
         public PlayerBag Bag { get; set; }
+        public PlayerActionCooldown ActionCooldowns { get; }
         public BuddyList BuddyList { get; set; }
 
         public RepeatedField<ProtoModel.RingProto> Rings { get; }
@@ -47,6 +48,7 @@ namespace Application.Core.Game.Players
             Rings = o.RingSourceList;
 
             AutobanManager = new AutobanManager(this, o.Character.Data?.Autoban);
+            ActionCooldowns = new();
             Skills = new(this);
             SkillMacros = new SkillMacro[5];
 

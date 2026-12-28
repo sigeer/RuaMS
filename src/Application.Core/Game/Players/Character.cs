@@ -39,13 +39,11 @@ using Application.Core.Managers;
 using Application.Core.scripting.Events.Instances;
 using Application.Core.Scripting.Events;
 using Application.Core.Server;
-using Application.Core.Server.events;
 using Application.Core.Server.events.gm;
 using Application.Core.Server.maps;
 using Application.Core.Server.partyquest;
 using Application.Core.Server.quest;
 using Application.Shared.Events;
-using Application.Shared.Login;
 using Application.Templates.Item.Cash;
 using Application.Templates.Item.Consume;
 using client;
@@ -57,10 +55,7 @@ using net.server.guild;
 using scripting;
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
-using System.Net;
-using System.Numerics;
 using tools;
-using Application.Shared.MapObjects.Players;
 
 namespace Application.Core.Game.Players;
 
@@ -83,7 +78,6 @@ public partial class Player
     private int possibleReports = 10;
     private int dojoEnergy;
     private float expCoupon = 1, dropCoupon = 1;
-    private long lastUsedCashItem, lastExpression = 0, lastHealed;
     private int localstr, localdex, localluk, localint_, localmagic, localwatk;
     private int equipstr, equipdex, equipluk, equipint_, equipmagic, equipwatk, localchairhp, localchairmp;
     private int localchairrate;
@@ -1118,13 +1112,14 @@ public partial class Player
     /// <param name="emote"></param>
     public async Task changeFaceExpression(int emote)
     {
-        long timeNow = Client.CurrentServer.Node.getCurrentTime();
         // IClient allows changing every 2 seconds. Give it a little bit of overhead for packet delays.
-        if (timeNow - lastExpression > 1500)
+        if (ActionCooldowns.IsCoolingDown(ActionCooldownType.Expression, 1500))
         {
-            lastExpression = timeNow;
-            await BroadcastMap(PacketCreator.facialExpression(this, emote), Id);
+            return;
         }
+
+        await BroadcastMap(PacketCreator.facialExpression(this, emote), Id);
+        ActionCooldowns.Record(ActionCooldownType.Expression);
     }
 
     public async Task doHurtHp()
@@ -1589,16 +1584,6 @@ public partial class Player
     public Dictionary<int, KeyBinding> getKeymap()
     {
         return KeyMap.GetDataSource();
-    }
-
-    public long getLastHealed()
-    {
-        return lastHealed;
-    }
-
-    public long getLastUsedCashItem()
-    {
-        return lastUsedCashItem;
     }
 
     public int getLevel()
@@ -2813,16 +2798,6 @@ public partial class Player
     public void setJob(Job job)
     {
         this.JobModel = job;
-    }
-
-    public void setLastHealed(long time)
-    {
-        this.lastHealed = time;
-    }
-
-    public void setLastUsedCashItem(long time)
-    {
-        this.lastUsedCashItem = time;
     }
 
     public void setLevel(int level)

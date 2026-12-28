@@ -43,7 +43,7 @@ public class MultiChatHandler : ChannelHandlerBase
     public override async Task HandlePacket(InPacket p, IChannelClient c)
     {
         var player = c.OnlinedCharacter;
-        if (player.getAutobanManager().getLastSpam(7) + 200 > c.CurrentServer.Node.getCurrentTime())
+        if (player.ActionCooldowns.IsCoolingDown(ActionCooldownType.Chat, 200))
         {
             return;
         }
@@ -73,7 +73,7 @@ public class MultiChatHandler : ChannelHandlerBase
         if (type == 3 && player.GetAlliance() == null)
             return;
 
-        player.getAutobanManager().spam(7);
         _ = c.CurrentServer.Node.Transport.SendMultiChatAsync(type, player.Name, chattext, recipients);
+        player.ActionCooldowns.Record(ActionCooldownType.Chat);
     }
 }

@@ -31,16 +31,14 @@ public class UseMapleLifeHandler : ChannelHandlerBase
     public override async Task HandlePacket(InPacket p, IChannelClient c)
     {
         var player = c.OnlinedCharacter;
-        long timeNow = c.CurrentServer.Node.getCurrentTime();
 
-        if (timeNow - player.getLastUsedCashItem() < 3000)
+        if (player.ActionCooldowns.IsCoolingDown(ActionCooldownType.CashItem, 3000))
         {
             await player.Pink("Please wait a moment before trying again.");
             await c.SendPacket(PacketCreator.sendMapleLifeError(3));
             await c.SendPacket(PacketCreator.enableActions());
             return;
         }
-        player.setLastUsedCashItem(timeNow);
 
         string name = p.readString();
         if (c.CurrentServer.NodeService.CheckCharacterName(name))
@@ -52,5 +50,6 @@ public class UseMapleLifeHandler : ChannelHandlerBase
             await c.SendPacket(PacketCreator.sendMapleLifeNameError());
         }
         await c.SendPacket(PacketCreator.enableActions());
+        player.ActionCooldowns.Record(ActionCooldownType.CashItem);
     }
 }

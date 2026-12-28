@@ -38,12 +38,12 @@ public class PetFoodHandler : UseItemHandlerBase
         }
 
         AutobanManager abm = chr.getAutobanManager();
-        if (abm.getLastSpam(2) + 500 > chr.Client.CurrentServer.Node.getCurrentTime())
+        abm.CheckFlood(AutobanFloodType.PetFood, 10);
+
+        if (chr.ActionCooldowns.IsCoolingDown(ActionCooldownType.PetFood, 500))
         {
             return false;
         }
-        abm.spam(2);
-        abm.setTimestamp(1, chr.Client.CurrentServer.Node.getCurrentTimestamp(), 3);
 
         var pet = chr.getPets().OfType<MapPet>().OrderBy(x => x.Fullness).FirstOrDefault();
         if (pet == null)
@@ -52,6 +52,7 @@ public class PetFoodHandler : UseItemHandlerBase
         }
 
         await pet.gainTamenessFullness(pet.PetSlot, (pet.Fullness <= 75) ? 1 : 0, petFoodItemTemplate.PetfoodInc, 1);   // 25+ "emptyness" to get +1 tameness
+        chr.ActionCooldowns.Record(ActionCooldownType.PetFood);
         return true;
     }
 }

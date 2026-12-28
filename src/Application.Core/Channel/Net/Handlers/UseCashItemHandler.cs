@@ -59,14 +59,12 @@ public class UseCashItemHandler : ChannelHandlerBase
     {
         var player = c.OnlinedCharacter;
 
-        long timeNow = c.CurrentServer.Node.getCurrentTime();
-        if (timeNow - player.getLastUsedCashItem() < 3000)
+        if (player.ActionCooldowns.IsCoolingDown(ActionCooldownType.CashItem, 3000))
         {
             await player.Popup("You have used a cash item recently. Wait a moment, then try again.");
             await c.SendPacket(PacketCreator.enableActions());
             return;
         }
-        player.setLastUsedCashItem(timeNow);
 
         ItemInformationProvider ii = ItemInformationProvider.getInstance();
         short position = p.readShort();
@@ -393,6 +391,7 @@ public class UseCashItemHandler : ChannelHandlerBase
             int itemid = p.readInt();
 
             await _playerShopService.OwlSearch(c.OnlinedCharacter, itemId, itemid);
+            player.ActionCooldowns.Record(ActionCooldownType.CashItem);
 
         }
         else if (itemType == 524)
@@ -432,6 +431,7 @@ public class UseCashItemHandler : ChannelHandlerBase
         else if (itemType == 533)
         {
             await c.SendPacket(DueyPacketCreator.SendQuickly());
+            player.ActionCooldowns.Record(ActionCooldownType.CashItem);
         }
         else if (itemType == 537)
         {
@@ -445,6 +445,7 @@ public class UseCashItemHandler : ChannelHandlerBase
             player.setChalkboard(p.readString());
             await player.getMap().broadcastMessage(PacketCreator.useChalkboard(player, false));
             await player.SendPacket(PacketCreator.enableActions());
+            player.ActionCooldowns.Record(ActionCooldownType.CashItem);
             //remove(c, position, itemId);  thanks Conrad for noticing chalkboards shouldn't be depleted upon use
         }
         else if (itemType == 539)
@@ -684,6 +685,7 @@ public class UseCashItemHandler : ChannelHandlerBase
         }
 
         await c.OnlinedCharacter.Bag.RemoveFromInventory(it, 1, false, true);
+        c.OnlinedCharacter.ActionCooldowns.Record(ActionCooldownType.CashItem);
     }
 
     private static async Task<bool> getIncubatedItem(IChannelClient c, int id)
