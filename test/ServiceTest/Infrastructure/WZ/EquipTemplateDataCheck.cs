@@ -100,4 +100,15 @@ internal class EquipTemplateDataCheck(string readerType) : WzTestBase(readerType
         var item = new EquipTemplate(0);
         Assert.That(item.LevelCase, Is.Empty);
     }
+
+    [Test]
+    public void EquipRecoveryDataCheck()
+    {
+        var provider = _providerSource.GetProvider<IProvider<AbstractItemTemplate>>(ProviderType.Equip);
+        var normal = provider.GetRequiredItem<EquipTemplate>(01002430)!;
+        Assert.That(normal.Recovery, Is.EqualTo(1d));
+
+        var robe = provider.GetRequiredItem<EquipTemplate>(01050018)!;
+        Assert.That(robe.Recovery, Is.EqualTo(1.5d));
+    }
 }

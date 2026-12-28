@@ -89,6 +89,12 @@ namespace Application.Templates.Character
         [WZPath("info/reqPOP")]
         public int ReqPOP { get; set; }
         /// <summary>
+        /// 回血/回蓝倍率。客户端 <c>CWvsContext::TryRecovery</c> 会读取整体/上衣槽装备的该值，
+        /// 在 <c>map recovery &gt; 1.0</c> 时乘到恢复量上（如桑拿服 = 1.5）
+        /// </summary>
+        [WZPath("info/recovery")]
+        public double Recovery { get; set; } = 1;
+        /// <summary>
         /// 不明
         /// </summary>
         [WZPath("info/fs")]

@@ -37,6 +37,7 @@ public class AutobanFactory : EnumClass
     public static readonly AutobanFactory ACC_HACK = new();
     public static readonly AutobanFactory CREATION_GENERATOR = new();
     public static readonly AutobanFactory HIGH_HP_HEALING = new();
+    public static readonly AutobanFactory HIGH_MP_HEALING = new();
     public static readonly AutobanFactory FAST_HP_HEALING = new(15);
     public static readonly AutobanFactory FAST_MP_HEALING = new(20, 30000);
     public static readonly AutobanFactory GACHA_EXP = new();

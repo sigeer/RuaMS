@@ -73,7 +73,7 @@
 |---|---|---|---|
 | `0x0F` | `CLogin::MakeVACDlg`（`0x5fb0e1`）、`CLogin::ResetVAC`（`0x5fb155`） | `Encode1(1/0)` | 登录界面 VAC（多角色预览）开关。由 `CLogin::Update`、`OnViewAllCharResult` 驱动 |
 | `0x23` | `CLogin::Init`（`0x5f42cd`） | 裸包 | 登录流程初始化后发（另一处是 `0x04`）。**Login 未注册 → 静默丢弃**，若将来需要客户端上报启动状态，此处是入口 |
-| `0x4A` | `CWvsContext::TryRecovery`（`0xa02e34`） | 裸包 | 客户端断线/卡死后的"恢复请求"。服务端未处理 → 无响应 |
+| `0x4A` | `CWvsContext::TryRecovery`（`0xa02e34`） | 裸包 | 客户端断线/卡死后的"恢复请求"（在 HP/MP 定时恢复处理之后发送）。服务端未处理 → 无响应。同一函数的定时恢复分支见 `docs/ida/CWvsContext_TryRecovery_HealOvertime_触发分析.md` |
 | `0x50` | `CWvsContext::SendActivatePetRequest`（`0xa240a2`） | `Encode4(tick)`+`EncodeBuffer(8字节)` | 同一函数另一个分支发 `0x62`（`SPAWN_PET` 已有）。`0x50` 与 `UseItem.md` 里的 `0x50` 是同一处（宠物激活） |
 | `0x53` | `CWvsContext::SendShopScannerItemUseRequest`（`0xa0a25e`） | `Encode2(slot)`+`Encode4(itemId)` | 商店扫描器道具使用 |
 | `0x6F` | `sub_A10075`（`0xa10075`） | `Encode2(x)`+`Encode4(itemId)` | 由 `CDraggableItem::OnDoubleClicked` 调用，条件 `itemId/10000 ∈ {545, 239}`（与 `0x54` 分支并列）。同类分支还有 `itemId/10000==224 → sub_A0FC6C` 与 `==237` 两支，未在本表展开 |
