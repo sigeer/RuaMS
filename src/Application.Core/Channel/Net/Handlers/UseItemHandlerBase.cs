@@ -61,7 +61,7 @@ namespace Application.Core.Channel.Net.Handlers
                     return;
                 }
 
-                await chr.Bag.TryUseItem(slotItem, () => ApplyItemEffect(chr, slotItem), 1, updateTick: UpdateTickOnUse, consume: ConsumeOnUse);
+                await chr.Bag.TryUseItem(slotItem, () => ApplyItemEffect(chr, slotItem, p), 1, updateTick: UpdateTickOnUse, consume: ConsumeOnUse);
             }
             finally
             {
@@ -71,6 +71,10 @@ namespace Application.Core.Channel.Net.Handlers
             await c.SendPacket(PacketCreator.enableActions());
         }
 
-        protected abstract Task<bool> ApplyItemEffect(Player chr, Item invItem);
+        /// <summary>
+        /// 执行道具效果，返回是否消耗道具。
+        /// <paramref name="p"/> 的位置在 <see cref="ReadPacket"/> 之后，子类可继续读取请求包尾部的附加字段（如捕怪的目标 oid）。
+        /// </summary>
+        protected abstract Task<bool> ApplyItemEffect(Player chr, Item invItem, InPacket p);
     }
 }

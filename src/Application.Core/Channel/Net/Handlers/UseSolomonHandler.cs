@@ -33,7 +33,7 @@ namespace Application.Core.Channel.Net.Handlers;
  */
 public class UseSolomonHandler : UseItemHandlerBase
 {
-    protected override async Task<bool> ApplyItemEffect(Player chr, Item invItem)
+    protected override async Task<bool> ApplyItemEffect(Player chr, Item invItem, InPacket p)
     {
         if (invItem.SourceTemplate is not SolomenItemTemplate itemTemplate
               || chr.getLevel() > itemTemplate.MaxLevel

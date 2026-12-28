@@ -32,7 +32,7 @@ public class UseMountFoodHandler : UseItemHandlerBase
 {
     protected override bool UpdateTickOnUse => true;
 
-    protected override async Task<bool> ApplyItemEffect(Player chr, Item invItem)
+    protected override async Task<bool> ApplyItemEffect(Player chr, Item invItem, InPacket p)
     {
         var mount = chr.getMount();
         if (mount == null || invItem.SourceTemplate is not OtherConsumeItemTemplate template || template.IncFatigue >= 0)

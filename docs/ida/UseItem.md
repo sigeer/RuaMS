@@ -232,6 +232,19 @@ IDB:  D:\walker\code\`Angel\`Angel.idb
 - 2212xxx、216、428 等物品段的现实名称未在代码中定名，表中按行为描述。
 - `dword_BE7910`（"Not available" 判定）与 `dword_BE7914`（CClientSocket）的精确语义未经完整验证。
 
+### 5.1 OP 0x51（`USE_CATCH_ITEM`，227）包体
+
+`sub_A09BDF`（`0xa09bdf`，`/10000==227` 分支）用 `FindHitMobInRect` 选中目标后发送 `COutPacket(81)`，字段顺序：
+
+| 顺序 | 客户端写入 | 服务端读取 | 说明 |
+|---|---|---|---|
+| 1 | `Encode4(get_update_time())` | `readInt()`（基类 `ReadPacket`） | 请求时间戳 |
+| 2 | `Encode2(a2)` | `readShort()`（基类 `ReadPacket`） | 道具槽位 |
+| 3 | `Encode4(a3)` | `readInt()`（基类 `ReadPacket`） | itemId（227xxxx） |
+| 4 | `Encode4(_ZtlSecureFuse(v58 + 380, *(v58 + 97)))` | `readInt()`（`ApplyItemEffect`） | `FindHitMobInRect` 返回的 `CMob` oid |
+
+服务端映射：`UseCatchItemHandler` 继承 `UseItemHandlerBase`，前三项由基类解析，目标 oid 由 `ApplyItemEffect` 从 `InPacket` 读取；`UpdateTickOnUse = true` 保持原 `InventoryManipulator.removeById(..., updateTick: true, ...)` 的 `INVENTORY_OPERATION` 首字节。
+
 ## 6. 关键地址一览
 
 | 地址 | 名称 |

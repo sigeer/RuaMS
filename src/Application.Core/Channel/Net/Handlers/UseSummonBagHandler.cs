@@ -33,7 +33,7 @@ namespace Application.Core.Channel.Net.Handlers;
 public class UseSummonBagHandler : UseItemHandlerBase
 {
 
-    protected override async Task<bool> ApplyItemEffect(Player chr, Item invItem)
+    protected override async Task<bool> ApplyItemEffect(Player chr, Item invItem, InPacket p)
     {
         if (invItem.SourceTemplate is not SummonMobItemTemplate itemTemplate)
             return false;

@@ -20,7 +20,7 @@ public class RaiseIncExpHandler : UseItemHandlerBase
         return (p.readShort(), p.readInt());
     }
 
-    protected override async Task<bool> ApplyItemEffect(Player chr, Item invItem)
+    protected override async Task<bool> ApplyItemEffect(Player chr, Item invItem, InPacket p)
     {
         ItemInformationProvider ii = ItemInformationProvider.getInstance();
         var consItem = ii.getQuestConsumablesInfo(invItem.getItemId());

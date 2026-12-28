@@ -29,7 +29,7 @@ namespace Application.Core.Channel.Net.Handlers;
 
 public class SkillBookHandler : UseItemHandlerBase
 {
-    protected override async Task<bool> ApplyItemEffect(Player player, Item invItem)
+    protected override async Task<bool> ApplyItemEffect(Player player, Item invItem, InPacket p)
     {
         if (invItem.SourceTemplate is not MasteryItemTemplate template)
         {

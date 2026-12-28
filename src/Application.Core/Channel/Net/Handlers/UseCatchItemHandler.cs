@@ -21,94 +21,84 @@
 */
 
 
-using Application.Core.Channel.DataProviders;
+using Application.Templates.Item.Consume;
 using client.autoban;
-using client.inventory.manipulator;
+using client.inventory;
 using tools;
 
 namespace Application.Core.Channel.Net.Handlers;
 /**
  * @author kevintjuh93
  */
-public class UseCatchItemHandler : ChannelHandlerBase
+public class UseCatchItemHandler : UseItemHandlerBase
 {
-    public override async Task HandlePacket(InPacket p, IChannelClient c)
-    {
-        var chr = c.OnlinedCharacter;
-        AutobanManager abm = chr.getAutobanManager();
-        p.readInt();
-        abm.setTimestamp(5, c.CurrentServer.Node.getCurrentTimestamp(), 4);
-        p.readShort();
-        int itemId = p.readInt();
+    protected override bool UpdateTickOnUse => true;
 
-        var invType = ItemConstants.getInventoryType(itemId);
-        if (chr.getInventory(invType).countById(itemId) <= 0)
-        {
-            return;
-        }
+    protected override async Task<bool> ApplyItemEffect(Player chr, Item invItem, InPacket p)
+    {
+        AutobanManager abm = chr.getAutobanManager();
+        abm.setTimestamp(5, chr.Client.CurrentServer.Node.getCurrentTimestamp(), 4);
 
         int objectId = p.readInt();
+
         var mob = chr.getMap().getMonsterByOid(objectId);
         if (mob == null)
         {
-            return;
+            return false;
         }
 
-        var itemTemplate = ItemInformationProvider.getInstance().GetCatchMobItemTemplate(itemId);
-        if (itemTemplate == null)
+        if (invItem.SourceTemplate is not CatchMobItemTemplate itemTemplate)
         {
-            return;
+            return false;
         }
 
-        if (itemTemplate.UseDelay > 0 && abm.getLastSpam(10) > 0)
+        if (itemTemplate.UseDelay > 0 && abm.getLastSpam(10) > 0
+            && abm.getLastSpam(10) + itemTemplate.UseDelay >= chr.Client.CurrentServer.Node.getCurrentTime())
         {
-            if (abm.getLastSpam(10) + itemTemplate.UseDelay >= c.CurrentServer.Node.getCurrentTime())
+            if (!string.IsNullOrEmpty(itemTemplate.DelayMsg))
             {
-                if (!string.IsNullOrEmpty(itemTemplate.DelayMsg))
-                {
-                    await chr.Pink(itemTemplate.DelayMsg);
-                }
-                if (itemId == ItemId.ARPQ_ELEMENT_ROCK)
-                {
-                    await c.SendPacket(PacketCreator.CatchFailMessage(itemId, 1));
-                }
-                return;
+                await chr.Pink(itemTemplate.DelayMsg);
             }
+            if (invItem.getItemId() == ItemId.ARPQ_ELEMENT_ROCK)
+            {
+                await chr.SendPacket(PacketCreator.CatchFailMessage(invItem.getItemId(), 1));
+            }
+            return false;
         }
 
         abm.spam(10);
 
         if (itemTemplate.MobHP > 0 && mob.getHp() < ((mob.getMaxHp() / 100.0) * itemTemplate.MobHP))
         {
-            await c.SendPacket(PacketCreator.CatchFailMessage(itemId, 0));
-            return;
+            await chr.SendPacket(PacketCreator.CatchFailMessage(invItem.getItemId(), 0));
+            return false;
         }
 
         if (itemTemplate.Create > 0 && !chr.canHold(itemTemplate.Create, 1))
         {
             await chr.Pink("Make a ETC slot available before using this item.");
-            return;
+            return false;
         }
 
         if (itemTemplate.BridleProp == 0 || Random.Shared.Next(100) < itemTemplate.BridleProp)
         {
-            await mob.BroadcastMap(PacketCreator.catchMonster(objectId, itemId, true));
+            await mob.BroadcastMap(PacketCreator.catchMonster(objectId, invItem.getItemId(), true));
             await mob.getMap().RemoveMob(mob, null, false);
-            await InventoryManipulator.removeById(c, invType, itemId, 1, true, true);
 
             if (itemTemplate.Create > 0)
             {
                 await chr.GainItem(itemTemplate.Create, 1);
 
                 if (itemTemplate.Create == ItemId.ARPQ_SPIRIT_JEWEL)
+                {
                     chr.updateAriantScore();
+                }
             }
-        }
-        else
-        {
-            await mob.BroadcastMap(PacketCreator.catchMonster(objectId, itemId, false));
+
+            return true;
         }
 
-        await c.SendPacket(PacketCreator.enableActions());
+        await mob.BroadcastMap(PacketCreator.catchMonster(objectId, invItem.getItemId(), false));
+        return false;
     }
 }

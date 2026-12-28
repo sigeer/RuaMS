@@ -41,7 +41,7 @@ public class ItemRewardHandler : UseItemHandlerBase
     {
         return (p.readShort(), p.readInt());
     }
-    protected override async Task<bool> ApplyItemEffect(Player chr, Item invItem)
+    protected override async Task<bool> ApplyItemEffect(Player chr, Item invItem, InPacket p)
     {
         if (invItem.SourceTemplate is not IStatEffectReward template || template.Reward.Length == 0)
         {

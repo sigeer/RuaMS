@@ -31,7 +31,7 @@ namespace Application.Core.Channel.Net.Handlers;
  */
 public class UseItemHandler : UseItemHandlerBase
 {
-    protected override async Task<bool> ApplyItemEffect(Player chr, Item toUse)
+    protected override async Task<bool> ApplyItemEffect(Player chr, Item toUse, InPacket p)
     {
         var itemEffect = ItemInformationProvider.getInstance().getItemEffect(toUse.getItemId());
         if (itemEffect == null)
