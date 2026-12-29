@@ -295,7 +295,6 @@ namespace Application.Plugin.Script.Quest
                 if (canHold(questObj.ViewMedalItem))
                 {
                     await gainItem(questObj.ViewMedalItem);
-                    await this.EarnTitle("<" + medalname + this.GetTalkMessage(ScriptMessage.A51_RewardAlready));
 
                     await this.EarnTitle(this.GetTalkMessage(ScriptMessage.A51_MedalClaimed, medalname));
                     await completeQuest();
