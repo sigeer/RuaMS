@@ -262,7 +262,7 @@ public abstract class NPCConversationManager : AbstractPlayerInteraction, IAsync
 
     public int itemQuantity(int itemid)
     {
-        return getPlayer().getInventory(ItemConstants.getInventoryType(itemid)).countById(itemid);
+        return getPlayer().getItemQuantity(itemid);
     }
 
     public async Task displayGuildRanks()

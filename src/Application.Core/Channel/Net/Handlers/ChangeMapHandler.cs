@@ -88,20 +88,25 @@ public class ChangeMapHandler : ChannelHandlerBase
                 if (!chr.isAlive())
                 {
                     var map = chr.getMap();
-                    if (wheel && chr.haveItemWithId(ItemId.WHEEL_OF_FORTUNE, false))
+                    var wheelUsed = false;
+                    if (wheel)
                     {
-                        // thanks lucasziron (lziron) for showing revivePlayer() triggering by Wheel
-
-                        await InventoryManipulator.removeById(c, InventoryType.CASH, ItemId.WHEEL_OF_FORTUNE, 1, true, false);
-                        await chr.SendPacket(PacketCreator.showWheelsLeft(chr.getItemQuantity(ItemId.WHEEL_OF_FORTUNE)));
-
-                        await chr.UpdateStatsChunk(async () =>
+                        var wheelCount = chr.getItemQuantity(ItemId.WHEEL_OF_FORTUNE);
+                        if (wheelCount > 0)
                         {
-                            await chr.SetHP(50);
-                        });
-                        await chr.changeMap(map, map.findClosestPlayerSpawnpoint(chr.getPosition()));
+                            wheelUsed = true;
+                            await InventoryManipulator.removeById(c, InventoryType.CASH, ItemId.WHEEL_OF_FORTUNE, 1, true, false);
+                            await chr.SendPacket(PacketCreator.showWheelsLeft(wheelCount - 1));
+
+                            await chr.UpdateStatsChunk(async () =>
+                            {
+                                await chr.SetHP(50);
+                            });
+                            await chr.changeMap(map, map.findClosestPlayerSpawnpoint(chr.getPosition()));
+                        }
                     }
-                    else
+
+                    if (!wheelUsed)
                     {
                         bool executeStandardPath = true;
                         if (chr.getEventInstance() != null)

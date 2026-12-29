@@ -66,9 +66,24 @@ namespace Application.Core.Client.inventory
         public abstract IEnumerable<InventoryItem> LoadAllItemEnumerable();
 
         public abstract Item? getItem(short slot);
-        public bool HasItem(int itemId)
+        public bool HasItem(int itemId, int count = 1)
         {
-            return ListExsitedEnumerable().Any(x => x.getItemId() == itemId);
+            if (count <= 0)
+                return true;
+
+            int cur = 0;
+            foreach (var item in ListExsitedEnumerable())
+            {
+                if (item.getItemId() == itemId)
+                {
+                    cur += item.getQuantity();
+                    if (cur >= count)
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
         public List<Item> listById(int itemId)
         {

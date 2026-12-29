@@ -20,8 +20,8 @@ namespace Application.Plugin.Script.Features.Quest
                 await removeAll(4031508);
             }
 
-            var pCount = getPlayer().countItem(4031507);
-            var rCount = getPlayer().countItem(4031508);
+            var pCount = getPlayer().getItemQuantity(4031507);
+            var rCount = getPlayer().getItemQuantity(4031508);
 
             if (pCount > 5)
             {

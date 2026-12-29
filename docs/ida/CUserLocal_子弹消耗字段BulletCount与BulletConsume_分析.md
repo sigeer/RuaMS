@@ -66,6 +66,9 @@ if (result) {
 }
 ```
 
+- 普通分支按**单槽**校验 `quantity >= v48`（0x949D58 取值、0x949D5B `jl` 跳过；另一武器分支 0x949E48/0x949E4B 相同），
+  不会把同 itemId 的多个槽相加：两个 `A×1` 的槽使用 `bulletCount=2` 的双飞斩（4001344 / 14001004）时，每槽均为 1 < 2，
+  `GetProperBulletPosition` 返回 0，`TryDoingShootAttack` 无法发出攻击包。
 - `LevelData + 280`（0x118 / 换算为 4 字节下标 70）对应 WZ `bulletConsume`；`LevelData + 268`（0x10C / 下标 67）对应 WZ `bulletCount`
   （依据见 §2.3 的取值对照）。
 - 0x949C15 起读 `CWvsContext + 0x2788/+0x2790`（SecondaryStat + 0x654 / 位 40 = SHADOW_CLAW）决定是否走 `2069999 + v` 的分支。
@@ -117,6 +120,10 @@ return 0;
 
 - `IsAbleToConsume(itemId, 0)`（**0xA10579**）调用 `CItemInfo::CheckUseRequirement(itemInfo, itemId, 0) == 0`，即物品使用条件（等级/地图等要求）校验通过；第二参数 0 表示不弹聊天提示。
 - 选择规则是**同一 itemId 跨多个 USE 槽累计**总数 ≥ `bulletConsume`（例如两个槽各 120 个也可），不是要求某个单槽数量 ≥ 200；扫描按槽位 1→limit 顺序，返回第一个累计达标槽位的 itemId。
+  具体顺序：对每个候选槽 i 先取自身数量 `v26`（0x94A079），再内层循环 j=i+1..limit 累加完整 itemId 相同的槽（0x94A07F..0x94A0D4），
+  达到阈值即跳到 0x94A0F1 返回槽 i 的 itemId（0x94A0D9/0x94A0DC）。因此 USE 槽位依次为 `A×1、B×200、A×199` 时，
+  i=槽1 得到的 A 合计为 `1+199=200`，直接返回 **A**，不会改选槽2自身已有 200 的 B；若 A 合计不足（如 `A×1、B×200、A×198=199`），
+  i=槽1 失败后才到 i=槽2 返回 B。服务端 `GetProperBulletItem` 用 `OrderedDictionary` 按首次出现顺序筛选总持有量 ≥ `useCount` 的 itemId，与此一致。
 
 - 调用方：`CUserLocal::DoActiveSkill_StatChange`（0x969E21）在 `0x96A260 cmp [edi], 3EE1AEh`（4121006）命中后 0x96A26E 调用；
   返回值非 0 才走到 0x96A2BF 的 `SendSkillUseRequest(..., nSpiritJavelinItemID = 返回值)`（0x96A2D4）；
@@ -124,6 +131,9 @@ return 0;
   ct 0x5B 包的特例字段。
 - `DoActiveSkill_StatChange` 内对 4121006 **只有**这一个子弹相关分支（对整个 0x969E21..0x96A33A 扫描 `GetProperBulletPosition` / `L0x10C` / `fuse` 偏移均无其它命中），
   且 4121006 不经过 `GetProperBulletPosition`（该函数 8 个调用点中没有 `DoActiveSkill_StatChange`）。
+- **跨槽累计只与技能 ID 4121006 绑定，与字段类型无关**：`DoActiveSkill_StatChange` 在 `0x96A260` 直接用技能常量
+  `0x3EE1AE`（4121006）判断并调用 `sub_949F5C`，不复用 `GetProperBulletPosition`。若其它带 `bulletConsume` 的技能
+  （如 4111005 `bulletConsume=3`）走 `GetProperBulletPosition`，仍按单槽 `quantity >= v48` 校验，不会跨槽相加。
 - `sub_949F5C` 对 `v18` 的用法是 `v25 >= v18` 的**总持有量下限**，不是“扣除 200”：既不读 SHADOWPARTNER（`+0x2560`），
   也不读 SHADOW_CLAW / SOULARROW。客户端没有任何“影子分身让暗器伤人扣 400”的代码。
 - 对比：旧版服务端（重构前，`4ddb496eb` 及之前的 `StatEffect.ApplyEffect`）在 `isShadowClaw()` 分支里直接

@@ -46,7 +46,7 @@ public class RemoteGachaponHandler : ChannelHandlerBase
             await c.Disconnect(false, false);
             return;
         }
-        else if (c.OnlinedCharacter.getInventory(ItemConstants.getInventoryType(ticket)).countById(ticket) < 1)
+        else if (!c.OnlinedCharacter.HasItem(ticket))
         {
             c.OnlinedCharacter.getAutobanManager().Alert(AutobanFactory.GENERAL, " Tried to use RemoteGachaponHandler without a ticket.");
             await c.Disconnect(false, false);

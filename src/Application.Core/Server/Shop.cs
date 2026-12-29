@@ -114,7 +114,7 @@ public class Shop
         {
             int amount = Math.Min(item.getPitch() * quantity, int.MaxValue);
 
-            if (c.OnlinedCharacter.getInventory(InventoryType.ETC).countById(ItemId.PERFECT_PITCH) >= amount)
+            if (c.OnlinedCharacter.getInventory(InventoryType.ETC).HasItem(ItemId.PERFECT_PITCH, amount))
             {
                 if (InventoryManipulator.checkSpace(c, itemId, quantity, ""))
                 {

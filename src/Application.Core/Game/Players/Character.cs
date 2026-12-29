@@ -1786,7 +1786,7 @@ public partial class Player
             }
         }
 
-        return getInventory(ItemConstants.getInventoryType(itemid)).countById(itemid) < amountNeeded;
+        return !getInventory(ItemConstants.getInventoryType(itemid)).HasItem(itemid, amountNeeded);
     }
 
     public int getRank()

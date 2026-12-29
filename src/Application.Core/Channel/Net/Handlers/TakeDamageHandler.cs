@@ -132,7 +132,7 @@ public class TakeDamageHandler : ChannelHandlerBase
 
                                     var inv = chr.getInventory(type);
 
-                                    qty = Math.Min(chr.countItem(loseItem.Id), dropCount);
+                                    qty = Math.Min(chr.getItemQuantity(loseItem.Id), dropCount);
                                     await InventoryManipulator.removeById(c, type, loseItem.Id, qty, false, false);
 
                                     if (loseItem.Id == ItemId.ARPQ_SPIRIT_JEWEL)

@@ -440,7 +440,7 @@ namespace Application.Core.Channel.Maker
             foreach (var p in recipe.getReqItems())
             {
                 int itemId = p.ItemId;
-                if (c.OnlinedCharacter.countItem(itemId) < p.Quantity)
+                if (!c.OnlinedCharacter.HasItem(itemId, p.Quantity))
                 {
                     return false;
                 }

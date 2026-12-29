@@ -899,7 +899,7 @@ public class StatEffect : IBuffSource, ISkillEffect
             }
         }
 
-        if (itemConNo != 0 && applyfrom.countItem(itemCon) < itemConNo)
+        if (itemConNo != 0 && !applyfrom.HasItem(itemCon, itemConNo))
         {
             await applyfrom.SendPacket(PacketCreator.enableActions());
             return null;
@@ -920,7 +920,7 @@ public class StatEffect : IBuffSource, ISkillEffect
         {
             if (skillLevelData.ItemConsume > 0)
             {
-                if (applyfrom.countItem(skillLevelData.ItemConsume) <= 0)
+                if (!applyfrom.HasItem(skillLevelData.ItemConsume))
                 {
                     return null;
                 }

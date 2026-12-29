@@ -74,7 +74,7 @@ namespace Application.Plugin.Script.Features.PQ_Ariant
 
         public override async Task OnPlayerUnregister(AbstractEventInstanceManager eim, Player player)
         {
-            int shards = player.countItem(ItemId.ARPQ_SPIRIT_JEWEL);
+            int shards = player.getItemQuantity(ItemId.ARPQ_SPIRIT_JEWEL);
             await player.GainItem(ItemId.ARPQ_SPIRIT_JEWEL, (short)-shards, show: GainItemShow.ShowInChat);
             player.updateAriantScore(shards);
 

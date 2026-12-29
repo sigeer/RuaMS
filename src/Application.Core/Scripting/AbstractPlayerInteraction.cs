@@ -293,7 +293,7 @@ public class AbstractPlayerInteraction : IClientMessenger
 
     public bool haveItem(int itemid, int quantity = 1)
     {
-        return getItemQuantity(itemid) >= quantity;
+        return getPlayer().HasItem(itemid, quantity);
     }
 
     public int getItemQuantity(int itemid)

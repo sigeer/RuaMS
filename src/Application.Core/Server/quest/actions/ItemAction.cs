@@ -316,7 +316,7 @@ public class ItemAction : AbstractQuestAction
         {
             if (item.getId() == itemid)
             {
-                int missingQty = item.getCount() - chr.countItem(itemid);
+                int missingQty = item.getCount() - chr.getItemQuantity(itemid);
                 if (missingQty > 0)
                 {
                     if (!chr.canHold(itemid, missingQty))

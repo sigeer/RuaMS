@@ -85,9 +85,9 @@ namespace Application.Core.Game.Players
             }
         }
 
-        public int countItem(int itemid)
+        public bool HasItem(int itemid, int count = 1)
         {
-            return Bag[ItemConstants.getInventoryType(itemid)].countById(itemid);
+            return Bag[ItemConstants.getInventoryType(itemid)].HasItem(itemid, count);
         }
 
         public bool CanHold(Dictionary<InventoryType, int> invSlotRequired)
@@ -129,7 +129,7 @@ namespace Application.Core.Game.Players
         public bool haveItemWithId(int itemid, bool checkEquipped = true)
         {
             return (Bag[ItemConstants.getInventoryType(itemid)].findById(itemid) != null)
-                    || (checkEquipped && Bag[InventoryType.EQUIPPED].findById(itemid) != null);
+                    || (!checkEquipped || Bag[InventoryType.EQUIPPED].findById(itemid) != null);
         }
 
         public bool haveItemEquipped(int itemid)

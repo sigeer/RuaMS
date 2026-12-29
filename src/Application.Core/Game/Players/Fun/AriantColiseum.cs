@@ -14,7 +14,7 @@ namespace Application.Core.Game.Players
             var arena = getEventInstance() as AriantEventInstanceManager;
             if (arena != null)
             {
-                arena.updateAriantScore(this, countItem(ItemId.ARPQ_SPIRIT_JEWEL));
+                arena.updateAriantScore(this, getItemQuantity(ItemId.ARPQ_SPIRIT_JEWEL));
 
                 if (dropQty > 0)
                 {
