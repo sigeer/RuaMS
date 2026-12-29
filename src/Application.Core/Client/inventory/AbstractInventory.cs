@@ -5,7 +5,6 @@ using Application.Templates;
 using Application.Templates.Item.Cash;
 using client.inventory;
 using System.Collections;
-using System.Diagnostics;
 using ZLinq;
 
 namespace Application.Core.Client.inventory
@@ -180,21 +179,26 @@ namespace Application.Core.Client.inventory
             }
 
 
-            foreach (var item in _tickToRemove)
+            if (_tickToRemove.Count > 0)
             {
-                var op = await removeSlot(item.getPosition());
-                if (op != null)
+                using var flow = ItemFlow.Begin(Owner, ItemFlowKind.Loss, "ItemExpire");
+
+                foreach (var item in _tickToRemove)
                 {
-                    _tickToSync.Add(op);
-
-                    if (item.SourceTemplate.Cash)
+                    var op = await removeSlot(item.getPosition());
+                    if (op != null)
                     {
-                        await Owner.SendPacket(MessagePacket.CashItemExpireMessage(item.getItemId()));
-                    }
+                        _tickToSync.Add(op);
 
-                    if (item.SourceTemplate.ReplaceItem != null)
-                    {
-                        _tickToReplace.Add(item.SourceTemplate.ReplaceItem);
+                        if (item.SourceTemplate.Cash)
+                        {
+                            await Owner.SendPacket(MessagePacket.CashItemExpireMessage(item.getItemId()));
+                        }
+
+                        if (item.SourceTemplate.ReplaceItem != null)
+                        {
+                            _tickToReplace.Add(item.SourceTemplate.ReplaceItem);
+                        }
                     }
                 }
             }
@@ -271,7 +275,7 @@ namespace Application.Core.Client.inventory
                 _timedItems.Add(new TimedItemWrapper(item, ItemTimedProperty.Always));
             }
 
-            item.Store = this;
+            item.AttachTo(this, !fromLogin);
             return Task.CompletedTask;
         }
         /// <summary>
@@ -281,8 +285,7 @@ namespace Application.Core.Client.inventory
         protected virtual Task OnItemLeave(Item item)
         {
             _timedItems.RemoveWhere(x => x.Item == item);
-            if (ReferenceEquals(item.Store, this))
-                item.Store = null;
+            item.DetachFrom(this);
             return Task.CompletedTask;
         }
 
@@ -336,16 +339,6 @@ namespace Application.Core.Client.inventory
                 op = new InventoryUpdateQuantity(item.getInventoryType(), slot, item.getQuantity());
             }
 
-            Activity.Current?.AddEvent(
-                    new ActivityEvent(
-                        "RemoveItem",
-                        tags: new ActivityTagsCollection
-                        {
-                            ["Inventory"] = getType(),
-                            ["Slot"] = slot,
-                            ["RemoveCount"] = quantity,
-                            ["ActualRemoved"] = actualRemoved
-                        }));
             return (op, actualRemoved);
         }
         public abstract Task<IInventoryOperationCommand?> removeSlot(short slot);

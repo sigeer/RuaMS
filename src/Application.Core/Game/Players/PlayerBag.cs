@@ -145,6 +145,8 @@ namespace Application.Core.Game.Players
             {
                 return false;
             }
+
+            using var flow = ItemFlow.Begin(Owner, ItemFlowKind.Loss, nameof(RemoveFromInventory));
             return await RemoveItemCore(inv, invItem, quantity, updateTick, consume, showMessage);
         }
 
@@ -192,6 +194,8 @@ namespace Application.Core.Game.Players
         /// <param name="show"></param>
         public async Task RemoveFromInventory(InventoryType invType, int toRemoveCount = int.MaxValue, Func<Item, bool>? filter = null, bool updateTick = true, bool consume = false, GainItemShow show = GainItemShow.NotShown)
         {
+            using var flow = ItemFlow.Begin(Owner, ItemFlowKind.Loss, nameof(RemoveFromInventory));
+
             var inv = this[invType];
 
             List<(int ItemId, int RemovedCount)> modifiedItems = [];
@@ -264,6 +268,8 @@ namespace Application.Core.Game.Players
         /// <param name="showMessage"></param>
         public async Task BatchRemoveFromInventory(InventoryType[] inventoryTypes, Func<Item, bool>? filter = null, bool updateTick = true, bool consume = false, bool showMessage = false)
         {
+            using var flow = ItemFlow.Begin(Owner, ItemFlowKind.Loss, nameof(BatchRemoveFromInventory));
+
             foreach (var type in inventoryTypes)
             {
                 await RemoveFromInventory(type, int.MaxValue, filter, updateTick, consume, showMessage ? GainItemShow.ShowInChat : GainItemShow.NotShown);

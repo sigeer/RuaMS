@@ -30,6 +30,8 @@ namespace Application.Core.Client.inventory
         /// <returns></returns>
         public List<IInventoryOperationCommand> Merge()
         {
+            using var flow = ItemFlow.Begin(Owner, ItemFlowKind.Move, nameof(Merge));
+
             List<IInventoryOperationCommand> allOperation = [];
 
             Item? srcItem, dstItem;
@@ -100,6 +102,8 @@ namespace Application.Core.Client.inventory
 
         public List<IInventoryOperationCommand> Move(short sSlot, short dSlot)
         {
+            using var flow = ItemFlow.Begin(Owner, ItemFlowKind.Move, nameof(Move));
+
             Item? source = GetItem(sSlot);
             Item? target = GetItem(dSlot);
             if (source == null)

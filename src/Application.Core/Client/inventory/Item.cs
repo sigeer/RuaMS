@@ -56,7 +56,61 @@ public class Item : IComparable<Item>
     /// <summary>
     /// MapItem 时为null
     /// </summary>
-    public IItemStore? Store { get; set; }
+    public IItemStore? Store { get; private set; }
+
+    internal void BindToStore(IItemStore? store)
+    {
+        if (store is AbstractInventory inventory)
+        {
+            AttachTo(inventory, true);
+            return;
+        }
+
+        if (Store is AbstractInventory previous)
+        {
+            DetachFrom(previous);
+        }
+
+        Store = store;
+    }
+
+    internal void AttachTo(AbstractInventory inventory, bool track)
+    {
+        if (ReferenceEquals(Store, inventory))
+        {
+            return;
+        }
+
+        if (Store is AbstractInventory previous)
+        {
+            if (track)
+            {
+                DetachFrom(previous);
+            }
+            else
+            {
+                Store = null;
+            }
+        }
+
+        Store = inventory;
+        if (track)
+        {
+            ItemFlow.RecordAttached(inventory, this);
+        }
+    }
+
+    internal void DetachFrom(AbstractInventory inventory)
+    {
+        if (!ReferenceEquals(Store, inventory))
+        {
+            return;
+        }
+
+        var detachedQuantity = quantity;
+        Store = null;
+        ItemFlow.RecordDetached(inventory, this, detachedQuantity);
+    }
     public Item(AbstractItemTemplate itemTemplate, short position, short quantity, long uniqueId)
     {
         SourceTemplate = itemTemplate;
@@ -104,7 +158,13 @@ public class Item : IComparable<Item>
 
     public virtual void setQuantity(short quantity)
     {
+        var previous = this.quantity;
         this.quantity = quantity;
+
+        if (previous != quantity && Store is AbstractInventory inventory)
+        {
+            ItemFlow.RecordQuantityChanged(inventory, this, quantity - previous);
+        }
     }
 
 

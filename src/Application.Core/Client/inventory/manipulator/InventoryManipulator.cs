@@ -48,6 +48,7 @@ public class InventoryManipulator
     public static async Task<bool> addFromDrop(IChannelClient c, Item item, bool show = true)
     {
         var chr = c.OnlinedCharacter;
+        using var flow = ItemFlow.Begin(chr, ItemFlowKind.Gain, nameof(addFromDrop));
         InventoryType type = item.getInventoryType();
 
         var inv = chr.GetInventory(type);
@@ -338,6 +339,8 @@ public class InventoryManipulator
             return;
         }
 
+        using var flow = ItemFlow.Begin(chr, ItemFlowKind.Move, nameof(equip));
+
         List<IInventoryOperationCommand> ops = [];
         if (source.SourceTemplate.EquipTradeBlock)
         {
@@ -455,6 +458,8 @@ public class InventoryManipulator
             return;
         }
 
+        using var flow = ItemFlow.Begin(chr, ItemFlowKind.Move, nameof(unequip));
+
         await eqpdInv.removeSlot(src);
         await eqpInv.PutItem(dst, source, false);
 
@@ -521,6 +526,8 @@ public class InventoryManipulator
         {
             return;
         }
+
+        using var flow = ItemFlow.Begin(chr, ItemFlowKind.Loss, nameof(drop));
 
         var (op, newItem) = await inv.Take(sourceSlot, quantity);
         if (op != null)

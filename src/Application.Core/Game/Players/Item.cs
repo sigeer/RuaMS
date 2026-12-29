@@ -312,12 +312,6 @@ namespace Application.Core.Game.Players
                 quantity = short.MaxValue;
             }
 
-            using var activity = GameMetrics.ActivitySource.StartActivity("PlayerGainItem");
-            activity?.SetTag("PlayerId", Id);
-            activity?.SetTag("Player", Name);
-            activity?.SetTag("ItemId", itemId);
-            activity?.SetTag("Quantity", quantity);
-
             if (itemId <= 0)
             {
                 if (itemId == ItemId.Meso)
@@ -345,6 +339,8 @@ namespace Application.Core.Game.Players
 
 
             Item? item = null;
+
+            using var flow = ItemFlow.Begin(this, quantity >= 0 ? ItemFlowKind.Gain : ItemFlowKind.Loss, nameof(GainItem));
 
             var invType = ItemConstants.getInventoryType(itemId);
             if (quantity >= 0)

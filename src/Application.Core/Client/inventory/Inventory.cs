@@ -27,7 +27,6 @@ using Application.Core.Game.Items;
 using Application.Core.model;
 using Application.Templates.Item.Cash;
 using client.inventory.manipulator;
-using System.Diagnostics;
 using ZLinq;
 
 namespace client.inventory;
@@ -219,18 +218,6 @@ public class Inventory : AbstractInventory
         {
             return null;
         }
-
-        Activity.Current?.AddEvent(
-        new ActivityEvent(
-            "AddItem",
-            tags: new ActivityTagsCollection
-            {
-                ["Inventory"] = getType(),
-                ["Slot"] = clientSlot,
-                ["Item.Id"] = item.getItemId(),
-                ["Item.Quantity"] = item.getQuantity(),
-                ["Item.UniqueId"] = item.UniqueId
-            }));
 
         SetItemPosition(item, clientSlot);
 
