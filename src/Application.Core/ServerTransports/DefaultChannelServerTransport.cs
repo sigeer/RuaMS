@@ -200,11 +200,6 @@ namespace Application.Core.ServerTransports
             _syncClient.PushPlayerBuffers(new ProtoService.PushPlayerBuffsRequest { CharacterId = v, Data = playerBuffSaveDto });
         }
 
-        public ProtoModel.PlayerBuffProto GetBuffObject(int id)
-        {
-            return _syncClient.GetPlayerBuffers(new ProtoService.GetPlayerBufferRequest { CharacterId = id });
-        }
-
         public async Task SetPlayerOnlined(int id, int channelId)
         {
             // 与 SyncPlayer / UpdateAccountState 一组：三者必须同序，见 SyncPlayer 的说明

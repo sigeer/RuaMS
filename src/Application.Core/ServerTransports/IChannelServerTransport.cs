@@ -62,7 +62,6 @@ namespace Application.Core.ServerTransports
         ProtoModel.PlayerGetterProto? GetPlayerData(string clientSession, int cid);
         bool CheckCharacterName(string name);
         void SendBuffObject(int v, ProtoModel.PlayerBuffProto playerBuffSaveDto);
-        ProtoModel.PlayerBuffProto GetBuffObject(int id);
         /// <summary>
         /// 设置玩家在线
         /// </summary>

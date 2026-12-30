@@ -56,9 +56,10 @@ namespace Application.Core.Login.Services
             var data = _mapper.Map<ProtoModel.PlayerGetterProto>(characterObj);
             data.LoginInfo = new ProtoModel.LoginInfoProto
             {
-                IsNewCommer = accountModel.State == LoginStage.LOGIN_SERVER_TRANSITION,
-                Language = accountModel.Language
+                Language = accountModel.Language,
+                LastChannel = characterObj.Channel
             };
+            data.Buff = _masterServer.BuffManager.Get(characterId);
 
             using var dbContext = _dbContextFactory.CreateDbContext();
             data.Link = dbContext.Characters.Where(x => x.AccountId == data.Character.AccountId && x.Id != data.Character.Id).OrderByDescending(x => x.Level)

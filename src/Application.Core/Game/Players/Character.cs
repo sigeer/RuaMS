@@ -792,8 +792,9 @@ public partial class Player
 
         if (dragon != null)
         {
-            await BroadcastMap(PacketCreator.removeDragon(dragon.getObjectId()));
+            var oldDragon = dragon;
             dragon = null;
+            await MapModel.RemoveMapObject(oldDragon, p => oldDragon.sendDestroyData(p.Client));
         }
 
         await setMasteries(this.JobId);
@@ -802,12 +803,12 @@ public partial class Player
 
         if (newJob.HasDragon())
         {
-            if (getBuffedValue(BuffStat.MONSTER_RIDING) != null)
+            if (HasBuff(BuffStat.MONSTER_RIDING))
             {
                 await CancelBuff(BuffStat.MONSTER_RIDING);
             }
-            createDragon();
-
+            dragon = new Dragon(this);
+            await MapModel.AddMapObject(dragon, c => c.SendPacket(PacketCreator.spawnDragon(dragon)));
         }
 
     }
@@ -2812,11 +2813,6 @@ public partial class Player
     }
 
 
-    public void setJob(Job job)
-    {
-        this.JobModel = job;
-    }
-
     public void setLevel(int level)
     {
         this.Level = level;
@@ -3278,11 +3274,6 @@ public partial class Player
         whiteChat = !whiteChat;
     }
 
-
-    public void createDragon()
-    {
-        dragon = new Dragon(this);
-    }
 
     public Dragon? getDragon()
     {

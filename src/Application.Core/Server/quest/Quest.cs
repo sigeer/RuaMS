@@ -296,22 +296,27 @@ public class Quest
         newStatus.setForfeited(chr.getQuest(this).getForfeited());
         newStatus.setCompleted(chr.getQuest(this).getCompleted());
 
-        if (timeLimit > 0)
+        if (timeLimit > 0 || TimeLimit2 > 0)
         {
-            newStatus.setExpirationTime(chr.Client.CurrentServer.Node.GetCurrentTimeDateTimeOffset().AddSeconds(timeLimit).ToUnixTimeMilliseconds());
-            await chr.questTimeLimit(this, timeLimit);
-        }
-        if (TimeLimit2 > 0)
-        {
-            newStatus.setExpirationTime(chr.Client.CurrentServer.Node.GetCurrentTimeDateTimeOffset().AddSeconds(TimeLimit2).ToUnixTimeMilliseconds());
-            await chr.questTimeLimit2(this, newStatus.getExpirationTime());
-            newStatus.setProgress(0, DateTimeOffset.FromUnixTimeMilliseconds(newStatus.getExpirationTime()).ToLocalTime().ToString("yyyyMMddHHmmss"));
+            var now = chr.Client.CurrentServer.Node.getCurrentTime();
+            if (timeLimit > 0)
+            {
+                newStatus.setExpirationTime(DateTimeOffset.FromUnixTimeMilliseconds(now).AddSeconds(timeLimit).ToUnixTimeMilliseconds());
+            }
+
+            if (TimeLimit2 > 0)
+            {
+                newStatus.setExpirationTime(DateTimeOffset.FromUnixTimeMilliseconds(now).AddSeconds(TimeLimit2).ToUnixTimeMilliseconds());
+                newStatus.setProgress(0, DateTimeOffset.FromUnixTimeMilliseconds(newStatus.getExpirationTime()).ToLocalTime().ToString("yyyyMMddHHmmss"));
+            }
+
+            await chr.CheckQuestExpire(now, newStatus, true);
         }
 
         await chr.updateQuestStatus(newStatus);
         if (YamlConfig.config.server.USE_DEBUG)
         {
-            Log.Logger.Debug("开始任务：{QuestId}", id);
+            await chr.Debug(NoticeType.Notice, $"开始任务：{id}");
         }
         return true;
     }

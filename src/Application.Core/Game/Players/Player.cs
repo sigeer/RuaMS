@@ -5,6 +5,7 @@ using Application.Core.Game.Relation;
 using Application.Core.Models;
 using Application.Core.Server;
 using Application.Core.Server.events;
+using Application.Core.Server.maps;
 using Application.Shared.Battle.Skills;
 using Application.Shared.Objects;
 using Application.Utility.Performance;
@@ -44,7 +45,7 @@ namespace Application.Core.Game.Players
             MP = o.Character.Mp;
             MaxMP = o.Character.Maxmp;
             RemainingSp = o.Character.Sp.Split(",").Select(int.Parse).ToArray();
-            JobModel = JobFactory.GetById(Shared.Constants.Job.JobId.BEGINNER);
+            JobModel = JobFactory.GetById(o.Character.JobId);
             Rings = o.RingSourceList;
 
             AutobanManager = new AutobanManager(this, o.Character.Data?.Autoban);
@@ -70,6 +71,10 @@ namespace Application.Core.Game.Players
 
             FameLogs = new();
 
+            if (JobModel.HasDragon())
+            {
+                dragon = new Dragon(this);
+            }
 
             if (Client is ChannelClient)
             {

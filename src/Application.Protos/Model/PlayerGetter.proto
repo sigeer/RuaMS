@@ -6,13 +6,15 @@ import "Model/Character.proto";
 import "Model/NewYearCard.proto";
 import "Model/Ring.proto";
 import "Model/ServerCrossCallback.proto";
+import "Model/PlayerBuff.proto";
 
 package ProtoModel;
 
 
 
 message LoginInfoProto {
-	bool isNewCommer = 1;
+	reserved 1; // 原 bool isNewCommer，已改用角色上次所在频道
+	int32 lastChannel = 3;
 	int32 language = 2;
 }
 
@@ -34,4 +36,5 @@ message PlayerGetterProto {
   LoginInfoProto loginInfo = 17;
   CharacterLinkProto link = 18;
   repeated RemoteCallProto remoteCallList = 23;
+  PlayerBuffProto buff = 24;
 }

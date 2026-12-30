@@ -32,7 +32,7 @@ namespace Application.Core.Game.Players
             }
         }
 
-        public async Task CheckJail()
+        public async Task<bool> CheckJail()
         {
             if (Jailexpire > Client.CurrentServer.Node.getCurrentTime())
             {
@@ -40,8 +40,10 @@ namespace Application.Core.Game.Players
                 {
                     saveLocationOnWarp();
                     await changeMap(MapId.JAIL);
+                    return true;
                 }
             }
+            return false;
         }
 
         public void removeJailExpirationTime()
