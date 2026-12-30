@@ -127,6 +127,8 @@ namespace Application.Templates.Reader.Img.Provider
                         ProcessSnowball(mapTemplate, item);
                     else if (nodeType == "coconut")
                         ProcessCoconut(mapTemplate, item);
+                    else if (nodeType == "user")
+                        ProcessUser(mapTemplate, item);
                 }
 
                 InsertItem(mapTemplate);
@@ -309,6 +311,66 @@ namespace Application.Templates.Reader.Img.Provider
                 list.Add(model);
             }
             mapTemplate.Life = [.. list];
+        }
+
+        private static readonly string[] ForcedStatNames =
+        [
+            "str", "dex", "int", "luk", "pad", "pdd", "mad", "mdd", "acc", "eva", "speed", "jump", "speedmax"
+        ];
+
+        private void ProcessUser(MapTemplate mapTemplate, IDataNode item)
+        {
+            var list = new List<MapForcedStatsTemplate>();
+            foreach (var entry in item.Children)
+            {
+                IDataNode? cond = null;
+                IDataNode? stat = null;
+                foreach (var child in entry.Children)
+                {
+                    if (child.Name == "cond")
+                        cond = child;
+                    else if (child.Name == "stat")
+                        stat = child;
+                }
+                if (cond == null || stat == null)
+                    continue;
+
+                var model = new MapForcedStatsTemplate();
+                foreach (var condProp in cond.Children)
+                {
+                    switch (condProp.Name)
+                    {
+                        case "job":
+                            model.Condition.Job = condProp.GetIntValue();
+                            break;
+                        case "jobCategory":
+                            model.Condition.JobCategory = condProp.GetIntValue();
+                            break;
+                        case "gender":
+                            model.Condition.Gender = condProp.GetIntValue(defaultValue: -1);
+                            break;
+                        case "level":
+                            model.Condition.Level = condProp.GetIntValue();
+                            break;
+                        case "compare":
+                            model.Condition.Compare = condProp.GetIntValue();
+                            break;
+                        case "battleFieldTeam":
+                            model.Condition.BattleFieldTeam = true;
+                            break;
+                    }
+                }
+                foreach (var statProp in stat.Children)
+                {
+                    int index = Array.IndexOf(ForcedStatNames, statProp.Name);
+                    if (index >= 0)
+                    {
+                        model.Stats[index] = statProp.GetIntValue();
+                    }
+                }
+                list.Add(model);
+            }
+            mapTemplate.User = list.ToArray();
         }
 
         private void ProcessCoconut(MapTemplate mapTemplate, IDataNode item)

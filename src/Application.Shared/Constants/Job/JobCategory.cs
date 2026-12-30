@@ -5,7 +5,7 @@ namespace Application.Shared.Constants.Job
     /// <summary>
     /// 职业群
     /// </summary>
-    public enum JobType
+    public enum JobCategory
     {
         /// <summary>
         /// 冒险家
@@ -28,15 +28,15 @@ namespace Application.Shared.Constants.Job
         /// 群宠技能Id，客户端会根据职业群分别判断，所以不能一律用Beginner.FOLLOW_THE_LEADER
         /// </summary>
         /// <returns></returns>
-        public static int GetMultiPetSkillId(this JobType type)
+        public static int GetMultiPetSkillId(this JobCategory type)
         {
             switch (type)
             {
-                case JobType.Adventurer:
+                case JobCategory.Adventurer:
                     return Beginner.FOLLOW_THE_LEADER;
-                case JobType.Cygnus:
+                case JobCategory.Cygnus:
                     return Noblesse.FOLLOW_THE_LEADER;
-                case JobType.Legend:
+                case JobCategory.Legend:
                     return Legend.FOLLOW_THE_LEADER;
                 default:
                     break;

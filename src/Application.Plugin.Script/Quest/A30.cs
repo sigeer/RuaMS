@@ -729,7 +729,7 @@ namespace Application.Plugin.Script.Quest
             if (haveItem(5460000))
             {
                 await completeQuest();
-                await teachSkill(getPlayer().JobModel.Type.GetMultiPetSkillId(), 1, 1, -1);
+                await teachSkill(getPlayer().JobModel.Category.GetMultiPetSkillId(), 1, 1, -1);
                 await gainItem(5460000, -1, false);
 
                 await SayOK(this.GetTalkMessage(ScriptMessage.A30_GotPet));

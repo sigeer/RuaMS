@@ -5082,17 +5082,6 @@ public class PacketCreator
         return p;
     }
 
-    public static Packet aranGodlyStats()
-    {
-        OutPacket p = OutPacket.create(SendOpcode.FORCED_STAT_SET);
-        p.writeBytes(new byte[]{
-                 0x1F,  0x0F, 0, 0,
-                 0xE7, 3,  0xE7, 3,
-                 0xE7, 3,  0xE7, 3,
-                 0xFF, 0,  0xE7, 3,
-                 0xE7, 3,  0x78,  0x8C});
-        return p;
-    }
 
 
     public static Packet showForeignInfo(int cid, string path)
@@ -6247,6 +6236,39 @@ public class PacketCreator
     public static Packet resetForcedStats()
     {
         return OutPacket.create(SendOpcode.FORCED_STAT_RESET);
+    }
+
+    /// <summary>
+    /// 地图强制属性：前 10 项写 short，之后（speed/jump/speedmax）写 byte；值为 0 的项不写并保持原值。
+    /// </summary>
+    public static Packet setForcedStats(int[] stats)
+    {
+        OutPacket p = OutPacket.create(SendOpcode.FORCED_STAT_SET);
+        int mask = 0;
+        for (int i = 0; i < stats.Length; i++)
+        {
+            if (stats[i] != 0)
+            {
+                mask |= 1 << i;
+            }
+        }
+        p.writeInt(mask);
+        for (int i = 0; i < stats.Length; i++)
+        {
+            if (stats[i] == 0)
+            {
+                continue;
+            }
+            if (i < 10)
+            {
+                p.writeShort(stats[i]);
+            }
+            else
+            {
+                p.writeByte(stats[i]);
+            }
+        }
+        return p;
     }
 
     public static Packet showCombo(int count)

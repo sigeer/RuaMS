@@ -21,9 +21,9 @@ namespace Application.Shared.Constants.Job
             return _dataSource.Values.ToList();
         }
 
-        public static JobType GetJobTypeById(int id)
+        public static JobCategory GetJobTypeById(int id)
         {
-            return (JobType)(id / 1000);
+            return (JobCategory)(id / 1000);
         }
 
         public static JobStyle GetJobStyleById(int id)
@@ -43,11 +43,11 @@ namespace Application.Shared.Constants.Job
 
         public static int getJobMapChair(this Job job)
         {
-            switch (job.Type)
+            switch (job.Category)
             {
-                case JobType.Adventurer:
+                case JobCategory.Adventurer:
                     return Beginner.MAP_CHAIR;
-                case JobType.Cygnus:
+                case JobCategory.Cygnus:
                     return Noblesse.MAP_CHAIR;
                 default:
                     return Legend.MAP_CHAIR;

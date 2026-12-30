@@ -2726,10 +2726,14 @@ public class MapleMap : IMap, INamedInstance
         {
             await MapEffect.sendStartData(chr.getClient());
         }
-        await chr.SendPacket(PacketCreator.resetForcedStats());
-        if (MapId.isGodlyStatMap(mapid))
+        await chr.ClearForcedStats();
+        if (SourceTemplate.User.Length > 0)
         {
-            await chr.SendPacket(PacketCreator.aranGodlyStats());
+            var entry = SourceTemplate.Match(chr);
+            if (entry != null)
+            {
+                await chr.SetForcedStats(entry.Stats);
+            }
         }
         if (chr.getEventInstance() != null && chr.getEventInstance()!.isTimerStarted())
         {

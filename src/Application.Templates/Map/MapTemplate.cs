@@ -103,6 +103,8 @@ namespace Application.Templates.Map
         public MapSnowballTemplate? Snowball { get; set; }
         [WZPath("coconut")]
         public MapCoconutTemplate? Coconut { get; set; }
+        [WZPath("user/-")]
+        public MapForcedStatsTemplate[] User { get; set; } = Array.Empty<MapForcedStatsTemplate>();
         public MapTemplate(int nMapId)
             : base(nMapId)
         {
@@ -131,6 +133,7 @@ namespace Application.Templates.Map
             sourceTemplate.MiniMap = MiniMap;
             sourceTemplate.Areas = Areas;
             sourceTemplate.SeatCount = SeatCount;
+            sourceTemplate.User = User;
         }
 
         public Rectangle GetMapRectangle()

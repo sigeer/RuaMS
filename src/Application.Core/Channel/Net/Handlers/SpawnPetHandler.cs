@@ -54,7 +54,7 @@ public class SpawnPetHandler : ChannelHandlerBase
                 else
                 {
                     var defaultPet = chr.GetPetByIndex(0);
-                    if (chr.getSkillLevel(chr.JobModel.Type.GetMultiPetSkillId()) == 0 && defaultPet != null)
+                    if (chr.getSkillLevel(chr.JobModel.Category.GetMultiPetSkillId()) == 0 && defaultPet != null)
                     {
                         // 已经召唤主宠，但是没有学习群宠，召回主宠
                         await defaultPet.Recall(0);

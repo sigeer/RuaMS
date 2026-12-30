@@ -232,7 +232,7 @@ namespace Application.Shared.Constants
 
         public static int getHallOfFameMapid(Job.Job job)
         {
-            if (job.Type == JobType.Cygnus)
+            if (job.Category == JobCategory.Cygnus)
             {
                 return MapId.KNIGHTS_CHAMBER;
             }

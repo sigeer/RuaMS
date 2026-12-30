@@ -1959,7 +1959,7 @@ public partial class Player
 
     public bool isCygnus()
     {
-        return JobModel.Type == JobType.Cygnus;
+        return JobModel.Category == JobCategory.Cygnus;
     }
 
     public bool isAran()
@@ -3375,4 +3375,20 @@ public partial class Player
 
     public bool HideSummon { get; set; }
     public bool HidePet { get; set; }
+
+    bool _hasForcedStats = true;
+    public async Task SetForcedStats(int[] stats)
+    {
+        _hasForcedStats = true;
+        await SendPacket(PacketCreator.setForcedStats(stats));
+    }
+
+    public async Task ClearForcedStats()
+    {
+        if (_hasForcedStats)
+        {
+            _hasForcedStats = false;
+            await SendPacket(PacketCreator.resetForcedStats());
+        }
+    }
 }

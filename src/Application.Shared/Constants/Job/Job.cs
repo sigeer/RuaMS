@@ -14,7 +14,7 @@ namespace Application.Shared.Constants.Job
         /// <summary>
         /// 职业群
         /// </summary>
-        public JobType Type { get; }
+        public JobCategory Category { get; }
         public JobStyle Style { get; set; }
         public Job? ParentJob { get; }
 
@@ -138,7 +138,7 @@ namespace Application.Shared.Constants.Job
 
             HasSPTable = IsEvan();
 
-            Type = JobFactory.GetJobTypeById(Id);
+            Category = JobFactory.GetJobTypeById(Id);
             Style = JobFactory.GetJobStyleById(Id);
 
             if (Id % 1000 == 0)
@@ -170,7 +170,7 @@ namespace Application.Shared.Constants.Job
                     MaxLevel = 120;   // 3rd job
                     break;
                 default:
-                    MaxLevel = Type == JobType.Cygnus ? 120 : NumericConfig.MaxLevel;
+                    MaxLevel = Category == JobCategory.Cygnus ? 120 : NumericConfig.MaxLevel;
                     break;
             }
             ParentJob = p;
@@ -188,7 +188,7 @@ namespace Application.Shared.Constants.Job
 
         public int GetSlackMaxLevel ()
         {
-            return Type == JobType.Cygnus ? 120 : NumericConfig.MaxLevel; 
+            return Category == JobCategory.Cygnus ? 120 : NumericConfig.MaxLevel; 
         }
 
         public bool IsBeginningJob()
