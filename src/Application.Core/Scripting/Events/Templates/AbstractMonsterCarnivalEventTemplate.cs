@@ -62,6 +62,7 @@ namespace Application.Core.scripting.Events.Templates
         public virtual async Task OnBattleStarted(MonsterCarnivalEventInstanceManager pEim)
         {
             var map = pEim.GetEventMap();
+            pEim.InitSummoned();
             foreach (var mc in pEim.getPlayers())
             {
                 var playerData = pEim.GetPlayerData(mc.Id)!;
@@ -76,6 +77,8 @@ namespace Application.Core.scripting.Events.Templates
         {
             await base.OnPlayerUnregister(eim, chr);
 
+            var pEim = eim as MonsterCarnivalEventInstanceManager;
+            var team = pEim != null ? pEim.GetPlayerTeam(chr.Id) : -1;
             chr.setTeam(-1);
 
             switch (eim.InstanceStatus)
@@ -83,8 +86,13 @@ namespace Application.Core.scripting.Events.Templates
                 case InstanceStatus.Recruitment:
                 case InstanceStatus.Prepare:
                 case InstanceStatus.InProgress:
-                    var pEim = eim as MonsterCarnivalEventInstanceManager;
-                    await eim.Pink(ClientMessage.CPQ_PlayerExit, pEim.GetPlayerTeam(chr.Id) == 0 ? "TeamRed" : "TeamBlue");
+                    if (eim.InstanceStatus == InstanceStatus.InProgress && team != -1)
+                    {
+                        foreach (var remaining in eim.getPlayers())
+                        {
+                            await remaining.SendPacket(PacketCreator.leftMonsterCarnival(false, team, chr.Name));
+                        }
+                    }
                     if (eim.InstanceStatus != InstanceStatus.InProgress)
                     {
                         await eim.DisposeAsync();
@@ -155,19 +163,21 @@ namespace Application.Core.scripting.Events.Templates
 
                         foreach (var chr in eim.getPlayers())
                         {
-                            var effect = e.IsWinner(chr) ? MapMonsterCarnivalTemplate.EffectWin : MapMonsterCarnivalTemplate.EffectLose;
+                            var isWinner = e.IsWinner(chr);
+                            var effect = isWinner ? MapMonsterCarnivalTemplate.EffectWin : MapMonsterCarnivalTemplate.EffectLose;
                             if (!string.IsNullOrEmpty(effect))
                             {
                                 await chr.SendPacket(FieldEffectPacket.Screen(effect));
                             }
 
-                            var sound = e.IsWinner(chr) ? MapMonsterCarnivalTemplate.SoundWin : MapMonsterCarnivalTemplate.SoundLose;
+                            var sound = isWinner ? MapMonsterCarnivalTemplate.SoundWin : MapMonsterCarnivalTemplate.SoundLose;
                             if (!string.IsNullOrEmpty(sound))
                             {
                                 await chr.SendPacket(FieldEffectPacket.Sound(sound));
                             }
 
                             await chr.dispelDebuffs();
+                            await chr.SendPacket(PacketCreator.monsterCarnivalResult(isWinner ? 8 : 9));
                         }
 
                         eim.Schedule(ClearPQ, MapMonsterCarnivalTemplate.TimeFinish * 1000);

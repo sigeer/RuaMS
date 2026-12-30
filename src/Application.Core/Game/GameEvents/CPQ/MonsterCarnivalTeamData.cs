@@ -21,6 +21,10 @@ namespace Application.Core.Game.GameEvents.CPQ
         public int AvailableCP { get; set; }
         public int TotalCP { get; set; }
         public int SummonedMonster { get; set; }
+        /// <summary>
+        /// 本队对战场怪物列表中每种怪物已召唤的次数（MONSTER_CARNIVAL_START 逐个写 byte）
+        /// </summary>
+        public int[] Summoned { get; set; } = [];
 
         public List<Player> EligibleMembers { get; }
 

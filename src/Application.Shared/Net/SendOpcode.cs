@@ -243,7 +243,13 @@ public enum SendOpcode
     /// CField_ContiMove::OnContiState
     /// </summary>
     CONTI_STATE = 0x95,
+    /// <summary>
+    /// sub_5378BA
+    /// </summary>
     SET_QUEST_CLEAR = 0x96,
+    /// <summary>
+    /// sub_5378CD
+    /// </summary>
     SET_QUEST_TIME = 0x97,
     ARIANT_RESULT = 0x98,    // thanks lrenex
     SET_OBJECT_STATE = 0x99,
@@ -509,6 +515,7 @@ public enum SendOpcode
     MONSTER_CARNIVAL_MESSAGE = 0x125,
     MONSTER_CARNIVAL_DIED = 0x126,
     MONSTER_CARNIVAL_LEAVE = 0x127,
+    MONSTER_CARNIVAL_RESULT = 0x128,
 
     ARIANT_ARENA_USER_SCORE = 0x129,
     SHEEP_RANCH_INFO = 0x12B,

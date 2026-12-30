@@ -185,14 +185,37 @@ namespace Application.Core.scripting.Events.Instances
             }
         }
 
-        public void Summon(Player chr)
+        public void Summon(Player chr, int mobIndex)
         {
             var teamIdx = GetPlayerTeam(chr.Id);
             if (teamIdx != -1)
             {
-                Teams[teamIdx].SummonedMonster++;
+                var team = Teams[teamIdx];
+                int mobCount = GetEventMap().getMobsToSpawn().Count;
+                if (team.Summoned.Length < mobCount)
+                {
+                    var resized = new int[mobCount];
+                    Array.Copy(team.Summoned, resized, team.Summoned.Length);
+                    team.Summoned = resized;
+                }
+                if (mobIndex >= 0 && mobIndex < team.Summoned.Length)
+                {
+                    team.Summoned[mobIndex]++;
+                }
+                team.SummonedMonster++;
             }
+        }
 
+        /// <summary>
+        /// 初始化每队已召唤次数数组，长度等于战场怪物列表（尚未召唤时也要按此长度写出 0）。
+        /// </summary>
+        public void InitSummoned()
+        {
+            int mobCount = GetEventMap().getMobsToSpawn().Count;
+            foreach (var team in Teams)
+            {
+                team.Summoned = new int[mobCount];
+            }
         }
         public bool CanSummon(Player chr)
         {

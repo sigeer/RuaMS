@@ -66,7 +66,7 @@ public class MonsterCarnivalHandler : ChannelHandlerBase
                     }
 
                     int tab = p.ReadSByte();
-                    int num = p.ReadSByte();
+                    int num = p.readInt();
                     int neededCP = 0;
                     if (tab == 0)
                     {
@@ -87,7 +87,7 @@ public class MonsterCarnivalHandler : ChannelHandlerBase
                             return;
                         }
 
-                        eim.Summon(c.OnlinedCharacter);
+                        eim.Summon(c.OnlinedCharacter, num);
 
                         var spawnPos = map.getRandomSP(playerData.TeamFlag);
                         await c.OnlinedCharacter.getMap().addMonsterSpawn(mobs[num].Key, spawnPos, 1, playerData.TeamFlag);

@@ -6338,8 +6338,32 @@ public class PacketCreator
         p.writeShort(team.TotalCP); // Total Obtained CP of the team
         p.writeShort(enemyTeam.AvailableCP); // Obtained CP - Used CP of the team
         p.writeShort(enemyTeam.TotalCP); // Total Obtained CP of the team
-        p.writeShort(0); // Probably useless nexon shit
-        p.writeLong(0); // Probably useless nexon shit
+        foreach (var times in team.Summoned)
+        {
+            p.writeByte(times); // 本队每种怪物已召唤的次数
+        }
+        return p;
+    }
+
+    /// <summary>
+    /// 有人退出怪物嘉年华：newLeader=true 时 name 为新队长，否则为退出者。
+    /// </summary>
+    public static Packet leftMonsterCarnival(bool newLeader, int team, string name)
+    {
+        OutPacket p = OutPacket.create(SendOpcode.MONSTER_CARNIVAL_LEAVE);
+        p.writeByte(newLeader ? 6 : 7);
+        p.writeByte(team);
+        p.writeString(name);
+        return p;
+    }
+
+    /// <summary>
+    /// 8 胜，9 负，10 加时后平局，11 对方提前离开。
+    /// </summary>
+    public static Packet monsterCarnivalResult(int result)
+    {
+        OutPacket p = OutPacket.create(SendOpcode.MONSTER_CARNIVAL_RESULT);
+        p.writeByte(result);
         return p;
     }
 

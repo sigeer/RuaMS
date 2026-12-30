@@ -149,6 +149,20 @@ namespace Application.Core.Game.Packets
             return p;
         }
 
-
+        /// <summary>
+        /// 忽略 WZ 中配置的日期范围
+        /// </summary>
+        public static Packet ResetQuestDateCheck(params int[] questIds)
+        {
+            OutPacket p = OutPacket.create(SendOpcode.SET_QUEST_TIME);
+            p.writeByte(questIds.Length);
+            foreach (var questId in questIds)
+            {
+                p.writeInt(questId);
+                p.writeLong(PacketCommon.ZERO_TIME);
+                p.writeLong(PacketCommon.getTime(-1)); // DEFAULT_TIME
+            }
+            return p;
+        }
     }
 }
