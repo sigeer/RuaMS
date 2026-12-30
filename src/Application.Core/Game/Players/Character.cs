@@ -1001,7 +1001,9 @@ public partial class Player
 
     public bool isRidingBattleship()
     {
-        return getBuffedValue(BuffStat.MONSTER_RIDING) == Corsair.BATTLE_SHIP;
+        // MONSTER_RIDING 的 value 是坐骑道具 ID（BATTLE_SHIP 对应 1932000），
+        // 技能来源 ID 才保存在 Effect.getSourceId() 中。
+        return getBuffSource(BuffStat.MONSTER_RIDING) == Corsair.BATTLE_SHIP;
     }
 
     public async Task announceBattleshipHp()

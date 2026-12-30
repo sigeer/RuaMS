@@ -384,7 +384,7 @@ public abstract class AbstractDealDamageHandler : ChannelHandlerBase
                                 {
                                     int meso = Math.Min((int)Math.Max((double)((eachd / 20000) * maxmeso), 1), maxmeso);
                                     var position = new Point(monster.getPosition().X + Randomizer.nextInt(100) - 50, monster.getPosition().Y);
-                                    await map.spawnMesoDrop(meso, position, monster, player, true, DropType.FreeForAll, delay);
+                                    await map.spawnMesoDrop(meso, position, monster, player, true, DropType.OwnerWithTeam, delay);
                                     delay += 100;
                                 }
                             }

@@ -319,7 +319,7 @@ public class StatEffect : IBuffSource, ISkillEffect
 
         if (template is IStatEffectMapProtection mapProtect && mapProtect.Thaw != 0)
         {
-            // 直接把Thaw的值写进value是否会有问题？
+            // 客户端只检查 THAW 对应掩码位是否存在，不读取 value（无 SecureFuse 消费者），传 WZ 的 thaw 值即可
             addBuffStatPairToListIfNotZero(statups, BuffStat.THAW, mapProtect.Thaw);
         }
 
@@ -406,7 +406,10 @@ public class StatEffect : IBuffSource, ISkillEffect
                 case Noblesse.POWER_EXPLOSION:
                 case Legend.POWER_EXPLOSION:
                 case Evan.POWER_EXPLOSION:
-                    statups[BuffStat.BERSERK_FURY] = 1;
+                    // 客户端 CalcDamage::PDamage 把该值当作伤害百分比（damage *= value * 0.01），
+                    // 增伤 100% 即总倍率 200%；MDamage 只看是否非零后翻倍。
+                    // WZ 中的 x=-3 不参与客户端计算，直接传 -3 会被钳制到 1 伤害。
+                    statups[BuffStat.BERSERK_FURY] = 200;
                     break;
                 case Beginner.INVINCIBLE_BARRIER:
                 case Noblesse.INVINCIBLE_BARRIER:
@@ -568,7 +571,10 @@ public class StatEffect : IBuffSource, ISkillEffect
                     break;
                 case Outlaw.HOMING_BEACON:
                 case Corsair.BULLSEYE:
-                    statups[BuffStat.HOMING_BEACON] = x;
+                    // 客户端（off_AFE644 对象，sub_794018 IsActive）只判断 value != 0：
+                    // 0 会导致 OnTemporaryStatSet / CMob::Init 跳过 CMob::SetGuided。
+                    // 5211006 的 WZ 没有 x（x=0），补 1 保持标记生效；5220011 的 x 为 1..20 原样传递。
+                    statups[BuffStat.HOMING_BEACON] = x != 0 ? x : 1;
                     break;
                 case ThunderBreaker.SPARK:
                     statups[BuffStat.SPARK] = x;
