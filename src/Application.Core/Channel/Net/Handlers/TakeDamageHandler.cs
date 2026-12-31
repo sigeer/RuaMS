@@ -74,8 +74,10 @@ public class TakeDamageHandler : ChannelHandlerBase
 
         // --- 分支1: 有怪物 (a7 != NULL) ---
         // if (a7) { ... } else { ... }
-        // damagefrom >= -1 伤害来自mob
-        // damagefrom = -2 或 -3 表示无怪物 (来自 a11 参数)
+        // damagefrom >= -1 伤害来自mob (a8: -1=碰撞, >=0=怪物攻击序号)
+        // damagefrom = -3 无怪物: 地图障碍/陷阱、雪球、摔落 (a11 != 0)
+        // damagefrom = -2 无怪物 (a11 == 0): v83 客户端只有反伤本地显示路径传 a11=0, 且同时 a12=0 不发包
+        // 详见 docs/ida/CUserLocal_SetDamaged_damagefrom分析.md
         if (damagefrom >= -1)
         {
             // Encode4(mobId) - 怪物模板ID (TSecType secure fused)
@@ -306,9 +308,10 @@ public class TakeDamageHandler : ChannelHandlerBase
         }
         else  // --- 分支2: 无怪物 (a7 == NULL) ---
         {
-            // Encode1((a11==0)-3) - damagefrom: a11=0时为-3, a11!=0时为-2
-            // damagefrom = -2: 无怪物但有攻击来源 反击
-            // damagefrom = -3: 完全无攻击来源
+            // damagefrom = -3: 地图障碍/陷阱 (CUserLocal::Update -> sub_642710)、
+            //                  雪球 (CField_SnowBall::Update)、摔落 (CVecCtrlUser::OnAttachedObjectChanged)
+            // damagefrom = -2: 反伤本地显示 (sub_953595) 传 a11=0, 但同时 a12=0 不发包, v83 客户端不会发出 -2
+            // -4 客户端公式 (a11==0)-3 无法产生; 详见 docs/ida/CUserLocal_SetDamaged_damagefrom分析.md
             // (damagefrom 已在前面读取)
 
             // Encode1(0) - element 始终为0 (无怪物时无元素)
@@ -317,11 +320,22 @@ public class TakeDamageHandler : ChannelHandlerBase
             // Encode4(v131) - damage 伤害值
             // (damage 已在前面读取)
 
-            // Encode2(a6) - 额外字段 (无怪物时的特殊标记, 如毒伤等)
+            // Encode2(a6) - 额外字段: 地图障碍的 (disease << 8) | level (WZ obstacle 条目的 disease/level 属性,
+            //   CMapLoadable::MakeObstacles 0x63C741 读入 obj+32/obj+36); 雪球/摔落/无疾病障碍时为 0
+            //   客户端只上报不自行处理, 由服务端据此施加对应 MobSkill 减益
             int extraField = p.readShort();
 
             // Encode1(v182) - 稳如泰山
             stance = p.readByte();
+
+            if (extraField != 0 && damage > 0)
+            {
+                var trapSkill = MobSkillFactory.GetMobSkill((extraField >> 8) & 0xFF, extraField & 0xFF);
+                if (trapSkill != null)
+                {
+                    await trapSkill.ApplyDiseaseTo(chr);
+                }
+            }
 
             if (stance > 0)
             {

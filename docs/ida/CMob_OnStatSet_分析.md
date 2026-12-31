@@ -281,6 +281,8 @@ return var ? base + rand() % var - var / 2 : base;
 而 SetDamaged 只在第 8 个参数非 0 时才发 TAKE_DAMAGE——
 所以 <c>TakeDamageHandler</c> 收不到反击包，反伤只能由服务端自己扣
 （<c>AbstractDealDamageHandler</c> 里那段，扣的就是这里发出去的 stati 值）。
+也就是说 <c>SetDamaged</c> 无怪物分支里的 <c>-2</c>（<c>(a11==0)-3</c>）在 v83 客户端不可达，
+客户端上报的无怪物伤害只有 <c>-3</c>；详见 <c>docs/ida/CUserLocal_SetDamaged_damagefrom分析.md</c>。
 </para>
 ```
 

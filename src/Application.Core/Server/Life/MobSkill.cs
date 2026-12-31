@@ -209,7 +209,7 @@ public class MobSkill : IBuffSource, ISkillEffect
             return;
         }
 
-        BuffStat? disease = null;
+        BuffStat? disease = GetDiseaseBuffStat();
         Dictionary<MonsterStatus, int> stats = new();
         switch (id.type)
         {
@@ -236,44 +236,14 @@ public class MobSkill : IBuffSource, ISkillEffect
             case MobSkillType.HEAL_M:
                 await applyHealEffect(skill, monster);
                 break;
-            case MobSkillType.SEAL:
-                disease = BuffStat.SEAL;
-                break;
-            case MobSkillType.DARKNESS:
-                disease = BuffStat.DARKNESS;
-                break;
-            case MobSkillType.WEAKNESS:
-                disease = BuffStat.WEAKEN;
-                break;
-            case MobSkillType.STUN:
-                disease = BuffStat.STUN;
-                break;
-            case MobSkillType.CURSE:
-                disease = BuffStat.CURSE;
-                break;
-            case MobSkillType.POISON:
-                disease = BuffStat.POISON;
-                break;
-            case MobSkillType.SLOW:
-                disease = BuffStat.SLOW;
-                break;
             case MobSkillType.DISPEL:
                 await applyDispelEffect(skill, monster, player);
-                break;
-            case MobSkillType.SEDUCE:
-                disease = BuffStat.SEDUCE;
                 break;
             case MobSkillType.BANISH:
                 applyBanishEffect(skill, monster, player, banishPlayersOutput);
                 break;
             case MobSkillType.AREA_POISON:
                 await spawnMonsterMist(monster);
-                break;
-            case MobSkillType.REVERSE_INPUT:
-                disease = BuffStat.CONFUSE;
-                break;
-            case MobSkillType.UNDEAD:
-                disease = BuffStat.ZOMBIFY;
                 break;
             case MobSkillType.PHYSICAL_IMMUNE:
                 if (!monster.isBuffed(MonsterStatus.MAGIC_IMMUNITY))
@@ -326,6 +296,50 @@ public class MobSkill : IBuffSource, ISkillEffect
         if (disease != null)
         {
             await applyDisease(disease.Value, skill, monster, player);
+        }
+    }
+
+    /// <summary>
+    /// 仅对单个玩家施加疾病类效果，不依赖怪物。
+    /// 用于地图障碍/陷阱上报的 TAKE_DAMAGE extra 字段（disease + level）。
+    /// </summary>
+    public async Task ApplyDiseaseTo(Player player)
+    {
+        var disease = GetDiseaseBuffStat();
+        if (disease == null || !makeChanceResult(player))
+        {
+            return;
+        }
+
+        await player.giveDebuff(disease.Value, this);
+    }
+
+    private BuffStat? GetDiseaseBuffStat()
+    {
+        switch (id.type)
+        {
+            case MobSkillType.SEAL:
+                return BuffStat.SEAL;
+            case MobSkillType.DARKNESS:
+                return BuffStat.DARKNESS;
+            case MobSkillType.WEAKNESS:
+                return BuffStat.WEAKEN;
+            case MobSkillType.STUN:
+                return BuffStat.STUN;
+            case MobSkillType.CURSE:
+                return BuffStat.CURSE;
+            case MobSkillType.POISON:
+                return BuffStat.POISON;
+            case MobSkillType.SLOW:
+                return BuffStat.SLOW;
+            case MobSkillType.SEDUCE:
+                return BuffStat.SEDUCE;
+            case MobSkillType.REVERSE_INPUT:
+                return BuffStat.CONFUSE;
+            case MobSkillType.UNDEAD:
+                return BuffStat.ZOMBIFY;
+            default:
+                return null;
         }
     }
 
