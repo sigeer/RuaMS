@@ -5,6 +5,7 @@ using Application.Core.Server.maps;
 using Application.Core.Server.partyquest;
 using Application.Shared.Events;
 using Application.Templates.Map;
+using ZLinq;
 using static Application.Core.Server.partyquest.CarnivalFactory;
 
 namespace Application.Core.Game.Maps.Specials
@@ -27,7 +28,7 @@ namespace Application.Core.Game.Maps.Specials
 
         GuardianSpawnPoint? getRandomGuardianSpawn(int team);
         void AddGuardianSpawnPoint(GuardianSpawnPoint a);
-        Task<int> spawnGuardian(int team, int num);
+        Task<int> spawnGuardian(Player chr, int num);
         Point getRandomSP(int team);
 
         void AddMobSpawn(int mobId, int spendCP);
@@ -158,10 +159,11 @@ namespace Application.Core.Game.Maps.Specials
             this.guardianSpawns.Add(a);
         }
 
-        public async Task<int> spawnGuardian(int team, int num)
+        public async Task<int> spawnGuardian(Player chr, int num)
         {
             try
             {
+                var team = chr.getTeam();
                 if (team == 0 && redTeamBuffs.Count >= 4 || team == 1 && blueTeamBuffs.Count >= 4)
                 {
                     return 2;
@@ -190,8 +192,8 @@ namespace Application.Core.Game.Maps.Specials
                 await reactor.resetReactorActions(0);
                 await this.spawnReactor(reactor);
                 reactor.setGuardian(pt);
-                await this.buffMonsters(team, skill);
-                await getReactorByOid(reactor.getObjectId())!.hitReactor(((Player)this.getAllPlayers().get(0)).getClient());
+                await this.buffMonsters(chr, skill);
+                await reactor.hitReactor(chr.Client);
             }
             catch (Exception e)
             {
@@ -200,13 +202,14 @@ namespace Application.Core.Game.Maps.Specials
             return 1;
         }
 
-        private async Task buffMonsters(int team, MCSkill skill)
+        private async Task buffMonsters(Player chr, MCSkill skill)
         {
             if (skill == null)
             {
                 return;
             }
 
+            var team = chr.getTeam();
             if (team == 0)
             {
                 redTeamBuffs.Add(skill);
@@ -215,17 +218,8 @@ namespace Application.Core.Game.Maps.Specials
             {
                 blueTeamBuffs.Add(skill);
             }
-            foreach (IMapObject mmo in getMapObjects())
-            {
-                if (mmo.getType() == MapObjectType.MONSTER)
-                {
-                    Monster mob = (Monster)mmo;
-                    if (mob.getTeam() == team)
-                    {
-                        await skill.getSkill().applyEffect(null, mob, false, null);
-                    }
-                }
-            }
+
+            await skill.getSkill().ApplySkillBuff(chr, [], GetRequiredMapObjects<Monster>(MapObjectType.MONSTER, x => x.getTeam() == team));
         }
 
         public Point getRandomSP(int team)

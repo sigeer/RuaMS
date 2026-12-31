@@ -211,4 +211,9 @@ public class Summon : AbstractAnimatedMapObject, ICombatantObject
         }
 
     }
+
+    public int getTeam()
+    {
+        return owner.getTeam();
+    }
 }

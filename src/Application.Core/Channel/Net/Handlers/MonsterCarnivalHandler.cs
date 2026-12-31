@@ -113,43 +113,24 @@ public class MonsterCarnivalHandler : ChannelHandlerBase
                             await c.SendPacket(PacketCreator.enableActions());
                             return;
                         }
-                        var dis = skill.getDisease();
                         var enemies = eim.GetEnemyMembers(c.OnlinedCharacter);
+                        if (!skill.targetsAll)
+                        {
+                            enemies = enemies.Where(x => x.IsOnlined).ToList();
+                        }
+                        if (enemies.Count == 0)
+                        {
+                            await c.SendPacket(PacketCreator.enableActions());
+                            return;
+                        }
                         if (skill.targetsAll)
                         {
-                            int hitChance = rollHitChance((MobSkillType)skill.MobSkillId);
-                            if (hitChance <= 80)
-                            {
-                                foreach (var mc in enemies)
-                                {
-                                    if (mc.IsOnlined)
-                                    {
-                                        if (dis == null)
-                                        {
-                                            await mc.dispel();
-                                        }
-                                        else
-                                        {
-                                            await mc.giveDebuff(dis.Value, skill.getSkill());
-                                        }
-                                    }
-                                }
-                            }
+                            await skill.getSkill().ApplySkillBuff(c.OnlinedCharacter, enemies, []);
                         }
                         else
                         {
                             var chrApp = Randomizer.Select(enemies);
-                            if (chrApp != null && chrApp.getMap().isCPQMap())
-                            {
-                                if (dis == null)
-                                {
-                                    await chrApp.dispel();
-                                }
-                                else
-                                {
-                                    await chrApp.giveDebuff(dis.Value, skill.getSkill());
-                                }
-                            }
+                            await skill.getSkill().ApplySkillBuff(c.OnlinedCharacter, [chrApp], []);
                         }
                         neededCP = skill.cpLoss;
                         await c.SendPacket(PacketCreator.enableActions());
@@ -173,7 +154,7 @@ public class MonsterCarnivalHandler : ChannelHandlerBase
                             return;
                         }
 
-                        int success = await map.spawnGuardian(playerData.TeamFlag, num);
+                        int success = await map.spawnGuardian(c.OnlinedCharacter, num);
                         if (success != 1)
                         {
                             switch (success)
@@ -211,14 +192,5 @@ public class MonsterCarnivalHandler : ChannelHandlerBase
                 c.releaseClient();
             }
         }
-    }
-
-    private int rollHitChance(MobSkillType? type)
-    {
-        return (type) switch
-        {
-            MobSkillType.DARKNESS or MobSkillType.WEAKNESS or MobSkillType.POISON or MobSkillType.SLOW => (int)(Randomizer.nextDouble() * 100),
-            _ => 0
-        };
     }
 }

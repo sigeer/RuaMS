@@ -1030,13 +1030,13 @@ public class AbstractPlayerInteraction : IClientMessenger
     private async Task applySealSkill(Monster monster)
     {
         MobSkill sealSkill = MobSkillFactory.getMobSkillOrThrow(MobSkillType.SEAL_SKILL, 1);
-        await sealSkill.applyEffect(monster);
+        await sealSkill.ApplyTo(getPlayer(), monster);
     }
 
     private async Task applyReduceAvoid(Monster monster)
     {
         MobSkill reduceAvoidSkill = MobSkillFactory.getMobSkillOrThrow(MobSkillType.EVA, 2);
-        await reduceAvoidSkill.applyEffect(monster);
+        await reduceAvoidSkill.ApplyTo(getPlayer(), monster);
     }
 
     public async Task LearnExtraSkill(int skillId)

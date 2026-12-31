@@ -24,5 +24,6 @@ namespace Application.Core.Game.Maps
         bool CanUseSkill();
         bool CheckInnerCooldown(long now, ISkillEffect usedSkill);
         void CommitInnerCooldown(long now, ISkillEffect usedSkill);
+        int getTeam();
     }
 }

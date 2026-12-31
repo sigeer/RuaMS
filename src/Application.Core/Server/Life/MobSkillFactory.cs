@@ -82,12 +82,11 @@ public class MobSkillFactory
                     .hp(levelData.HP)
                     .x(levelData.X)
                     .y(levelData.Y)
-                    .count(levelData.Count)
                     .prop(levelData.Prop / 100.0f)
                     .limit(levelData.Limit)
                     .lt(levelData.Lt)
                     .rb(levelData.Rb)
-                    .build();
+                    .build(levelData);
 
             return mobSkills[createKey(type, level)] = loadedMobSkill;
         }

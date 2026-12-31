@@ -29,7 +29,9 @@ using Application.Core.Game.Maps.Mists;
 using Application.Core.Game.Players.Tickables;
 using Application.Core.Game.Skills;
 using Application.Shared.Battle.Skills;
+using Application.Templates.Skill;
 using net.server.services.task.channel;
+using System.Collections.Immutable;
 
 namespace Application.Core.Server.life;
 
@@ -44,7 +46,6 @@ public class MobSkill : IBuffSource, ISkillEffect
     private int hp;
     private int x;
     private int y;
-    private int count;
     private long duration;
     private long cooltime;
     private float prop;
@@ -60,17 +61,20 @@ public class MobSkill : IBuffSource, ISkillEffect
     public int SkillId => id.type.getId();
 
     public int InnerCooldown { get; } = GameConstants.SkillInnerCooldown;
+    public MobSkillLevelData SourceTemplate { get; }
+    ImmutableDictionary<MonsterStatus, int> MobBuffs { get; }
+    ImmutableDictionary<BuffStat, int> PlayerBuffs { get; }
 
-    private MobSkill(MobSkillType type, int level, int mpCon, int spawnEffect, int hp, int x, int y, int count,
+    private MobSkill(MobSkillLevelData levelData, MobSkillType type, int level, int mpCon, int spawnEffect, int hp, int x, int y,
                      long duration, long cooltime, float prop, Point? lt, Point? rb, int limit, List<int> toSummon)
     {
+        SourceTemplate = levelData;
         this.id = new MobSkillId(type, level);
         this.mpCon = mpCon;
         this.spawnEffect = spawnEffect;
         this.hp = hp;
         this.x = x;
         this.y = y;
-        this.count = count;
         this.duration = duration;
         this.cooltime = cooltime;
         this.prop = prop;
@@ -78,6 +82,99 @@ public class MobSkill : IBuffSource, ISkillEffect
         this.rb = rb;
         this.limit = limit;
         this.toSummon = toSummon;
+
+        Dictionary<MonsterStatus, int> stats = new();
+        Dictionary<BuffStat, int> playerBuffs = new();
+        switch (id.type)
+        {
+            case MobSkillType.ATTACK_UP:
+            case MobSkillType.ATTACK_UP_M:
+            case MobSkillType.PAD:
+                stats.AddOrUpdate(MonsterStatus.WEAPON_ATTACK_UP, x);
+                break;
+            case MobSkillType.MAGIC_ATTACK_UP:
+            case MobSkillType.MAGIC_ATTACK_UP_M:
+            case MobSkillType.MAD:
+                stats.AddOrUpdate(MonsterStatus.MAGIC_ATTACK_UP, x);
+                break;
+            case MobSkillType.DEFENSE_UP:
+            case MobSkillType.DEFENSE_UP_M:
+            case MobSkillType.PDR:
+                stats.AddOrUpdate(MonsterStatus.WEAPON_DEFENSE_UP, x);
+                break;
+            case MobSkillType.MAGIC_DEFENSE_UP:
+            case MobSkillType.MAGIC_DEFENSE_UP_M:
+            case MobSkillType.MDR:
+                stats.AddOrUpdate(MonsterStatus.MAGIC_DEFENSE_UP, x);
+                break;
+
+            case MobSkillType.PHYSICAL_IMMUNE:
+                stats.AddOrUpdate(MonsterStatus.WEAPON_IMMUNITY, x);
+                break;
+
+            case MobSkillType.MAGIC_IMMUNE:
+                stats.AddOrUpdate(MonsterStatus.MAGIC_IMMUNITY, x);
+                break;
+            case MobSkillType.PHYSICAL_COUNTER:
+                stats.AddOrUpdate(MonsterStatus.WEAPON_REFLECT, x);
+                stats.AddOrUpdate(MonsterStatus.WEAPON_IMMUNITY, 1);
+                break;
+
+            case MobSkillType.MAGIC_COUNTER:
+                stats.AddOrUpdate(MonsterStatus.MAGIC_REFLECT, y);
+                stats.AddOrUpdate(MonsterStatus.MAGIC_IMMUNITY, 1);
+                break;
+            case MobSkillType.PHYSICAL_AND_MAGIC_COUNTER:
+                stats.AddOrUpdate(MonsterStatus.WEAPON_REFLECT, x);
+                stats.AddOrUpdate(MonsterStatus.WEAPON_IMMUNITY, 1);
+                stats.AddOrUpdate(MonsterStatus.MAGIC_REFLECT, y);
+                stats.AddOrUpdate(MonsterStatus.MAGIC_IMMUNITY, 1);
+                break;
+            case MobSkillType.ACC:
+                stats.AddOrUpdate(MonsterStatus.ACC, x);
+                break;
+            case MobSkillType.EVA:
+                stats.AddOrUpdate(MonsterStatus.AVOID, x);
+                break;
+            case MobSkillType.SPEED:
+                stats.AddOrUpdate(MonsterStatus.SPEED, x);
+                break;
+            case MobSkillType.SEAL_SKILL:
+                stats.AddOrUpdate(MonsterStatus.SEAL_SKILL, x);
+                break;
+            case MobSkillType.SEAL:
+                playerBuffs[BuffStat.SEAL] = x;
+                break;
+            case MobSkillType.DARKNESS:
+                playerBuffs[BuffStat.DARKNESS] = x;
+                break;
+            case MobSkillType.WEAKNESS:
+                playerBuffs[BuffStat.WEAKEN] = x;
+                break;
+            case MobSkillType.STUN:
+                playerBuffs[BuffStat.STUN] = x;
+                break;
+            case MobSkillType.CURSE:
+                playerBuffs[BuffStat.CURSE] = x;
+                break;
+            case MobSkillType.POISON:
+                playerBuffs[BuffStat.POISON] = x;
+                break;
+            case MobSkillType.SLOW:
+                playerBuffs[BuffStat.SLOW] = x;
+                break;
+            case MobSkillType.SEDUCE:
+                playerBuffs[BuffStat.SEDUCE] = x;
+                break;
+            case MobSkillType.REVERSE_INPUT:
+                playerBuffs[BuffStat.CONFUSE] = x;
+                break;
+            case MobSkillType.UNDEAD:
+                playerBuffs[BuffStat.ZOMBIFY] = x;
+                break;
+        }
+        MobBuffs = stats.ToImmutableDictionary();
+        PlayerBuffs = playerBuffs.ToImmutableDictionary();
     }
 
     public class Builder
@@ -89,7 +186,6 @@ public class MobSkill : IBuffSource, ISkillEffect
         private int _hp;
         private int _x;
         private int _y;
-        private int _count;
         private long _duration;
         private long _cooltime;
         private float _prop;
@@ -131,12 +227,6 @@ public class MobSkill : IBuffSource, ISkillEffect
         public Builder y(int y)
         {
             this._y = y;
-            return this;
-        }
-
-        public Builder count(int count)
-        {
-            this._count = count;
             return this;
         }
 
@@ -182,212 +272,120 @@ public class MobSkill : IBuffSource, ISkillEffect
             return this;
         }
 
-        public MobSkill build()
+        public MobSkill build(MobSkillLevelData sourceTemplate)
         {
-            return new MobSkill(_type, _level, _mpCon, _spawnEffect, _hp, _x, _y, _count, _duration, _cooltime, _prop, _lt, _rb,
+            return new MobSkill(sourceTemplate, _type, _level, _mpCon, _spawnEffect, _hp, _x, _y, _duration, _cooltime, _prop, _lt, _rb,
                     _limit, _toSummon);
         }
     }
 
-    public void applyDelayedEffect(Player player, Monster monster, bool skill, int animationTime)
+    public void applyDelayedEffect(Monster monster, int animationTime)
     {
         OverallService service = monster.getMap().getChannelServer().OverallService;
-        service.registerOverallAction(monster.getMap().getId(), new MobSkillApplyCommand(monster, this, player), animationTime);
-    }
-
-    public async Task applyEffect(Monster monster)
-    {
-        await applyEffect(null, monster, false, []);
-    }
-
-    // TODO: avoid output argument banishPlayersOutput
-    public async Task applyEffect(Player? player, Monster monster, bool skill, List<Player>? banishPlayersOutput)
-    {
-        // See if the MobSkill is successful before doing anything
-        if (!makeChanceResult(player))
-        {
-            return;
-        }
-
-        BuffStat? disease = GetDiseaseBuffStat();
-        Dictionary<MonsterStatus, int> stats = new();
-        switch (id.type)
-        {
-            case MobSkillType.ATTACK_UP:
-            case MobSkillType.ATTACK_UP_M:
-            case MobSkillType.PAD:
-                stats.AddOrUpdate(MonsterStatus.WEAPON_ATTACK_UP, x);
-                break;
-            case MobSkillType.MAGIC_ATTACK_UP:
-            case MobSkillType.MAGIC_ATTACK_UP_M:
-            case MobSkillType.MAD:
-                stats.AddOrUpdate(MonsterStatus.MAGIC_ATTACK_UP, x);
-                break;
-            case MobSkillType.DEFENSE_UP:
-            case MobSkillType.DEFENSE_UP_M:
-            case MobSkillType.PDR:
-                stats.AddOrUpdate(MonsterStatus.WEAPON_DEFENSE_UP, x);
-                break;
-            case MobSkillType.MAGIC_DEFENSE_UP:
-            case MobSkillType.MAGIC_DEFENSE_UP_M:
-            case MobSkillType.MDR:
-                stats.AddOrUpdate(MonsterStatus.MAGIC_DEFENSE_UP, x);
-                break;
-            case MobSkillType.HEAL_M:
-                await applyHealEffect(skill, monster);
-                break;
-            case MobSkillType.DISPEL:
-                await applyDispelEffect(skill, monster, player);
-                break;
-            case MobSkillType.BANISH:
-                applyBanishEffect(skill, monster, player, banishPlayersOutput);
-                break;
-            case MobSkillType.AREA_POISON:
-                await spawnMonsterMist(monster);
-                break;
-            case MobSkillType.PHYSICAL_IMMUNE:
-                if (!monster.isBuffed(MonsterStatus.MAGIC_IMMUNITY))
-                {
-                    stats.AddOrUpdate(MonsterStatus.WEAPON_IMMUNITY, x);
-                }
-                break;
-
-            case MobSkillType.MAGIC_IMMUNE:
-                if (!monster.isBuffed(MonsterStatus.WEAPON_IMMUNITY))
-                {
-                    stats.AddOrUpdate(MonsterStatus.MAGIC_IMMUNITY, x);
-                }
-                break;
-            case MobSkillType.PHYSICAL_COUNTER:
-                stats.AddOrUpdate(MonsterStatus.WEAPON_REFLECT, x);
-                stats.AddOrUpdate(MonsterStatus.WEAPON_IMMUNITY, 1);
-                break;
-
-            case MobSkillType.MAGIC_COUNTER:
-                stats.AddOrUpdate(MonsterStatus.MAGIC_REFLECT, y);
-                stats.AddOrUpdate(MonsterStatus.MAGIC_IMMUNITY, 1);
-                break;
-            case MobSkillType.PHYSICAL_AND_MAGIC_COUNTER:
-                stats.AddOrUpdate(MonsterStatus.WEAPON_REFLECT, x);
-                stats.AddOrUpdate(MonsterStatus.WEAPON_IMMUNITY, 1);
-                stats.AddOrUpdate(MonsterStatus.MAGIC_REFLECT, y);
-                stats.AddOrUpdate(MonsterStatus.MAGIC_IMMUNITY, 1);
-                break;
-            case MobSkillType.ACC:
-                stats.AddOrUpdate(MonsterStatus.ACC, x);
-                break;
-            case MobSkillType.EVA:
-                stats.AddOrUpdate(MonsterStatus.AVOID, x);
-                break;
-            case MobSkillType.SPEED:
-                stats.AddOrUpdate(MonsterStatus.SPEED, x);
-                break;
-            case MobSkillType.SEAL_SKILL:
-                stats.AddOrUpdate(MonsterStatus.SEAL_SKILL, x);
-                break;
-            case MobSkillType.SUMMON:
-                await summonMonsters(monster);
-                break;
-        }
-        if (stats.Count > 0)
-        {
-            await applyMonsterBuffs(stats, skill, monster);
-        }
-        if (disease != null)
-        {
-            await applyDisease(disease.Value, skill, monster, player);
-        }
+        service.registerOverallAction(monster.getMap().getId(), new MobSkillApplyCommand(monster, this), animationTime);
     }
 
     /// <summary>
-    /// 仅对单个玩家施加疾病类效果，不依赖怪物。
-    /// 用于地图障碍/陷阱上报的 TAKE_DAMAGE extra 字段（disease + level）。
+    /// 
     /// </summary>
-    public async Task ApplyDiseaseTo(Player player)
+    /// <param name="fromObject"></param>
+    /// <param name="targetObject"></param>
+    /// <returns></returns>
+    public async Task ApplyTo(ICombatantObject fromObject, ICombatantObject? targetObject = null)
     {
-        var disease = GetDiseaseBuffStat();
-        if (disease == null || !makeChanceResult(player))
+        if (fromObject is Monster mob)
         {
-            return;
-        }
-
-        await player.giveDebuff(disease.Value, this);
-    }
-
-    private BuffStat? GetDiseaseBuffStat()
-    {
-        switch (id.type)
-        {
-            case MobSkillType.SEAL:
-                return BuffStat.SEAL;
-            case MobSkillType.DARKNESS:
-                return BuffStat.DARKNESS;
-            case MobSkillType.WEAKNESS:
-                return BuffStat.WEAKEN;
-            case MobSkillType.STUN:
-                return BuffStat.STUN;
-            case MobSkillType.CURSE:
-                return BuffStat.CURSE;
-            case MobSkillType.POISON:
-                return BuffStat.POISON;
-            case MobSkillType.SLOW:
-                return BuffStat.SLOW;
-            case MobSkillType.SEDUCE:
-                return BuffStat.SEDUCE;
-            case MobSkillType.REVERSE_INPUT:
-                return BuffStat.CONFUSE;
-            case MobSkillType.UNDEAD:
-                return BuffStat.ZOMBIFY;
-            default:
-                return null;
-        }
-    }
-
-    private async Task applyHealEffect(bool skill, Monster monster)
-    {
-        if (lt != null && rb != null && skill)
-        {
-            var objects = getObjectsInRange(monster);
-            int hps = (int)((getX() / 1000d) * (950 + 1050 * Randomizer.nextDouble()));
-            foreach (var mons in objects)
+            switch (id.type)
             {
-                await mons.heal(hps, getY());
+                case MobSkillType.AREA_POISON:
+                    await spawnMonsterMist(mob);
+                    break;
+                case MobSkillType.SUMMON:
+                    await summonMonsters(mob);
+                    break;
             }
         }
-        else
-        {
-            await monster.heal(getX(), getY());
-        }
+
+        await ApplySkillBuff(
+            fromObject,
+            targetObject is Player player ? [player] : GetAffectedPlayers(fromObject),
+            targetObject is Monster monster ? [monster] : GetAffectedMonsters(fromObject)
+        );
     }
 
-    private async Task applyDispelEffect(bool skill, Monster monster, Player player)
+    public async Task ApplySkillBuff(ICombatantObject fromObject, List<Player> affectedPlayers, List<Monster> affectedMonsters)
     {
-        if (lt != null && rb != null && skill)
+        var now = fromObject.MapModel.ChannelServer.Node.getCurrentTime();
+        foreach (var mob in affectedMonsters)
         {
-            foreach (var chr in getPlayersInRange(monster))
+            if (MobBuffs.Count > 0)
+            {
+                var mobBuffHolders = MobBuffs.ToDictionary(x => x.Key, x => new MonsterStatusEffect(mob, x.Key, this, x.Value, now, now + getDuration()));
+                if (id.type == MobSkillType.PHYSICAL_IMMUNE && mob.isBuffed(MonsterStatus.MAGIC_IMMUNITY))
+                {
+                    mobBuffHolders.Remove(MonsterStatus.WEAPON_IMMUNITY);
+                }
+                if (id.type == MobSkillType.MAGIC_IMMUNE && mob.isBuffed(MonsterStatus.WEAPON_IMMUNITY))
+                {
+                    mobBuffHolders.Remove(MonsterStatus.MAGIC_IMMUNITY);
+                }
+                await mob.RegisterMobBuff(mobBuffHolders);
+            }
+
+            if (id.type == MobSkillType.HEAL_M)
+            {
+                int hps = (int)((getX() / 1000d) * (950 + 1050 * Randomizer.nextDouble()));
+                await mob.heal(hps, getY());
+            }
+        }
+
+        var banInfo = fromObject is Monster fromMob ? fromMob.SourceTemplate.Ban : null;
+        foreach (var chr in affectedPlayers)
+        {
+            if (!makeChanceResult(chr))
+            {
+                continue;
+            }
+            if (PlayerBuffs.Count > 0)
+            {
+                var debuffHolder = PlayerBuffs.ToDictionary(x => x.Key, x => new EffectDebuff(chr, x.Key, this, now, now + getDuration(), x.Value));
+                await chr.GiveDebuff(debuffHolder);
+            }
+            if (id.type == MobSkillType.DISPEL)
             {
                 await chr.dispel();
             }
-        }
-        else
-        {
-            await player.dispel();
+
+            if (id.type == MobSkillType.BANISH && banInfo != null)
+            {
+                await chr.ChangeMapBanish(banInfo);
+            }
         }
     }
 
-    private void applyBanishEffect(bool skill, Monster monster, Player player,
-                                   List<Player> banishPlayersOutput)
+    List<Player> GetAffectedPlayers(ICombatantObject mapObject)
     {
-        if (lt != null && rb != null && skill)
-        {
-            banishPlayersOutput.AddRange(getPlayersInRange(monster));
-        }
-        else
-        {
-            banishPlayersOutput.Add(player);
-        }
+        if (lt != null && rb != null)
+            return mapObject.MapModel.getPlayersInRange(calculateBoundingBox(mapObject.getPosition()))
+                .Where(x => mapObject.getTeam() == x.getTeam())
+                .Take(SourceTemplate.Count).ToList();
+        else if (mapObject is Player p)
+            return [p];
+        return mapObject.MapModel.getAllPlayers()
+            .Where(x => mapObject.getTeam() == x.getTeam())
+            .Take(SourceTemplate.Count).ToList();
     }
 
+    List<Monster> GetAffectedMonsters(ICombatantObject mapObject)
+    {
+        if (lt != null && rb != null)
+            return mapObject.MapModel.GetMonsterInBox(calculateBoundingBox(mapObject.getPosition()))
+                .Where(x => mapObject.getTeam() == x.getTeam()).ToList();
+        else if (mapObject is Monster p)
+            return [p];
+        return mapObject.MapModel.GetRequiredMapObjects<Monster>(MapObjectType.MONSTER, x => mapObject.getTeam() == x.getTeam())
+            .Take(SourceTemplate.Count).ToList();
+    }
     private async Task spawnMonsterMist(Monster monster)
     {
         Rectangle mistArea = calculateBoundingBox(monster.getPosition());
@@ -499,50 +497,6 @@ public class MobSkill : IBuffSource, ISkillEffect
         }
     }
 
-    private async Task applyMonsterBuffs(Dictionary<MonsterStatus, int> stats, bool skill, Monster monster)
-    {
-        if (lt != null && rb != null && skill)
-        {
-            foreach (var mons in getObjectsInRange(monster))
-            {
-                await mons.applyMonsterBuff(stats, getDuration(), this);
-            }
-        }
-        else
-        {
-            await monster.applyMonsterBuff(stats, getDuration(), this);
-        }
-    }
-
-    private async Task applyDisease(BuffStat disease, bool skill, Monster monster, Player player)
-    {
-        if (lt != null && rb != null && skill)
-        {
-            int i = 0;
-            foreach (var character in getPlayersInRange(monster))
-            {
-                if (i < count)
-                {
-                    await character.giveDebuff(disease, this);
-                    i++;
-                }
-                else
-                {
-                    break;
-                }
-            }
-        }
-        else
-        {
-            await player.giveDebuff(disease, this);
-        }
-    }
-
-    private List<Player> getPlayersInRange(Monster monster)
-    {
-        return monster.getMap().getPlayersInRange(calculateBoundingBox(monster.getPosition()));
-    }
-
     public MobSkillId getId()
     {
         return id;
@@ -615,11 +569,6 @@ public class MobSkill : IBuffSource, ISkillEffect
         Point myrb = new Point(rb.Value.X + posFrom.X, rb.Value.Y + posFrom.Y);
         Rectangle bounds = new Rectangle(mylt.X, mylt.Y, myrb.X - mylt.X, myrb.Y - mylt.Y);
         return bounds;
-    }
-
-    private IEnumerable<Monster> getObjectsInRange(Monster monster)
-    {
-        return monster.getMap().GetMonsterInBox(calculateBoundingBox(monster.getPosition()));
     }
 
     public int GetEncodeId()

@@ -1,5 +1,6 @@
 using Application.Core.Channel.Net.Packets;
 using Application.Core.Game.Players.Tickables;
+using Application.Core.Game.Skills;
 using Application.Core.Server.life;
 using Application.Utility.Tickables;
 using client.inventory;
@@ -51,6 +52,39 @@ namespace Application.Core.Game.Players
                     await BroadcastMap(p, Id);
                 }
             }
+        }
+
+        public async Task GiveDebuff(Dictionary<BuffStat, EffectDebuff> debuffs)
+        {
+            foreach (var disease in debuffs)
+            {
+                if (!hasDisease(disease.Key) && getDiseasesSize() < 2)
+                {
+                    if (!(disease.Key == BuffStat.SEDUCE || disease.Key == BuffStat.STUN))
+                    {
+                        if (hasActiveBuff(Bishop.HOLY_SHIELD))
+                        {
+                            continue;
+                        }
+                    }
+
+                    Diseases[disease.Key] = disease.Value;
+
+                    if (disease.Key == BuffStat.SEDUCE && chair.get() < 0)
+                    {
+                        await sitChair(-1);
+                    }
+
+                    await SendPacket(BuffPackets.GiveBuff(this, disease.Value));
+
+                    var p = BuffPackets.GiveRemoteBuff(Id, disease.Value);
+                    if (p != null)
+                    {
+                        await BroadcastMap(p, Id);
+                    }
+                }
+            }
+
         }
 
         public async Task DispelDebuffs(IEnumerable<BuffStat> debuffs)

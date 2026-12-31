@@ -44,8 +44,6 @@ public class TakeDamageHandler : ChannelHandlerBase
 
     public override async Task HandlePacket(InPacket p, IChannelClient c)
     {
-        List<Player> banishPlayers = new();
-
         var chr = c.OnlinedCharacter;
         var map = chr.getMap();
         var now = c.CurrentServer.Node.getCurrentTime();
@@ -299,7 +297,7 @@ public class TakeDamageHandler : ChannelHandlerBase
                     var possibleMobSkill = MobSkillFactory.GetMobSkill(attackInfo.Disease, attackInfo.Level);
                     if (possibleMobSkill != null && damage > 0)
                     {
-                        await possibleMobSkill.applyEffect(chr, attacker, false, banishPlayers);
+                        await possibleMobSkill.ApplyTo(attacker, chr);
                     }
 
                     attacker.setMp(attacker.getMp() - attackInfo.ConMP);
@@ -333,7 +331,7 @@ public class TakeDamageHandler : ChannelHandlerBase
                 var trapSkill = MobSkillFactory.GetMobSkill((extraField >> 8) & 0xFF, extraField & 0xFF);
                 if (trapSkill != null)
                 {
-                    await trapSkill.ApplyDiseaseTo(chr);
+                    await trapSkill.ApplyTo(chr, chr);
                 }
             }
 
@@ -424,12 +422,6 @@ public class TakeDamageHandler : ChannelHandlerBase
         {
             chr.setDojoEnergy(chr.getDojoEnergy() + YamlConfig.config.server.DOJO_ENERGY_DMG);
             await c.SendPacket(PacketCreator.getEnergy(SessionValues.Energy, chr.getDojoEnergy()));
-        }
-
-        foreach (var player in banishPlayers)
-        {
-            // chill, if this list ever gets non-empty an attacker does exist, trust me :)
-            await player.ChangeMapBanish(attacker?.SourceTemplate?.Ban);
         }
     }
 }

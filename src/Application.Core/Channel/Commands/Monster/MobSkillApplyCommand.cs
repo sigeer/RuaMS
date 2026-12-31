@@ -8,20 +8,18 @@ namespace Application.Core.Channel.Commands
         public string Name => nameof(MobSkillApplyCommand);
         Monster _mob;
         MobSkill _skill;
-        Player _target;
 
-        public MobSkillApplyCommand(Monster mob, MobSkill skill, Player target)
+        public MobSkillApplyCommand(Monster mob, MobSkill skill)
         {
             _mob = mob;
             _skill = skill;
-            _target = target;
         }
 
         public async Task Execute(WorldChannel ctx)
         {
             if (_mob.isAlive())
             {
-                await _skill.applyEffect(_target, _mob, true, null);
+                await _skill.ApplyTo(_mob);
             }
         }
     }
