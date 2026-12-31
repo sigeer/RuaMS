@@ -44,10 +44,10 @@ namespace Application.Core.Mappers
             config.NewConfig<ProtoModel.CharacterProto, Player>()
                             .ConstructUsing(src => (Player)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(Player)))
                             .Map(x => x.RemainingSp, x => TranslateArray(x.Sp))
-                            .Map(dest => dest.JobModel, src => JobFactory.GetById(src.JobId))
                             .Ignore(dest => dest.JobId);
 
             config.NewConfig<Player, ProtoModel.CharacterProto>()
+                            .Map(dest => dest.JobId, src => src.JobModel.Id)
                             .Map(x => x.Map, x => x.getMapId())
                             .Map(x => x.Sp, x => string.Join(",", x.RemainingSp))
                             .Map(x => x.Meso, x => x.MesoValue.get())

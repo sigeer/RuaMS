@@ -37,6 +37,13 @@ namespace Application.Core.Game.Players
             {
                 await MapModel.spawnSummon(summon);
             }
+
+            var dragon = getDragon();
+            if (dragon != null)
+            {
+                dragon.setPosition(getPosition());
+                await MapModel.AddMapObject(dragon, c => c.SendPacket(PacketCreator.spawnDragon(dragon)));
+            }
         }
 
         public override async Task OnUnmounted()

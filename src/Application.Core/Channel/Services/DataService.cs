@@ -17,6 +17,7 @@ using Application.Core.Server.quest;
 using Application.Core.ServerTransports;
 using Application.Shared.Battle.Skills;
 using Application.Shared.Events;
+using Application.Shared.KeyMaps;
 using Application.Shared.MapObjects.Summons;
 using Application.Shared.Quest;
 using Application.Templates.Skill;
@@ -113,7 +114,7 @@ namespace Application.Core.Channel.Services
 
             player.PendantOfSpiritEquippedTime = o.Character.PendantOfSpiritEquippedTime;
             // 重新登录时，只计算当日的在线时长
-            if (o.LoginInfo.IsNewCommer)
+            if (o.LoginInfo.LastChannel == 0)
             {
                 if (o.Character.PendantOfSpiritEquippedTime > 0)
                 {
@@ -373,38 +374,92 @@ namespace Application.Core.Channel.Services
             return saveDto;
         }
 
-        public async Task CompleteLogin(WorldChannel server, Player chr, ProtoModel.PlayerGetterProto o)
+        public async Task CompleteLogin(WorldChannel server, Player player, ProtoModel.PlayerGetterProto playerObject)
         {
-            await _transport.SetPlayerOnlined(chr.Id, chr.ActualChannel);
-            await chr.MapModel.Send(async map =>
+            await _transport.SetPlayerOnlined(player.Id, player.ActualChannel);
+            await player.MapModel.Send(async map =>
             {
-                var mapChr = map.getCharacterById(chr.Id);
-                if (mapChr != null)
+                var now = server.Node.getCurrentTime();
+
+                await player.SendPacket(PacketCreator.getCharInfo(player));
+
+                await RecoverCharacterBuff(now, playerObject.Buff, player);
+
+                if (!player.isHidden() && player.isGM() && YamlConfig.config.server.USE_AUTOHIDE_GM)
                 {
-                    await mapChr.CommitExcludedItemsAll();
+                    await player.toggleHide(true);
+                }
 
-                    if (o.LoginInfo.IsNewCommer)
+                await map.addPlayer(player);
+
+                await player.sendKeymap();
+                await player.sendQuickmap();
+                await player.sendMacros();
+
+                // pot bindings being passed through other characters on the account detected thanks to Croosade dev team
+                var autohpPot = player.KeyMap.GetData((int)KeyCode.VirtualAutoPotionHP);
+                await player.SendPacket(PacketCreator.sendAutoHpPot(autohpPot != null ? autohpPot.getAction() : 0));
+
+                var autompPot = player.KeyMap.GetData((int)KeyCode.VirtualAutoPotionMP);
+                await player.SendPacket(PacketCreator.sendAutoMpPot(autompPot != null ? autompPot.getAction() : 0));
+
+                await player.SendPacket(PacketCreator.updateBuddylist(player.BuddyList.getBuddies()));
+
+                // 有必要？
+                await player.SendPacket(PacketCreator.updateGender(player));
+
+                //退出游戏/切换频道会退出聊天室，那这里的方法又有什么用？
+                // player.checkMessenger();
+                await player.SendPacket(PacketCreator.enableReport());
+
+                await player.changeSkillLevel(SkillFactory.GetSkillTrust(10000000 * player.getJobType() + 12), (sbyte)(player.getLinkedLevel() / 10), 20, -1);
+
+                var mount = player.getMount();   // thanks Ari for noticing a scenario where Silver Mane quest couldn't be started
+                if (mount != null && mount.getItemId() != 0)
+                {
+                    await player.SendPacket(PacketCreator.updateMount(player.getId(), mount, false));
+                }
+
+                await player.ReloadQuestExpirations(now, playerObject.LoginInfo.LastChannel <= 0);
+
+                if (player.isRidingBattleship())
+                {
+                    await player.announceBattleshipHp();
+                }
+
+                if (server.GetAllScriptableNpcs().Count() > 0)
+                {
+                    await player.SendPacket(PacketCreator.SetScriptableNPC(server.GetAllScriptableNpcs()));
+                }
+
+                if (playerObject.LoginInfo.LastChannel == 0)
+                {
+                    player.setLoginTime(server.Node.GetCurrentTimeDateTimeOffset());
+                    await player.SendPacket(PacketCreator.SyncHpMpAlert(player.HpAlert, player.MpAlert));
+                }
+
+                var guild = player.GetGuild();
+                if (guild != null)
+                {
+                    await player.SendPacket(GuildPackets.ShowGuildInfo(guild));
+                }
+
+                var alliance = player.GetAlliance();
+                if (alliance != null)
+                {
+                    await player.SendPacket(GuildPackets.UpdateAllianceInfo(alliance));
+                    await player.SendPacket(GuildPackets.allianceNotice(alliance.AllianceId, alliance.Notice));
+                }
+
+                if (!await player.CheckJail())
+                {
+                    server.NodeService.RemoteCallService.RunEventAfterLogin(player, playerObject.RemoteCallList);
+
+                    if (playerObject.LoginInfo.LastChannel == 0)
                     {
-                        mapChr.setLoginTime(server.Node.GetCurrentTimeDateTimeOffset());
-                        await mapChr.SendPacket(PacketCreator.SyncHpMpAlert(mapChr.HpAlert, mapChr.MpAlert));
+                        // 事件召回可能立刻把玩家送去另一张图，必须在玩家当前所属的地图上发起
+                        await server.EventRecallManager.recallEventInstance(player);
                     }
-
-                    var guild = mapChr.GetGuild();
-                    if (guild != null)
-                    {
-                        await mapChr.SendPacket(GuildPackets.ShowGuildInfo(guild));
-                    }
-
-                    var alliance = mapChr.GetAlliance();
-                    if (alliance != null)
-                    {
-                        await mapChr.SendPacket(GuildPackets.UpdateAllianceInfo(alliance));
-                        await mapChr.SendPacket(GuildPackets.allianceNotice(alliance.AllianceId, alliance.Notice));
-                    }
-
-                    server.NodeService.RemoteCallService.RunEventAfterLogin(mapChr, o.RemoteCallList);
-
-                    await mapChr.CheckJail();
                 }
             });
         }
@@ -440,15 +495,12 @@ namespace Application.Core.Channel.Services
             _transport.SendBuffObject(player.getId(), DeserializeBuff(player));
         }
 
-        public async Task RecoverCharacterBuff(Player player)
+        async Task RecoverCharacterBuff(long now, ProtoModel.PlayerBuffProto buffdto, Player player)
         {
-            var buffdto = _transport.GetBuffObject(player.Id);
-            var now = player.Client.CurrentServer.Node.getCurrentTime();
-
             Dictionary<StatEffect, Dictionary<BuffStat, EffectBuff>> buffData = [];
             foreach (var item in buffdto.Buffs)
             {
-                if (now <= item.ExpiredAt)
+                if (item.ExpiredAt <= now)
                 {
                     continue;
                 }

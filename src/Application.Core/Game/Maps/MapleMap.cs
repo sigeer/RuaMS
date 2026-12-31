@@ -2715,13 +2715,6 @@ public class MapleMap : IMap, INamedInstance
         //    addMapObject(chr.VisitingShop);
         //}
 
-        var dragon = chr.getDragon();
-        if (dragon != null)
-        {
-            dragon.setPosition(chr.getPosition());
-            await this.AddMapObject(dragon, c => c.SendPacket(PacketCreator.spawnDragon(dragon)));
-        }
-
         if (MapEffect != null)
         {
             await MapEffect.sendStartData(chr.getClient());

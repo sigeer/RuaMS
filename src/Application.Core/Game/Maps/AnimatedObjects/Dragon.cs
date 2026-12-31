@@ -37,7 +37,6 @@ public class Dragon : AbstractAnimatedMapObject
     public Dragon(Player chr) : base(chr.MapModel, chr.getPosition(), chr.getStance())
     {
         this.owner = chr;
-        this.sendSpawnData(chr.getClient());
     }
 
     public override MapObjectType getType()
@@ -48,11 +47,6 @@ public class Dragon : AbstractAnimatedMapObject
     public override Task sendSpawnData(IChannelClient client)
     {
         return client.SendPacket(PacketCreator.spawnDragon(this));
-    }
-
-    public override int getObjectId()
-    {
-        return owner.getId();
     }
 
     public override Task sendDestroyData(IChannelClient c)

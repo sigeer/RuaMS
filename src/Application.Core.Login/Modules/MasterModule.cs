@@ -59,6 +59,7 @@ namespace Application.Core.Login.Modules
         {
             obj.Character.LastLogoutTime = _server.GetCurrentTimeDateTimeOffset().ToTimestamp();
             obj.ChannelNode = null;
+            obj.Channel = 0;
 
             var guild = _server.GuildManager.GetLocalGuild(obj.Character.GuildId);
             if (guild != null)

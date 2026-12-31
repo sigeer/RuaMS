@@ -192,10 +192,6 @@ namespace Application.Core.Channel.InProgress
             // void 接口：入队即可，不阻塞调用方
             _ = _server.Send(ctx => ctx.BuffManager.SaveBuff(v, playerBuffSaveDto), nameof(SendBuffObject));
         }
-        public ProtoModel.PlayerBuffProto GetBuffObject(int id)
-        {
-            return _server.BuffManager.Get(id);
-        }
 
         public Task SetPlayerOnlined(int id, int v)
         {

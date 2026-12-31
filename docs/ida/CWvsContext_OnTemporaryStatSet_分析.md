@@ -1,6 +1,8 @@
 # CWvsContext::OnTemporaryStatSet 数据包接收分析
 
 > IDA 数据库: Angel.idb (base 0x400000)
+>
+> 扩展位字段顺序/各 Buff value 语义的审计见 [SecondaryStat_BuffValue传值审计.md](SecondaryStat_BuffValue传值审计.md)。
 
 ---
 
@@ -39,8 +41,8 @@
 | 【模式B: 位 82~88, 扩展buff (通过虚表调用)】        |
 | 对于mask中每个置位的bit:                            |
 |   vtable[6](object, packet) 读取:                  |
-|     4字节 nID          (DecodeBuffer)              |  buff ID
-|     4字节 nValue       (DecodeBuffer)              |  buff 数值
+|     4字节 nValue       (DecodeBuffer)              |  buff 数值（对象 +0x0C）
+|     4字节 nSourceID    (DecodeBuffer)              |  来源技能/道具 ID（对象 +0x10）
 |     1字节 sign         (Decode1)                   |  时间方向标志
 |     4字节 timeDelta    (Decode4)                   |  时间差值
 |     [可选] 额外字段 (类型相关)                      |
@@ -142,7 +144,7 @@ for (i = 0; i < 7; i++) {
     if (packetMask & maskBit) {
         object = *(esi + 0xCA0 + i*8 + 4);  // 获取对象指针
         object->vtable[6](object, packet);   // 从包中读取数据 (类型相关)
-        value = *(object + 16);              // 获取存储的值
+        value = *(object + 12);              // 获取存储的 value（source 在 +0x10）
         timeout = object->vtable[4](object); // 获取超时时间(毫秒)
         // 创建 VIEWELEM 并插入 mElem 映射
     }
@@ -151,8 +153,8 @@ for (i = 0; i < 7; i++) {
 
 **核心解码函数 sub_793EF2**（所有虚表函数共用）：
 ```
-DecodeBuffer(packet, object+12, 4)   // 读4字节 → nID
-DecodeBuffer(packet, object+16, 4)   // 读4字节 → nValue
+DecodeBuffer(packet, object+12, 4)   // 读4字节 → value（IsActive 判断它是否非零）
+DecodeBuffer(packet, object+16, 4)   // 读4字节 → source / encodeId
 sub_77BBF1(packet)                   // 读1字节(符号) + 4字节(值) → 过期时间
 ```
 
@@ -241,7 +243,7 @@ sub_77BBF1(packet)                   // 读1字节(符号) + 4字节(值) → �
 | 56 | 54 | `dword_BEFC60` | `sub_873B8C(_, 54)` | COUPON_EXP3 / RESPECT_MIMMUNE | 优惠券经验3 |
 | 57 | 55 | `dword_BEFC50` | `sub_873B8C(_, 55)` | COUPON_DRP1 / DEFENSE_ATT | 优惠券掉落1 |
 | 58 | 56 | `dword_BEFC40` | `sub_873B8C(_, 56)` | COUPON_DRP2 / DEFENSE_STATE | 优惠券掉落2 |
-| 59 | 59 | `dword_BEFC30` | `sub_873B8C(_, 59)` | BERSERK_FURY | 狂暴之怒 |
+| 59 | 59 | `dword_BEFC30` | `sub_873B8C(_, 59)` | BERSERK_FURY | 狂暴之怒（value 为伤害百分比，见 [CalcDamage_BERSERK_FURY_分析.md](CalcDamage_BERSERK_FURY_分析.md)） |
 | 60 | 60 | `dword_BEFC20` | `sub_873B8C(_, 60)` | DIVINE_BODY | 神圣之躯 |
 | 61 | 61 | `dword_BEFC10` | `sub_873B8C(_, 61)` | SPARK | 闪电 |
 | 62 | 63 | `dword_BEFC00` | `sub_873B8C(_, 63)` | FINALATTACK / SOULMASTERFINAL | 最终攻击 |
@@ -283,8 +285,8 @@ sub_77BBF1(packet)                   // 读1字节(符号) + 4字节(值) → �
 | 88 | 6 | `sub_78D977(_, 6)` | off_AFE774 | sub_794332 | 15 (13+Decode2) | sub_7942D2: `1000*nSec` | NOTDAMAGED |
 
 **核心解码 sub_793EF2 读取 (13字节)**：
-- 4字节 nID (DecodeBuffer)
-- 4字节 nValue (DecodeBuffer)
+- 4字节 value (DecodeBuffer)
+- 4字节 source / encodeId (DecodeBuffer)
 - 1字节 sign + 4字节 timeDelta (sub_77BBF1) → 过期时间
 
 ### 5.3 OnTemporaryStatSet 中的5个特殊检测掩码
@@ -499,8 +501,8 @@ for (i = 0; i < 7; i++) {
 void sub_793EF2(Object* this, CInPacket* packet) {
     Lock(this + 24);  // ZSynchronizedHelper<ZFatalSection>
     
-    DecodeBuffer(packet, this + 12, 4);  // 读4字节 → nID
-    DecodeBuffer(packet, this + 16, 4);  // 读4字节 → nValue
+    DecodeBuffer(packet, this + 12, 4);  // 读4字节 → value
+    DecodeBuffer(packet, this + 16, 4);  // 读4字节 → source/encodeId
     this[20] = sub_77BBF1(packet);       // 过期时间
     
     Unlock(this + 24);
@@ -530,7 +532,7 @@ int sub_77BBF1(CInPacket* packet) {
 ```c
 void vtable6_bit82(Object* this, CInPacket* packet) {
     Lock(this + 24);
-    sub_793EF2(this, packet);           // 13字节: nID + nValue + 过期时间
+    sub_793EF2(this, packet);           // 13字节: value + source + 过期时间
     this[22] = Decode2(packet);         // 2字节: nSec (秒数)
     Unlock(this + 24);
 }
@@ -599,7 +601,7 @@ int vtable4_bit86(Object* this) {
 void vtable6_bit87(Object* this, CInPacket* packet) {
     Lock(this + 24);
     sub_79407D(this, packet);           // 13字节 (调用 sub_793EF2)
-    this[36] = Decode4(packet);         // 4字节: nValue
+    this[9] = Decode4(packet);          // 4字节: mob OID（对象 +0x24）
     Unlock(this + 24);
 }
 

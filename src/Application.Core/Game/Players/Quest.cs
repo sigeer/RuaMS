@@ -319,9 +319,10 @@ namespace Application.Core.Game.Players
 
         public async Task ClearExpiredQuests(long now)
         {
-            var quests = Quests.AsValueEnumerable()
-                .Where(x => x.Value.getExpirationTime() > 0 && x.Value.getExpirationTime() <= now)
-                .Select(x => x.Value.getQuest())
+            var quests = Quests.Values.AsValueEnumerable()
+                .Where(x => x.getStatus() == QuestStatus.Status.STARTED)
+                .Where(x => x.getExpirationTime() > 0 && x.getExpirationTime() <= now)
+                .Select(x => x.getQuest())
                 .ToList();
             foreach (var item in quests)
             {
@@ -337,39 +338,28 @@ namespace Application.Core.Game.Players
             }
         }
 
-        public async Task forfeitExpirableQuests()
+        public async Task CheckQuestExpire(long now, QuestStatus mqs, bool showQuestClock)
         {
-            var expirableQuests = Quests.Values.Where(x => x.getQuest().getTimeLimit() > 0 && x.getExpirationTime() > 0).ToArray();
-            foreach (var quest in expirableQuests)
+            var expire = mqs.getExpirationTime();
+            if (expire > 0)
             {
-                await quest.getQuest().forfeit(this);
+                long timeLeft = expire - now;
+                if (timeLeft <= 0)
+                {
+                    await expireQuest(mqs.getQuest());
+                }
+                else if (showQuestClock && mqs.getQuest().getTimeLimit() > 0)
+                {
+                    await SendPacket(QuestPacket.AddQuestTimeLimit(mqs.getQuest().getId(), (int)Math.Min(timeLeft, int.MaxValue)));
+                }
             }
         }
 
-
-        public async Task questTimeLimit(Quest quest, int seconds)
-        {
-            await SendPacket(QuestPacket.AddQuestTimeLimit(quest.getId(), seconds * 1000));
-        }
-
-        public async Task questTimeLimit2(Quest quest, long expires)
-        {
-            long timeLeft = expires - Client.CurrentServer.Node.getCurrentTime();
-
-            if (timeLeft <= 0)
-            {
-                await expireQuest(quest);
-            }
-        }
-
-        public async Task reloadQuestExpirations()
+        public async Task ReloadQuestExpirations(long now, bool showQuestClock)
         {
             foreach (QuestStatus mqs in getStartedQuests())
             {
-                if (mqs.getExpirationTime() > 0)
-                {
-                    await questTimeLimit2(mqs.getQuest(), mqs.getExpirationTime());
-                }
+                await CheckQuestExpire(now, mqs, showQuestClock);
             }
         }
 

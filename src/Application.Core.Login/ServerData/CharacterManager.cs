@@ -223,8 +223,6 @@ namespace Application.Core.Login.Datas
                     {
                         await module.OnPlayerServerChanged(origin, lastChannel);
                     }
-
-
                 }
             }
         }
