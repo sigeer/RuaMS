@@ -32,7 +32,7 @@ namespace Application.Core.Game.Players
                 party = int.MaxValue;  // integer overflow, heh.
             }
 
-            int equip = (int)Math.Min((long)(gain / 10) * PendantExp, int.MaxValue);
+            int equip = (int)Math.Min((long)gain * PendantExp / 10, int.MaxValue);
 
             await gainExpInternal(gain, equip, party, show, inChat, white);
         }

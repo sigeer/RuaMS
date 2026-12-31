@@ -334,7 +334,7 @@ public class MobSkill : IBuffSource, ISkillEffect
         if (lt != null && rb != null && skill)
         {
             var objects = getObjectsInRange(monster);
-            int hps = (getX() / 1000) * (int)(950 + 1050 * Randomizer.nextDouble());
+            int hps = (int)((getX() / 1000d) * (950 + 1050 * Randomizer.nextDouble()));
             foreach (var mons in objects)
             {
                 await mons.heal(hps, getY());

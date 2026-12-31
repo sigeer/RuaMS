@@ -160,7 +160,7 @@ public static class AttackDamageValidator
                 if (skillLv > 0)
                 {
                     StatEffect ceffect = SkillFactory.GetSkillTrust(oid).getEffect(skillLv);
-                    calcDmgMax = Math.Floor(calcDmgMax * (ceffect.getDamage() + 50) / 100 + Math.Floor((double)(comboBuff.Value - 1) * (skillLv / 6)) / 100);
+                    calcDmgMax = Math.Floor(calcDmgMax * (ceffect.getDamage() + 50) / 100 + Math.Floor((double)(comboBuff.Value - 1) * (skillLv / 6d)) / 100);
                 }
             }
 

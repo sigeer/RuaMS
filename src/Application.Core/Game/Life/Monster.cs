@@ -889,7 +889,7 @@ public class Monster : AbstractLifeObject, ICombatantObject, ILoopTickable
             var expBuff = attacker.getBuffedValue(BuffStat.EXP_BUFF);
             if (expBuff != null)
             {
-                personalExp *= expBuff.Value / 100;
+                personalExp *= expBuff.Value / 100.0f;
             }
 
             int _personalExp = expValueToInteger(personalExp.Value); // assuming no negative xp here

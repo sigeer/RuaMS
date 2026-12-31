@@ -80,7 +80,7 @@ public class MonsterAggroCoordinator : ILoopTickable
 
     private static void updateEntryExpiration(PlayerAggroEntry pae)
     {
-        pae.toNextUpdate = (int)Math.Ceiling((120000L / YamlConfig.config.server.MOB_STATUS_AGGRO_INTERVAL) / Math.Pow(2, pae.expireStreak + pae.currentDamageInstances));
+        pae.toNextUpdate = (int)Math.Ceiling(120000.0 / YamlConfig.config.server.MOB_STATUS_AGGRO_INTERVAL / Math.Pow(2, pae.expireStreak + pae.currentDamageInstances));
     }
 
     private static void insertEntryDamage(PlayerAggroEntry pae, int damage)
