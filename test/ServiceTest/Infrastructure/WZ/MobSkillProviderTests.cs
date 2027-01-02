@@ -60,7 +60,8 @@ internal class MobSkillProviderTests(string readerType) : WzTestBase(readerType)
         Assert.That(level1.HP, Is.EqualTo(100));
         Assert.That(level1.SummonEffect, Is.EqualTo(0));
         Assert.That(level1.Limit, Is.EqualTo(0));
-        Assert.That(level1.Count, Is.EqualTo(1));
+        // WZ 未定义 count 时默认不限制目标数量
+        Assert.That(level1.Count, Is.EqualTo(int.MaxValue));
         Assert.That(level1.SummonIDs, Is.Empty);
     }
 
