@@ -3,11 +3,13 @@ using Application.Core.Game.Life;
 using Application.Core.Game.Maps;
 using Application.Core.Game.Maps.Specials;
 using Application.Core.Game.Players;
+using Application.Core.Game.Skills;
 using Application.Core.model;
 using Application.Core.scripting.Events.Abstraction;
 using Application.Core.scripting.Events.Instances;
 using Application.Core.scripting.Events.Templates;
 using Application.Resources.Messages;
+using Application.Shared.MapObjects;
 using Application.Shared.Quest;
 using System.Net.NetworkInformation;
 using static Application.Core.Server.partyquest.CarnivalFactory;
@@ -112,7 +114,7 @@ namespace Application.Plugin.Script.Features.MonsterCarnival
                         {
                             if (skil != null)
                             {
-                                await skil.getSkill()!.applyEffect(null, mob, false, null);
+                                await skil.getSkill()!.ApplySkillBuff(mob, [], [mob]);
                             }
                         }
                     }

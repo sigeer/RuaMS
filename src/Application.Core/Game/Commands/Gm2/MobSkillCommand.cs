@@ -1,3 +1,4 @@
+using Application.Core.Game.Life;
 using Application.Core.Server.life;
 using Application.Resources.Messages;
 
@@ -31,7 +32,11 @@ public class MobSkillCommand : CommandBase
         }
 
         var chr = client.OnlinedCharacter;
-        MobSkill mobSkill = possibleSkill;
-        await chr.getMap().ProcessMonster(monster => mobSkill.applyEffect(chr, monster, false, []));
+
+        var closetMob = client.OnlinedCharacter.MapModel.GetRequiredMapObjects<Monster>(MapObjectType.MONSTER, x => true).FirstOrDefault();
+        if (closetMob != null)
+        {
+            await possibleSkill.ApplyTo(closetMob, chr);
+        }
     }
 }

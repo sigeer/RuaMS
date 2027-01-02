@@ -1225,40 +1225,21 @@ public class StatEffect : IBuffSource, ISkillEffect
                 var skill = CarnivalFactory.getInstance().getSkill(mc.CPSkill);
                 if (skill != null)
                 {
-                    var dis = skill.getDisease();
                     var enemies = eim.GetEnemyMembers(applyto);
-                    if (skill.targetsAll)
+                    if (!skill.targetsAll)
                     {
-                        foreach (var chrApp in enemies)
-                        {
-                            if (chrApp.IsOnlined && chrApp.getMap().isCPQMap())
-                            {
-                                if (dis == null)
-                                {
-                                    await chrApp.dispel();
-                                }
-                                else
-                                {
-                                    MobSkill mobSkill = skill.getSkill();
-                                    await chrApp.giveDebuff(dis.Value, mobSkill);
-                                }
-                            }
-                        }
+                        enemies = enemies.Where(x => x.IsOnlined).ToList();
                     }
-                    else
+                    if (enemies.Count > 0)
                     {
-                        var chrApp = Randomizer.Select(enemies);
-                        if (chrApp != null && chrApp.getMap().isCPQMap())
+                        if (skill.targetsAll)
                         {
-                            if (dis == null)
-                            {
-                                await chrApp.dispel();
-                            }
-                            else
-                            {
-                                MobSkill mobSkill = skill.getSkill();
-                                await chrApp.giveDebuff(dis.Value, mobSkill);
-                            }
+                            await skill.getSkill().ApplySkillBuff(applyfrom, enemies, []);
+                        }
+                        else
+                        {
+                            var chrApp = Randomizer.Select(enemies);
+                            await skill.getSkill().ApplySkillBuff(applyfrom, [chrApp], []);
                         }
                     }
                 }

@@ -63,11 +63,11 @@ namespace Application.Core.Game.Maps.Specials
 
         public override async Task startEvent(Player chr)
         {
-            if (this.Id == MapId.EVENT_SNOWBALL && getSnowball(chr.getTeam()) == null)
+            if (this.Id == MapId.EVENT_SNOWBALL && getSnowball(0) == null)
             {
                 setSnowball(0, new Snowball(0, this));
                 setSnowball(1, new Snowball(1, this));
-                await getSnowball(chr.getTeam())!.startEvent();
+                await getSnowball(chr.getTeam() == 1 ? 1 : 0)!.startEvent();
             }
         }
     }

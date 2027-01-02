@@ -62,7 +62,6 @@ public class MoveLifeHandler : AbstractMovementPacketHandler
         }
 
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        List<Player>? banishPlayers = null;
 
         byte pNibbles = p.readByte();
         sbyte rawActivity = p.ReadSByte();
@@ -95,12 +94,11 @@ public class MoveLifeHandler : AbstractMovementPacketHandler
                     toUse.Commit(monster, now);
                     if (animationTime > 0 && toUse.getType() != MobSkillType.BANISH)
                     {
-                        toUse.applyDelayedEffect(player, monster, true, animationTime);
+                        toUse.applyDelayedEffect(monster, animationTime);
                     }
                     else
                     {
-                        banishPlayers = new();
-                        await toUse.applyEffect(player, monster, true, banishPlayers);
+                        await toUse.ApplyTo(monster);
                     }
                 }
             }
@@ -186,14 +184,6 @@ public class MoveLifeHandler : AbstractMovementPacketHandler
         catch (EmptyMovementException e)
         {
             _logger.LogError(e.ToString());
-        }
-
-        if (banishPlayers != null)
-        {
-            foreach (var chr in banishPlayers)
-            {
-                await chr.ChangeMapBanish(monster.SourceTemplate.Ban);
-            }
         }
     }
 

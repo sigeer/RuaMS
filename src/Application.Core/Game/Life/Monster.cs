@@ -78,7 +78,7 @@ public class Monster : AbstractLifeObject, ICombatantObject, ILoopTickable
     private HashSet<int>? calledMobOids = null;
     private WeakReference<Monster?> callerMob = new(null);
     private List<int> stolenItems = new(5);
-    private int team;
+    private int team = -1;
     private int parentMobOid = 0;
     private int spawnEffect = 0;
     public int ChaindMobOId { get; set; }
@@ -1355,12 +1355,28 @@ public class Monster : AbstractLifeObject, ICombatantObject, ILoopTickable
     }
 
 
-    public async Task applyMonsterBuff(Dictionary<MonsterStatus, int> stats, long duration, MobSkill skill)
+    public async Task applyMonsterBuff(IDictionary<MonsterStatus, int> stats, long duration, MobSkill skill)
     {
         var now = MapModel.ChannelServer.Node.getCurrentTime();
         var buffs = stats.ToDictionary(x => x.Key, x => new MonsterStatusEffect(this, x.Key, skill, x.Value, now, now + duration));
 
         foreach (var buff in buffs)
+        {
+            AllBuffs[buff.Key] = buff.Value;
+            alreadyBuffed.Add(buff.Key);
+        }
+
+        await BroadcastMobStats();
+    }
+
+    public async Task RegisterMobBuff(IDictionary<MonsterStatus, MonsterStatusEffect> holders)
+    {
+        if (holders.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var buff in holders)
         {
             AllBuffs[buff.Key] = buff.Value;
             alreadyBuffed.Add(buff.Key);

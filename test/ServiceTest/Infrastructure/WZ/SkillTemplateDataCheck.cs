@@ -138,7 +138,8 @@ internal class SkillDetailDataCheckTests(string readerType) : WzTestBase(readerT
         {
             Assert.That(level.Y, Is.GreaterThan(0));
             Assert.That(level.Prop, Is.EqualTo(0));
-            Assert.That(level.Count, Is.EqualTo(1));
+            // WZ 未定义 count 时默认不限制目标数量
+            Assert.That(level.Count, Is.EqualTo(int.MaxValue));
         }
     }
 

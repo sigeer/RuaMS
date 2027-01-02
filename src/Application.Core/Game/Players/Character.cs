@@ -3298,7 +3298,7 @@ public partial class Player
     }
 
     //EVENTS
-    private sbyte team = 0;
+    private sbyte team = -1;
     private Fitness? fitness;
     public Fitness? Fitness { get => fitness; set => fitness = value; }
     public Ola? Ola { get => ola; set => ola = value; }
@@ -3306,7 +3306,7 @@ public partial class Player
     private Ola? ola;
     private long snowballattack;
 
-    public sbyte getTeam()
+    public int getTeam()
     {
         return team;
     }
